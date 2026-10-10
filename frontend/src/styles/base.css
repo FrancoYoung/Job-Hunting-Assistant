@@ -1,0 +1,14 @@
+* { box-sizing: border-box; }
+:root { font-family: Inter, "Microsoft YaHei", system-ui, sans-serif; color: #172b36; background: #f4f7f8; font-synthesis: none; }
+body { margin: 0; } a { color: #126c65; } button { font: inherit; cursor: pointer; } button:disabled { cursor: wait; opacity: .65; }
+.app-shell { display: flex; min-height: 100vh; } .sidebar { width: 250px; flex-shrink: 0; background: #102f35; color: #d6e9e7; padding: 32px 22px; display: flex; flex-direction: column; }
+.brand { display: flex; align-items: center; gap: 12px; font-size: 20px; font-weight: 650; } .brand small { display: block; font-size: 10px; font-weight: 400; margin-top: 6px; color: #aac4c5; }
+.brand-mark { background: #62ccb3; color: #13322e; padding: 8px 12px; border-radius: 9px; }
+.nav-label { margin: 48px 10px 14px; font-size: 12px; color: #9bb8b8; } nav a { color: #c7dada; text-decoration: none; display: flex; justify-content: space-between; padding: 14px 12px; margin-bottom: 7px; border-radius: 8px; }
+nav a.router-link-active { background: #245159; color: #fff; } nav small { color: #acd6cb; } .sidebar-note { margin-top: auto; padding: 30px 8px 0; font-size: 12px; line-height: 1.9; color: #adc4c6; }
+.content-shell { flex: 1; min-width: 0; } .topbar { background: white; border-bottom: 1px solid #e2e9ec; min-height: 76px; padding: 20px 36px; display: flex; align-items: center; justify-content: space-between; font-size: 14px; }
+.badge { color: #52676b; background: #eef3f4; padding: 6px 12px; border-radius: 30px; font-size: 12px; }
+main { max-width: 1200px; padding: 44px 40px; margin: auto; } h1 { margin: 12px 0 16px; font-size: 30px; letter-spacing: -.5px; } h2 { font-size: 18px; margin-top: 0; } p { line-height: 1.8; }
+.module-card { background: #fff; border: 1px solid #dee8e9; border-radius: 12px; padding: 25px; margin-top: 24px; } .muted { color: #64777e; } .eyebrow { color: #237d6c; font-size: 13px; font-weight: 650; }
+.primary-button { color: #fff; background: #167467; border: 0; padding: 10px 17px; border-radius: 7px; } a:focus-visible, button:focus-visible { outline: 3px solid #eab44b; outline-offset: 3px; }
+@media(max-width:800px) { .app-shell { display: block; } .sidebar { width: 100%; padding: 20px; } .sidebar nav { display: flex; flex-wrap: wrap; gap: 5px; } .nav-label { margin-top: 20px; } nav a { gap: 12px; } .sidebar-note { display: none; } main { padding: 24px; } .topbar { padding: 18px 24px; } }

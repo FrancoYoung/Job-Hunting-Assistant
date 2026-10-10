@@ -1,0 +1,16 @@
+{
+  "name": "job-hunting-assistant",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "check:ownership": "node scripts/ownership.mjs",
+    "docs:ownership": "node scripts/ownership.mjs --write",
+    "check:boundaries": "node scripts/check-boundaries.mjs",
+    "test:tooling": "node --test scripts/tests/*.test.mjs",
+    "check": "npm run check:ownership && npm run check:boundaries && npm run test:tooling"
+  }
+}

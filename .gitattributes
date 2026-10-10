@@ -1,0 +1,11 @@
+* text=auto
+*.sh text eol=lf
+mvnw text eol=lf
+*.cmd text eol=crlf
+*.md text eol=lf
+*.json text eol=lf
+*.java text eol=lf
+*.vue text eol=lf
+*.ts text eol=lf
+*.docx binary
+*.pdf binary

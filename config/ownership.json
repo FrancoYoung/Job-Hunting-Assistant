@@ -1,0 +1,452 @@
+{
+  "version": 1,
+  "members": {
+    "A": {
+      "module": "account",
+      "githubLogin": null,
+      "document": "docs/team/A_账号权限与项目基础.md"
+    },
+    "B": {
+      "module": "profile",
+      "githubLogin": null,
+      "document": "docs/team/B_个人经历库与简历解析.md"
+    },
+    "C": {
+      "module": "jobs",
+      "githubLogin": null,
+      "document": "docs/team/C_岗位分析与招聘匹配.md"
+    },
+    "D": {
+      "module": "resume",
+      "githubLogin": null,
+      "document": "docs/team/D_简历生成与编辑管理.md"
+    },
+    "E": {
+      "module": "ai-tools",
+      "githubLogin": null,
+      "document": "docs/team/E_AI优化评分与证件照.md"
+    }
+  },
+  "rules": [
+    {
+      "path": "frontend/src/modules/account/",
+      "owner": "A"
+    },
+    {
+      "path": "backend/src/main/java/com/jobassistant/modules/account/",
+      "owner": "A"
+    },
+    {
+      "path": "backend/src/test/java/com/jobassistant/modules/account/",
+      "owner": "A"
+    },
+    {
+      "path": "backend/src/main/resources/db/migration/account/",
+      "owner": "A"
+    },
+    {
+      "path": "docs/modules/account/",
+      "owner": "A"
+    },
+    {
+      "path": "docs/team/A_账号权限与项目基础.md",
+      "owner": "A"
+    },
+    {
+      "path": "frontend/src/modules/profile/",
+      "owner": "B"
+    },
+    {
+      "path": "backend/src/main/java/com/jobassistant/modules/profile/",
+      "owner": "B"
+    },
+    {
+      "path": "backend/src/test/java/com/jobassistant/modules/profile/",
+      "owner": "B"
+    },
+    {
+      "path": "backend/src/main/resources/db/migration/profile/",
+      "owner": "B"
+    },
+    {
+      "path": "docs/modules/profile/",
+      "owner": "B"
+    },
+    {
+      "path": "docs/team/B_个人经历库与简历解析.md",
+      "owner": "B"
+    },
+    {
+      "path": "frontend/src/modules/jobs/",
+      "owner": "C"
+    },
+    {
+      "path": "backend/src/main/java/com/jobassistant/modules/jobs/",
+      "owner": "C"
+    },
+    {
+      "path": "backend/src/test/java/com/jobassistant/modules/jobs/",
+      "owner": "C"
+    },
+    {
+      "path": "backend/src/main/resources/db/migration/jobs/",
+      "owner": "C"
+    },
+    {
+      "path": "docs/modules/jobs/",
+      "owner": "C"
+    },
+    {
+      "path": "docs/team/C_岗位分析与招聘匹配.md",
+      "owner": "C"
+    },
+    {
+      "path": "frontend/src/modules/resume/",
+      "owner": "D"
+    },
+    {
+      "path": "backend/src/main/java/com/jobassistant/modules/resume/",
+      "owner": "D"
+    },
+    {
+      "path": "backend/src/test/java/com/jobassistant/modules/resume/",
+      "owner": "D"
+    },
+    {
+      "path": "backend/src/main/resources/db/migration/resume/",
+      "owner": "D"
+    },
+    {
+      "path": "docs/modules/resume/",
+      "owner": "D"
+    },
+    {
+      "path": "docs/team/D_简历生成与编辑管理.md",
+      "owner": "D"
+    },
+    {
+      "path": "frontend/src/modules/ai-tools/",
+      "owner": "E"
+    },
+    {
+      "path": "backend/src/main/java/com/jobassistant/modules/aitools/",
+      "owner": "E"
+    },
+    {
+      "path": "backend/src/test/java/com/jobassistant/modules/aitools/",
+      "owner": "E"
+    },
+    {
+      "path": "backend/src/main/resources/db/migration/aitools/",
+      "owner": "E"
+    },
+    {
+      "path": "docs/modules/ai-tools/",
+      "owner": "E"
+    },
+    {
+      "path": "docs/team/E_AI优化评分与证件照.md",
+      "owner": "E"
+    },
+    {
+      "path": ".github/",
+      "owner": "A"
+    },
+    {
+      "path": "scripts/",
+      "owner": "A"
+    },
+    {
+      "path": "config/",
+      "owner": "A"
+    },
+    {
+      "path": "frontend/src/shared/",
+      "owner": "A"
+    },
+    {
+      "path": "frontend/src/router/",
+      "owner": "A"
+    },
+    {
+      "path": "frontend/src/styles/",
+      "owner": "A"
+    },
+    {
+      "path": "backend/src/main/java/com/jobassistant/config/",
+      "owner": "A"
+    },
+    {
+      "path": "backend/src/main/java/com/jobassistant/shared/",
+      "owner": "A"
+    },
+    {
+      "path": "backend/src/test/java/com/jobassistant/architecture/",
+      "owner": "A"
+    },
+    {
+      "path": "backend/.mvn/",
+      "owner": "A"
+    },
+    {
+      "path": ".gitignore",
+      "owner": "A"
+    },
+    {
+      "path": ".gitattributes",
+      "owner": "A"
+    },
+    {
+      "path": ".editorconfig",
+      "owner": "A"
+    },
+    {
+      "path": ".env.example",
+      "owner": "A"
+    },
+    {
+      "path": "AGENTS.md",
+      "owner": "A"
+    },
+    {
+      "path": "README.md",
+      "owner": "A"
+    },
+    {
+      "path": "package.json",
+      "owner": "A"
+    },
+    {
+      "path": "compose.yaml",
+      "owner": "A"
+    },
+    {
+      "path": "frontend/package.json",
+      "owner": "A"
+    },
+    {
+      "path": "frontend/package-lock.json",
+      "owner": "A"
+    },
+    {
+      "path": "frontend/tsconfig.json",
+      "owner": "A"
+    },
+    {
+      "path": "frontend/vite.config.ts",
+      "owner": "A"
+    },
+    {
+      "path": "frontend/index.html",
+      "owner": "A"
+    },
+    {
+      "path": "frontend/src/main.ts",
+      "owner": "A"
+    },
+    {
+      "path": "frontend/src/App.vue",
+      "owner": "A"
+    },
+    {
+      "path": "frontend/src/env.d.ts",
+      "owner": "A"
+    },
+    {
+      "path": "backend/pom.xml",
+      "owner": "A"
+    },
+    {
+      "path": "backend/mvnw",
+      "owner": "A"
+    },
+    {
+      "path": "backend/mvnw.cmd",
+      "owner": "A"
+    },
+    {
+      "path": "backend/src/main/java/com/jobassistant/JobAssistantApplication.java",
+      "owner": "A"
+    },
+    {
+      "path": "backend/src/main/resources/application.yml",
+      "owner": "A"
+    },
+    {
+      "path": "backend/src/main/resources/application-local.yml",
+      "owner": "A"
+    },
+    {
+      "path": "backend/src/main/resources/application-mysql.yml",
+      "owner": "A"
+    },
+    {
+      "path": "docs/architecture.md",
+      "owner": "A"
+    },
+    {
+      "path": "docs/verification.md",
+      "owner": "A"
+    },
+    {
+      "path": "docs/24050134-杨帆-需求分析实践报告.docx",
+      "owner": "A"
+    },
+    {
+      "path": "docs/24050134-杨帆-需求分析实践报告.pdf",
+      "owner": "A"
+    },
+    {
+      "path": "docs/build_requirements.py",
+      "owner": "A"
+    },
+    {
+      "path": "docs/《软件工程实践》-需求分析.docx",
+      "owner": "A"
+    },
+    {
+      "path": "docs/大学生智能求职助手_需求分析文档_V1.0.docx",
+      "owner": "A"
+    }
+  ],
+  "descriptions": {
+    "package.json": "仓库级检查命令，不承载业务依赖",
+    "frontend/package.json": "前端依赖、版本与启动命令",
+    "frontend/tsconfig.json": "TypeScript 严格检查和别名",
+    "frontend/vite.config.ts": "前端别名、开发端口与后端代理",
+    "frontend/index.html": "网页入口",
+    "frontend/src/main.ts": "Vue 应用启动",
+    "frontend/src/env.d.ts": "Vite 类型声明",
+    "frontend/src/router/index.ts": "仅组合模块公开路由，导航入口由 A 维护",
+    "frontend/src/App.vue": "公共布局与五模块导航",
+    "frontend/src/styles/base.css": "全局基础样式，模块使用 scoped 样式",
+    "frontend/src/shared/api/http.ts": "统一响应与错误处理，不包含业务身份推断",
+    "frontend/src/shared/types/module.ts": "模块联调状态契约",
+    "frontend/src/shared/components/ModuleWorkspace.vue": "通用开发占位视图及真实状态接口检查",
+    "frontend/src/shared/components/NotFound.vue": "未知路由页面",
+    "frontend/src/modules/account/routes.ts": "本模块路由，可独立增加页面",
+    "frontend/src/modules/account/index.ts": "本模块唯一跨模块公开入口",
+    "frontend/src/modules/account/api/types.ts": "与后端公开契约对应的类型，修改需协调调用方",
+    "frontend/src/modules/account/api/client.ts": "本模块 HTTP 调用入口，业务接口由负责人补充",
+    "frontend/src/modules/account/pages/AccountPage.vue": "注册、登录、退出与游客登录续接页面",
+    "frontend/src/modules/account/pages/UserAdminPage.vue": "账号状态、禁用与删除编排页面",
+    "backend/src/main/java/com/jobassistant/modules/account/api/CurrentUser.java": "跨模块数据契约，字段变更需通知调用方",
+    "backend/src/main/java/com/jobassistant/modules/account/api/AccountApi.java": "本模块公开 Java 接口，业务实现尚未完成",
+    "backend/src/main/java/com/jobassistant/modules/account/service/AccountService.java": "身份查询与登录业务，当前调用明确返回未实现错误",
+    "backend/src/main/java/com/jobassistant/modules/account/service/GuestTransferService.java": "调用 B 的迁移接口，协调登录后资料接续，预留业务实现位置",
+    "backend/src/main/java/com/jobassistant/modules/account/service/UserAdminService.java": "账号禁用及跨模块删除编排，预留业务实现位置",
+    "backend/src/main/java/com/jobassistant/modules/account/web/AccountController.java": "账号与权限 HTTP 控制器，当前仅公开开发状态",
+    "backend/src/test/java/com/jobassistant/modules/account/AccountModuleTest.java": "本模块测试入口，保证骨架不会返回虚假业务成功",
+    "backend/src/main/resources/db/migration/account/README.md": "本模块 SQL 迁移位置及命名规则",
+    "docs/modules/account/README.md": "本模块接口、示例及开发说明",
+    "frontend/src/modules/profile/routes.ts": "本模块路由，可独立增加页面",
+    "frontend/src/modules/profile/index.ts": "本模块唯一跨模块公开入口",
+    "frontend/src/modules/profile/api/types.ts": "与后端公开契约对应的类型，修改需协调调用方",
+    "frontend/src/modules/profile/api/client.ts": "本模块 HTTP 调用入口，业务接口由负责人补充",
+    "frontend/src/modules/profile/pages/ProfilePage.vue": "经历录入、完整性检查与自定义模块页面",
+    "frontend/src/modules/profile/pages/PdfImportPage.vue": "解析候选、人工检查、确认与原件删除页面",
+    "frontend/src/modules/profile/pages/PreferencesPage.vue": "岗位、城市、到岗时间和实习时长页面",
+    "backend/src/main/java/com/jobassistant/modules/profile/api/ProfileSnapshot.java": "跨模块数据契约，字段变更需通知调用方",
+    "backend/src/main/java/com/jobassistant/modules/profile/api/ProfileApi.java": "本模块公开 Java 接口，业务实现尚未完成",
+    "backend/src/main/java/com/jobassistant/modules/profile/service/ProfileService.java": "已确认事实及档案快照，当前调用明确返回未实现错误",
+    "backend/src/main/java/com/jobassistant/modules/profile/service/PdfImportService.java": "文字型 PDF 解析与用户核对，预留业务实现位置",
+    "backend/src/main/java/com/jobassistant/modules/profile/service/GuestMigrationService.java": "幂等迁移与已有资料冲突处理，预留业务实现位置",
+    "backend/src/main/java/com/jobassistant/modules/profile/service/PreferenceService.java": "求职偏好维护，预留业务实现位置",
+    "backend/src/main/java/com/jobassistant/modules/profile/web/ProfileController.java": "个人经历库 HTTP 控制器，当前仅公开开发状态",
+    "backend/src/test/java/com/jobassistant/modules/profile/ProfileModuleTest.java": "本模块测试入口，保证骨架不会返回虚假业务成功",
+    "backend/src/main/resources/db/migration/profile/README.md": "本模块 SQL 迁移位置及命名规则",
+    "docs/modules/profile/README.md": "本模块接口、示例及开发说明",
+    "frontend/src/modules/jobs/routes.ts": "本模块路由，可独立增加页面",
+    "frontend/src/modules/jobs/index.ts": "本模块唯一跨模块公开入口",
+    "frontend/src/modules/jobs/api/types.ts": "与后端公开契约对应的类型，修改需协调调用方",
+    "frontend/src/modules/jobs/api/client.ts": "本模块 HTTP 调用入口，业务接口由负责人补充",
+    "frontend/src/modules/jobs/pages/JobsPage.vue": "画像、匹配证据、能力缺口和学习建议页面",
+    "frontend/src/modules/jobs/pages/JdAnalysisPage.vue": "原文提取、核心与加分要求页面",
+    "frontend/src/modules/jobs/pages/RecruitmentPage.vue": "采集与手工职位的筛选及详情页面",
+    "frontend/src/modules/jobs/pages/JobAdminPage.vue": "岗位画像与招聘职位维护页面",
+    "backend/src/main/java/com/jobassistant/modules/jobs/api/JobTarget.java": "跨模块数据契约，字段变更需通知调用方",
+    "backend/src/main/java/com/jobassistant/modules/jobs/api/JobsApi.java": "本模块公开 Java 接口，业务实现尚未完成",
+    "backend/src/main/java/com/jobassistant/modules/jobs/service/JobsService.java": "目标岗位快照，当前调用明确返回未实现错误",
+    "backend/src/main/java/com/jobassistant/modules/jobs/service/JdParserService.java": "JD 结构化提取，预留业务实现位置",
+    "backend/src/main/java/com/jobassistant/modules/jobs/service/MatchingService.java": "基于证据和版本化规则计算匹配度，预留业务实现位置",
+    "backend/src/main/java/com/jobassistant/modules/jobs/service/RecruitmentService.java": "职位采集、标准化、去重与手工维护，预留业务实现位置",
+    "backend/src/main/java/com/jobassistant/modules/jobs/web/JobsController.java": "岗位与匹配 HTTP 控制器，当前仅公开开发状态",
+    "backend/src/test/java/com/jobassistant/modules/jobs/JobsModuleTest.java": "本模块测试入口，保证骨架不会返回虚假业务成功",
+    "backend/src/main/resources/db/migration/jobs/README.md": "本模块 SQL 迁移位置及命名规则",
+    "docs/modules/jobs/README.md": "本模块接口、示例及开发说明",
+    "frontend/src/modules/resume/routes.ts": "本模块路由，可独立增加页面",
+    "frontend/src/modules/resume/index.ts": "本模块唯一跨模块公开入口",
+    "frontend/src/modules/resume/api/types.ts": "与后端公开契约对应的类型，修改需协调调用方",
+    "frontend/src/modules/resume/api/client.ts": "本模块 HTTP 调用入口，业务接口由负责人补充",
+    "frontend/src/modules/resume/pages/ResumeListPage.vue": "新建、复制、重命名与删除页面",
+    "frontend/src/modules/resume/pages/ResumeEditorPage.vue": "编辑、AI 候选预览及确认保存页面",
+    "frontend/src/modules/resume/pages/ResumeVersionsPage.vue": "查看历史、恢复与 PDF 导出页面",
+    "backend/src/main/java/com/jobassistant/modules/resume/api/ResumeSnapshot.java": "跨模块数据契约，字段变更需通知调用方",
+    "backend/src/main/java/com/jobassistant/modules/resume/api/ResumeApi.java": "本模块公开 Java 接口，业务实现尚未完成",
+    "backend/src/main/java/com/jobassistant/modules/resume/service/ResumeService.java": "正式简历内容的读取与保存，当前调用明确返回未实现错误",
+    "backend/src/main/java/com/jobassistant/modules/resume/service/ResumeGenerationService.java": "基于 B 与 C 数据生成中英文简历，并调用 E 校验，预留业务实现位置",
+    "backend/src/main/java/com/jobassistant/modules/resume/service/ResumeVersionService.java": "幂等确认、修订冲突检查与版本恢复，预留业务实现位置",
+    "backend/src/main/java/com/jobassistant/modules/resume/service/PdfExportService.java": "所选已保存版本的 PDF 渲染与导出，预留业务实现位置",
+    "backend/src/main/java/com/jobassistant/modules/resume/web/ResumeController.java": "简历工作台 HTTP 控制器，当前仅公开开发状态",
+    "backend/src/test/java/com/jobassistant/modules/resume/ResumeModuleTest.java": "本模块测试入口，保证骨架不会返回虚假业务成功",
+    "backend/src/main/resources/db/migration/resume/README.md": "本模块 SQL 迁移位置及命名规则",
+    "docs/modules/resume/README.md": "本模块接口、示例及开发说明",
+    "frontend/src/modules/ai-tools/routes.ts": "本模块路由，可独立增加页面",
+    "frontend/src/modules/ai-tools/index.ts": "本模块唯一跨模块公开入口",
+    "frontend/src/modules/ai-tools/api/types.ts": "与后端公开契约对应的类型，修改需协调调用方",
+    "frontend/src/modules/ai-tools/api/client.ts": "本模块 HTTP 调用入口，业务接口由负责人补充",
+    "frontend/src/modules/ai-tools/pages/AiToolsPage.vue": "会话管理、修改清单、事实校验与评分页面",
+    "frontend/src/modules/ai-tools/pages/PhotoPage.vue": "独立上传、生成预览、原图删除与结果管理页面",
+    "backend/src/main/java/com/jobassistant/modules/aitools/api/ChangeProposal.java": "跨模块数据契约，字段变更需通知调用方",
+    "backend/src/main/java/com/jobassistant/modules/aitools/api/AiToolsApi.java": "本模块公开 Java 接口，业务实现尚未完成",
+    "backend/src/main/java/com/jobassistant/modules/aitools/service/AiToolsService.java": "修改候选的公开查询接口，当前调用明确返回未实现错误",
+    "backend/src/main/java/com/jobassistant/modules/aitools/service/ChatService.java": "本轮会话与结束后的修改需求提取，预留业务实现位置",
+    "backend/src/main/java/com/jobassistant/modules/aitools/service/FactCheckService.java": "生成文本与确认事实的一致性校验，预留业务实现位置",
+    "backend/src/main/java/com/jobassistant/modules/aitools/service/ScoringService.java": "绑定简历修订与岗位目标的评分，预留业务实现位置",
+    "backend/src/main/java/com/jobassistant/modules/aitools/service/PhotoService.java": "照片处理任务、原件与生成结果管理，预留业务实现位置",
+    "backend/src/main/java/com/jobassistant/modules/aitools/web/AiToolsController.java": "AI 优化与工具 HTTP 控制器，当前仅公开开发状态",
+    "backend/src/test/java/com/jobassistant/modules/aitools/AiToolsModuleTest.java": "本模块测试入口，保证骨架不会返回虚假业务成功",
+    "backend/src/main/resources/db/migration/aitools/README.md": "本模块 SQL 迁移位置及命名规则",
+    "docs/modules/ai-tools/README.md": "本模块接口、示例及开发说明",
+    "frontend/src/modules/ai-tools/components/ResumeCopilotPanel.vue": "E 维护的对话面板公开组件，D 仅接入",
+    "frontend/src/modules/ai-tools/components/ResumeScorePanel.vue": "E 维护的评分面板公开组件，D 仅接入",
+    "backend/mvnw": "官方 Maven Wrapper，固定构建工具",
+    "backend/mvnw.cmd": "官方 Maven Wrapper，固定构建工具",
+    "backend/.mvn/wrapper/maven-wrapper.properties": "官方 Maven Wrapper，固定构建工具",
+    "backend/pom.xml": "后端依赖与 Java 21 编译目标",
+    "backend/src/main/java/com/jobassistant/JobAssistantApplication.java": "后端启动入口，自动扫描业务模块",
+    "backend/src/main/java/com/jobassistant/shared/api/ApiResponse.java": "统一 JSON 响应",
+    "backend/src/main/java/com/jobassistant/shared/api/ModuleStatus.java": "无用户数据的模块状态响应",
+    "backend/src/main/java/com/jobassistant/shared/web/HealthController.java": "应用存活接口，不伪装成数据库健康检查",
+    "backend/src/main/java/com/jobassistant/shared/error/ModuleNotReadyException.java": "未完成业务的明确异常",
+    "backend/src/main/java/com/jobassistant/shared/error/GlobalExceptionHandler.java": "统一未实现错误，避免用成功响应伪装业务",
+    "backend/src/main/java/com/jobassistant/config/SecurityConfig.java": "公共访问边界，默认拒绝未配置业务接口",
+    "backend/src/main/resources/application.yml": "公共应用设置与本地默认模式",
+    "backend/src/main/resources/application-local.yml": "不依赖数据库的骨架联调模式",
+    "backend/src/main/resources/application-mysql.yml": "显式启用的 MySQL 与 Flyway 配置，无默认密码",
+    ".env.example": "Compose 配置样例，Spring 启动另需环境变量",
+    "compose.yaml": "独立 MySQL 8.4 开发容器，默认 3307 不占本机 3306",
+    "AGENTS.md": "后续开发与代码助手遵守的仓库规则",
+    ".gitignore": "忽略依赖、构建、私有资料和本地配置",
+    ".gitattributes": "跨平台换行与二进制文档属性",
+    ".editorconfig": "统一编码和缩进",
+    "README.md": "启动、验证及五人分工入口",
+    "frontend/package-lock.json": "锁定前端依赖，仅 A 更新",
+    "scripts/ownership.mjs": "归属覆盖、精确文件清单与个人越界检查",
+    "scripts/check-boundaries.mjs": "前端与 Java 跨模块静态依赖检查",
+    "scripts/tests/collaboration.test.mjs": "验证越界、重命名和内部导入被拒绝",
+    "config/ownership.json": "所有文件的归属规则、成员映射和用途",
+    ".github/workflows/ci.yml": "前端构建、后端测试及文件边界 CI",
+    ".github/pull_request_template.md": "PR 负责人、接口影响和验证记录模板",
+    ".github/CODEOWNERS.example": "待真实 GitHub 账号填写的审批归属模板",
+    "frontend/src/shared/api/http.test.ts": "请求成功、认证失败和代理错误测试",
+    "backend/src/test/java/com/jobassistant/architecture/ScaffoldHttpTest.java": "五模块 HTTP 联调与安全默认拒绝测试",
+    "docs/architecture.md": "技术、数据与模块协作边界说明",
+    "docs/verification.md": "框架验证结果与未验证限制",
+    "scripts/dev-backend.ps1": "Windows 后端启动与 Java 临时目录兼容处理",
+    "scripts/start-dev.ps1": "一键检查依赖、构建并在后台启动前后端",
+    "scripts/stop-dev.ps1": "仅停止身份验证匹配的本项目进程树",
+    "scripts/dev-processes.ps1": "运行锁、进程记录、身份检查和就绪检测",
+    "scripts/tests/dev-processes.test.ps1": "Windows 生命周期与防误杀保护测试"
+  }
+}

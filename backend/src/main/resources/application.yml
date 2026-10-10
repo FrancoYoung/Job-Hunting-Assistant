@@ -1,0 +1,10 @@
+spring:
+  application:
+    name: job-hunting-assistant
+  profiles:
+    default: local
+server:
+  address: 127.0.0.1
+  port: 8080
+  error:
+    include-message: never

@@ -1,0 +1,21 @@
+# Dependencies and builds
+node_modules/
+dist/
+target/
+coverage/
+.tools/
+.cache/
+# Local configuration and private data
+.env
+.env.*
+!.env.example
+*.local
+uploads/
+storage/
+*.log
+# Editors and OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db

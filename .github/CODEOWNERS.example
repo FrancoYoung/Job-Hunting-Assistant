@@ -1,0 +1,34 @@
+# This is a TEMPLATE, not an active GitHub CODEOWNERS file.
+# A replaces @MEMBER_* with real repository collaborators, saves as CODEOWNERS,
+# and configures branch rules requiring code-owner review. Never use guessed logins.
+* @MEMBER_A
+/frontend/src/modules/account/ @MEMBER_A
+/frontend/src/modules/profile/ @MEMBER_B
+/frontend/src/modules/jobs/ @MEMBER_C
+/frontend/src/modules/resume/ @MEMBER_D
+/frontend/src/modules/ai-tools/ @MEMBER_E
+/backend/src/main/java/com/jobassistant/modules/account/ @MEMBER_A
+/backend/src/main/java/com/jobassistant/modules/profile/ @MEMBER_B
+/backend/src/main/java/com/jobassistant/modules/jobs/ @MEMBER_C
+/backend/src/main/java/com/jobassistant/modules/resume/ @MEMBER_D
+/backend/src/main/java/com/jobassistant/modules/aitools/ @MEMBER_E
+/backend/src/test/java/com/jobassistant/modules/account/ @MEMBER_A
+/backend/src/test/java/com/jobassistant/modules/profile/ @MEMBER_B
+/backend/src/test/java/com/jobassistant/modules/jobs/ @MEMBER_C
+/backend/src/test/java/com/jobassistant/modules/resume/ @MEMBER_D
+/backend/src/test/java/com/jobassistant/modules/aitools/ @MEMBER_E
+/backend/src/main/resources/db/migration/account/ @MEMBER_A
+/backend/src/main/resources/db/migration/profile/ @MEMBER_B
+/backend/src/main/resources/db/migration/jobs/ @MEMBER_C
+/backend/src/main/resources/db/migration/resume/ @MEMBER_D
+/backend/src/main/resources/db/migration/aitools/ @MEMBER_E
+/docs/modules/account/ @MEMBER_A
+/docs/modules/profile/ @MEMBER_B
+/docs/modules/jobs/ @MEMBER_C
+/docs/modules/resume/ @MEMBER_D
+/docs/modules/ai-tools/ @MEMBER_E
+/docs/team/A_* @MEMBER_A
+/docs/team/B_* @MEMBER_B
+/docs/team/C_* @MEMBER_C
+/docs/team/D_* @MEMBER_D
+/docs/team/E_* @MEMBER_E

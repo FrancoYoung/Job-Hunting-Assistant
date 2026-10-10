@@ -1,0 +1,9 @@
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:mysql://127.0.0.1:3307/job_assistant?useUnicode=true&characterEncoding=UTF-8&serverTimezone=UTC}
+    username: ${DB_USER:job_assistant}
+    password: ${DB_PASSWORD}
+  flyway:
+    locations: classpath:db/migration/account,classpath:db/migration/profile,classpath:db/migration/jobs,classpath:db/migration/resume,classpath:db/migration/aitools
+    clean-disabled: true
+    validate-migration-naming: true
