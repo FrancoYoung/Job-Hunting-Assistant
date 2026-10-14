@@ -77,7 +77,7 @@
 
 ## 框架交付与业务实现边界
 
-当前已提供页面入口、模块状态接口、类型契约、服务实现位置、测试入口和迁移目录。原有业务验收项仍保留为未完成，不代表框架生成后就已经实现。
+2026年10月14日已实现 C 的岗位维护、JD 核对、匹配、快照、推荐、采集适配器、存储适配器和四个业务页面，具体范围及接口见 docs/modules/jobs/README.md。用户确认由 A 接通身份和访问规则，外部 AI 与采集来源先提供配置接口和手工保底。A/B 联调、真实 MySQL、真实 AI、指定来源采集和游客流程尚未验收，所以正式验收项仍保留未勾选。下方自动清单的用途描述来自公共骨架配置，当前实现状态以模块 README 为准。
 
 开发前从本模块的公开 API 和页面开始；前端跨模块只从 `@/modules/jobs` 对应的公开入口被引用，后端只从 `com.jobassistant.modules.jobs.api` 被引用。业务实现放入自己 service 文件，不直接引用其他模块内部类。
 
@@ -92,18 +92,55 @@
 |---|---|
 | `backend/src/main/java/com/jobassistant/modules/jobs/api/JobTarget.java` | 跨模块数据契约，字段变更需通知调用方 |
 | `backend/src/main/java/com/jobassistant/modules/jobs/api/JobsApi.java` | 本模块公开 Java 接口，业务实现尚未完成 |
+| `backend/src/main/java/com/jobassistant/modules/jobs/api/JobsDataLifecycleApi.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/jobs/domain/EvidenceBatch.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/jobs/domain/JobModels.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/jobs/domain/MatchResult.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/jobs/domain/MatchingRule.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/jobs/domain/Requirement.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/jobs/domain/TargetRequirements.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/jobs/integration/JobsAiClient.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/jobs/integration/JsonRecruitmentSource.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/jobs/integration/RecruitmentSource.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/jobs/repository/JobsStore.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/jobs/repository/LocalJobsStore.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/jobs/repository/MysqlJobsStore.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/jobs/service/CatalogSeedService.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/jobs/service/CatalogService.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/jobs/service/EvidenceNormalizer.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/jobs/service/JdParserService.java` | JD 结构化提取，预留业务实现位置 |
+| `backend/src/main/java/com/jobassistant/modules/jobs/service/JobRecords.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/jobs/service/JobsAccess.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/jobs/service/JobsDataLifecycleService.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/jobs/service/JobsException.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/jobs/service/JobsService.java` | 目标岗位快照，当前调用明确返回未实现错误 |
 | `backend/src/main/java/com/jobassistant/modules/jobs/service/MatchingService.java` | 基于证据和版本化规则计算匹配度，预留业务实现位置 |
+| `backend/src/main/java/com/jobassistant/modules/jobs/service/RecommendationService.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/jobs/service/RecruitmentService.java` | 职位采集、标准化、去重与手工维护，预留业务实现位置 |
+| `backend/src/main/java/com/jobassistant/modules/jobs/web/JobsBusinessController.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/jobs/web/JobsController.java` | 岗位与匹配 HTTP 控制器，当前仅公开开发状态 |
+| `backend/src/main/java/com/jobassistant/modules/jobs/web/JobsErrorHandler.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/resources/db/migration/jobs/README.md` | 本模块 SQL 迁移位置及命名规则 |
+| `backend/src/main/resources/db/migration/jobs/V202610141940003__create_jobs_document.sql` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/test/java/com/jobassistant/modules/jobs/JobsIntegrationConfigurationTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/test/java/com/jobassistant/modules/jobs/JobsModuleTest.java` | 本模块测试入口，保证骨架不会返回虚假业务成功 |
+| `backend/src/test/java/com/jobassistant/modules/jobs/JobsStoreTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/test/java/com/jobassistant/modules/jobs/JobsWorkflowTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/test/java/com/jobassistant/modules/jobs/MatchingServiceTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `docs/modules/jobs/README.md` | 本模块接口、示例及开发说明 |
+| `docs/modules/jobs/design.md` | 项目文档 |
 | `docs/team/C_岗位分析与招聘匹配.md` | 本成员分工、验收与文件清单 |
+| `frontend/src/modules/jobs/api/business.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/jobs/api/business.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/jobs/api/client.ts` | 本模块 HTTP 调用入口，业务接口由负责人补充 |
 | `frontend/src/modules/jobs/api/types.ts` | 与后端公开契约对应的类型，修改需协调调用方 |
+| `frontend/src/modules/jobs/components/JobBrowser.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/jobs/components/MatchResultPanel.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/jobs/components/MatchResultPanel.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/jobs/components/PostingEditor.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/jobs/components/RequirementEvidenceList.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/jobs/index.ts` | 本模块唯一跨模块公开入口 |
+| `frontend/src/modules/jobs/model/matching.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/jobs/pages/JdAnalysisPage.vue` | 原文提取、核心与加分要求页面 |
 | `frontend/src/modules/jobs/pages/JobAdminPage.vue` | 岗位画像与招聘职位维护页面 |
 | `frontend/src/modules/jobs/pages/JobsPage.vue` | 画像、匹配证据、能力缺口和学习建议页面 |
