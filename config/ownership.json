@@ -307,6 +307,10 @@
     {
       "path": "docs/大学生智能求职助手_需求分析文档_V1.0.docx",
       "owner": "A"
+    },
+    {
+      "path": "backend/src/main/resources/application-account-admin-bootstrap.yml",
+      "owner": "A"
     }
   ],
   "descriptions": {
@@ -447,6 +451,7 @@
     "scripts/start-dev.ps1": "一键检查依赖、构建并在后台启动前后端",
     "scripts/stop-dev.ps1": "仅停止身份验证匹配的本项目进程树",
     "scripts/dev-processes.ps1": "运行锁、进程记录、身份检查和就绪检测",
-    "scripts/tests/dev-processes.test.ps1": "Windows 生命周期与防误杀保护测试"
+    "scripts/tests/dev-processes.test.ps1": "Windows 生命周期与防误杀保护测试",
+    "backend/src/main/resources/application-account-admin-bootstrap.yml": "一次性管理员初始化配置，不启动网页服务"
   }
 }

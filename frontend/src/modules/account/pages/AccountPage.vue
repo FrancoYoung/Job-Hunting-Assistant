@@ -1,7 +1,213 @@
 <script setup lang="ts">
-import ModuleWorkspace from '@/shared/components/ModuleWorkspace.vue'
-const links = [{"to":"/account","title":"账号与登录"},{"to":"/admin/users","title":"用户管理"}]
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { ApiError } from '@/shared/api/http'
+import { useAccountSession } from '../session'
+import { validateCredentials, type CredentialErrors } from '../validation'
+import { resolveAccountRedirect } from '../routeAccessPolicy'
+
+const session = useAccountSession()
+const { status, user, error, notice, busy, isAuthenticated, guestAvailable } = session
+const route = useRoute()
+const router = useRouter()
+const mode = ref<'login' | 'register'>('login')
+const username = ref('')
+const password = ref('')
+const confirmPassword = ref('')
+const showPassword = ref(false)
+const fieldErrors = ref<CredentialErrors>({})
+const formError = ref('')
+const formNotice = ref('')
+const formElement = ref<HTMLFormElement | null>(null)
+const isRegister = computed(() => mode.value === 'register')
+const formDisabled = computed(() => Boolean(busy.value) || status.value === 'LOADING' || status.value === 'ERROR')
+const submitLabel = computed(() => {
+  if (busy.value === 'GUEST') return '正在准备游客空间…'
+  if (busy.value === 'LOGOUT') return '正在退出…'
+  if (busy.value) return isRegister.value ? '正在注册…' : '正在登录…'
+  return isRegister.value ? '注册并登录' : '登录'
+})
+
+function switchMode(next: 'login' | 'register'): void {
+  if (busy.value) return
+  mode.value = next
+  password.value = ''
+  confirmPassword.value = ''
+  showPassword.value = false
+  fieldErrors.value = {}
+  formError.value = ''
+  formNotice.value = ''
+}
+
+async function focusFirstError(): Promise<void> {
+  await nextTick()
+  formElement.value?.querySelector<HTMLInputElement>('[aria-invalid="true"]')?.focus()
+}
+
+function applyServerErrors(cause: ApiError): void {
+  if (cause.code === 'USERNAME_TAKEN') fieldErrors.value.username = '这个用户名已被使用，请换一个。'
+  if (cause.code !== 'VALIDATION_FAILED' || !cause.data || typeof cause.data !== 'object') return
+  const fields = (cause.data as { fieldErrors?: unknown }).fieldErrors
+  if (!fields || typeof fields !== 'object') return
+  for (const name of ['username', 'password'] as const) {
+    const message = (fields as Record<string, unknown>)[name]
+    if (typeof message === 'string') fieldErrors.value[name] = message
+    else if (Array.isArray(message) && typeof message[0] === 'string') fieldErrors.value[name] = message[0]
+  }
+}
+
+function readableError(cause: unknown): string {
+  if (!(cause instanceof ApiError)) return '操作未完成，请稍后重试。'
+  if (cause.status === 501) return '当前后端使用 local 开发模式，注册和登录需要启动 MySQL 模式。'
+  if (cause.code === 'INVALID_CREDENTIALS') return '用户名或密码不正确，请检查后重试。'
+  if (cause.code === 'CSRF_INVALID') return '安全令牌已更新，请再次点击提交。'
+  if (cause.code === 'RATE_LIMITED' && cause.data && typeof cause.data === 'object') {
+    const seconds = (cause.data as { retryAfterSeconds?: unknown }).retryAfterSeconds
+    if (typeof seconds === 'number' && seconds > 0) return `尝试过于频繁，请 ${Math.ceil(seconds)} 秒后重试。`
+  }
+  return cause.message
+}
+
+async function submit(): Promise<void> {
+  if (formDisabled.value) return
+  formError.value = ''
+  formNotice.value = ''
+  session.clearNotice()
+  const credentials = { username: username.value, password: password.value }
+  fieldErrors.value = validateCredentials(credentials, isRegister.value ? confirmPassword.value : undefined)
+  if (Object.keys(fieldErrors.value).length) { await focusFirstError(); return }
+  try {
+    const result = await (isRegister.value ? session.register(credentials) : session.login(credentials))
+    password.value = ''
+    confirmPassword.value = ''
+    showPassword.value = false
+    if (!result.authenticated) {
+      switchMode('login')
+      formNotice.value = '注册已完成，请登录后继续。'
+      return
+    }
+    formNotice.value = isRegister.value ? '注册成功，已登录。' : '登录成功。'
+    await continueToRequestedPage()
+  } catch (cause) {
+    if (cause instanceof ApiError) applyServerErrors(cause)
+    formError.value = readableError(cause)
+    await focusFirstError()
+  }
+}
+
+async function continueToRequestedPage(): Promise<void> {
+  const destination = resolveAccountRedirect(router, route.query.redirect, session)
+  if (destination) await router.replace(destination)
+}
+
+async function signOut(): Promise<void> {
+  formError.value = ''
+  formNotice.value = ''
+  try { await session.logout(); formNotice.value = '已退出登录。' }
+  catch (cause) { formError.value = readableError(cause) }
+}
+
+onMounted(() => { void session.initialize() })
+onBeforeUnmount(() => { password.value = ''; confirmPassword.value = '' })
 </script>
+
 <template>
-  <ModuleWorkspace owner="A" title="账号与登录" description="注册、登录、退出与游客登录续接" endpoint="/api/account/status" :links="links"></ModuleWorkspace>
+  <section class="account-page">
+    <span class="eyebrow">账号与登录</span>
+    <h1>{{ isAuthenticated ? '我的账号' : '让你的经历走向合适的岗位' }}</h1>
+    <p class="muted">整理经历、选择目标岗位，登录后继续生成与优化简历。</p>
+
+    <div class="account-grid">
+      <div class="module-card account-card" :aria-busy="Boolean(busy) || status === 'LOADING'">
+        <div v-if="status === 'LOADING'" class="state-panel" role="status" aria-live="polite">
+          <h2>正在确认登录状态…</h2><p class="muted">请稍候。</p>
+        </div>
+        <div v-else-if="status === 'ERROR'" class="state-panel">
+          <h2>暂时无法确认登录状态</h2>
+          <p class="error-message" role="alert">{{ error?.message || '请求未完成，请重试。' }}</p>
+          <button class="primary-button" type="button" @click="session.retry()">重新连接</button>
+        </div>
+        <div v-else-if="isAuthenticated && user" class="state-panel">
+          <span class="signed-in-badge">已登录</span><h2 class="user-name">{{ user.username }}</h2>
+          <p class="muted">{{ user.role === 'ADMIN' ? '管理员账号' : '学生账号' }}</p>
+          <p v-if="route.query.reason === 'forbidden'" class="error-message" role="alert">当前账号无权访问管理页面。</p>
+          <p v-if="guestAvailable" class="warning-message">浏览器中仍有游客空间，资料迁移将在后续接入；本次登录没有迁移经历或岗位。</p>
+          <div class="account-actions">
+            <RouterLink class="primary-link" to="/profile">继续填写经历</RouterLink>
+            <RouterLink to="/jobs">查看岗位匹配</RouterLink>
+            <RouterLink v-if="user.role === 'ADMIN'" to="/admin/users">用户管理</RouterLink>
+          </div>
+          <button class="secondary-button sign-out" type="button" :disabled="Boolean(busy)" @click="signOut">{{ busy === 'LOGOUT' ? '正在退出…' : '退出登录' }}</button>
+        </div>
+        <template v-else>
+          <p v-if="status === 'EXPIRED'" class="warning-message" role="alert">登录已过期，请重新登录。之前的操作需要由你重新确认。</p>
+          <p v-if="status === 'DISABLED'" class="error-message" role="alert">{{ error?.message || '账号暂不可用，请联系管理员。' }}</p>
+          <p v-if="status === 'GUEST'" class="purpose-message">当前以游客身份浏览。生成简历和 AI 问答需要登录。</p>
+          <p v-if="route.query.redirect" class="purpose-message">登录后返回原页面继续操作。</p>
+          <div class="mode-switch" aria-label="选择登录或注册">
+            <button type="button" :class="{ active: !isRegister }" :aria-pressed="!isRegister" :disabled="Boolean(busy)" @click="switchMode('login')">登录</button>
+            <button type="button" :class="{ active: isRegister }" :aria-pressed="isRegister" :disabled="Boolean(busy)" @click="switchMode('register')">注册</button>
+          </div>
+          <form ref="formElement" novalidate @submit.prevent="submit">
+            <div class="form-field">
+              <label for="account-username">用户名</label>
+              <input id="account-username" v-model="username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required :disabled="formDisabled" :aria-invalid="Boolean(fieldErrors.username)" aria-describedby="username-help username-error" />
+              <p id="username-help" class="field-help">4–32 位英文字母、数字或下划线，不区分大小写。</p>
+              <p v-if="fieldErrors.username" id="username-error" class="field-error">{{ fieldErrors.username }}</p>
+            </div>
+            <div class="form-field">
+              <label for="account-password">密码</label>
+              <div class="password-input"><input id="account-password" v-model="password" name="password" :type="showPassword ? 'text' : 'password'" :autocomplete="isRegister ? 'new-password' : 'current-password'" required :disabled="formDisabled" :aria-invalid="Boolean(fieldErrors.password)" aria-describedby="password-help password-error" /><button type="button" :disabled="formDisabled" :aria-pressed="showPassword" aria-controls="account-password" @click="showPassword = !showPassword">{{ showPassword ? '隐藏' : '显示' }}</button></div>
+              <p id="password-help" class="field-help">12–128 个字符，支持粘贴，可包含空格。</p>
+              <p v-if="fieldErrors.password" id="password-error" class="field-error">{{ fieldErrors.password }}</p>
+            </div>
+            <div v-if="isRegister" class="form-field">
+              <label for="account-confirm-password">确认密码</label>
+              <input id="account-confirm-password" v-model="confirmPassword" name="confirmPassword" :type="showPassword ? 'text' : 'password'" autocomplete="new-password" required :disabled="formDisabled" :aria-invalid="Boolean(fieldErrors.confirmPassword)" aria-describedby="confirm-password-error" />
+              <p v-if="fieldErrors.confirmPassword" id="confirm-password-error" class="field-error">{{ fieldErrors.confirmPassword }}</p>
+            </div>
+            <p v-if="formError" class="error-message" role="alert">{{ formError }}</p>
+            <p v-if="formNotice" class="success-message" role="status">{{ formNotice }}</p>
+            <button class="primary-button submit-button" type="submit" :disabled="formDisabled">{{ submitLabel }}</button>
+          </form>
+          <p class="guest-link"><RouterLink to="/profile">先填写经历</RouterLink><span> · </span><RouterLink to="/jobs">查看岗位</RouterLink></p>
+          <button v-if="status === 'GUEST'" class="secondary-button guest-sign-out" type="button" :disabled="Boolean(busy)" @click="signOut">{{ busy === 'LOGOUT' ? '正在退出…' : '退出游客' }}</button>
+        </template>
+        <p v-if="notice" class="warning-message" role="status">{{ notice }}</p>
+        <p v-if="isAuthenticated && formNotice" class="success-message" role="status">{{ formNotice }}</p>
+      </div>
+
+      <aside class="module-card journey-card" aria-label="求职准备流程">
+        <h2>从经历到一份新简历</h2>
+        <ol><li>填写经历并自检</li><li>查看匹配岗位</li><li>为目标岗位生成简历</li><li>通过问答进一步优化</li><li>确认修改并导出</li></ol>
+        <p class="muted">可以先填写经历、查看岗位；生成简历和 AI 问答需要登录。</p>
+      </aside>
+    </div>
+  </section>
 </template>
+
+<style scoped>
+.account-grid { display: grid; grid-template-columns: minmax(0, 520px) minmax(220px, 1fr); gap: 24px; align-items: start; }
+.account-card { padding: 32px; } .journey-card { background: #eef6f3; border-color: #dceae4; }
+.journey-card ol { padding-left: 24px; margin: 24px 0; } .journey-card li { padding: 0 0 20px 8px; line-height: 1.6; }
+.mode-switch { display: flex; gap: 8px; padding: 5px; background: #f0f5f4; border-radius: 8px; margin-bottom: 26px; }
+.mode-switch button { flex: 1; padding: 11px; border: 0; background: transparent; color: #536f70; border-radius: 5px; }
+.mode-switch button.active { background: #fff; color: #126c65; box-shadow: 0 1px 4px #102f3510; font-weight: 650; }
+.form-field { margin-bottom: 24px; } label { display: block; font-size: 14px; font-weight: 650; margin-bottom: 9px; }
+input { font: inherit; display: block; width: 100%; min-width: 0; padding: 12px; border: 1px solid #b8cdce; border-radius: 6px; background: #fff; }
+input:focus-visible { outline: 3px solid #16746740; border-color: #167467; outline-offset: 1px; } input[aria-invalid="true"] { border-color: #b4443c; }
+.password-input { display: flex; border: 1px solid #b8cdce; border-radius: 6px; } .password-input input { border: 0; }
+.password-input button { flex-shrink: 0; border: 0; background: transparent; color: #126c65; font-size: 13px; padding: 0 14px; }
+.field-help { font-size: 12px; color: #536c73; margin: 7px 0 0; } .field-error { font-size: 13px; color: #a7332c; margin: 7px 0 0; }
+.submit-button { width: 100%; padding: 13px; } .guest-link { text-align: center; font-size: 13px; margin: 24px 0 0; }
+.guest-sign-out { display: block; margin: 18px auto 0; }
+.error-message, .warning-message, .success-message, .purpose-message { padding: 11px 13px; border-radius: 6px; font-size: 13px; line-height: 1.7; overflow-wrap: anywhere; }
+.error-message { color: #983831; background: #fff0ed; } .warning-message { color: #71541d; background: #fff6df; }
+.success-message { color: #17654e; background: #edf8f1; } .purpose-message { color: #17654e; background: #edf8f1; margin-top: 0; }
+.signed-in-badge { display: inline-block; background: #e9f6ed; color: #17654e; padding: 5px 10px; font-size: 12px; border-radius: 20px; }
+.user-name { margin: 18px 0 0; font-size: 23px; overflow-wrap: anywhere; } .account-actions { display: flex; flex-wrap: wrap; gap: 18px; align-items: center; margin: 24px 0; font-size: 14px; }
+.primary-link { padding: 10px 15px; background: #167467; border-radius: 6px; color: #fff; text-decoration: none; }
+.secondary-button { padding: 10px 15px; border: 1px solid #b8cdce; border-radius: 6px; color: #24474b; background: #fff; }
+.state-panel h2 { margin-top: 0; } .state-panel .user-name { margin-top: 18px; }
+@media(max-width: 1000px) { .account-grid { grid-template-columns: 1fr; } .account-card { padding: 24px; } .journey-card li { padding-bottom: 10px; } }
+</style>

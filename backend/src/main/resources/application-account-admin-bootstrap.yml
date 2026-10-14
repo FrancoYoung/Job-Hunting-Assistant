@@ -1,0 +1,4 @@
+# Run with mysql,account-admin-bootstrap. Bootstrap closes the context after one attempt.
+spring:
+  main:
+    web-application-type: none

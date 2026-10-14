@@ -106,22 +106,72 @@
 | `backend/src/main/java/com/jobassistant/JobAssistantApplication.java` | 后端启动入口，自动扫描业务模块 |
 | `backend/src/main/java/com/jobassistant/config/SecurityConfig.java` | 公共访问边界，默认拒绝未配置业务接口 |
 | `backend/src/main/java/com/jobassistant/modules/account/api/AccountApi.java` | 本模块公开 Java 接口，业务实现尚未完成 |
+| `backend/src/main/java/com/jobassistant/modules/account/api/AdminUserPage.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/account/api/AdminUserSummary.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/account/api/CurrentActor.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/account/api/CurrentGuest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/account/api/CurrentUser.java` | 跨模块数据契约，字段变更需通知调用方 |
+| `backend/src/main/java/com/jobassistant/modules/account/bootstrap/AdminBootstrapRunner.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/account/bootstrap/AdminBootstrapService.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/account/domain/AccountGuest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/account/domain/AccountPrincipal.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/account/domain/AccountUser.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/account/domain/GuestPrincipal.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/account/repository/AccountRepository.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/account/repository/GuestRepository.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/account/repository/JdbcAccountRepository.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/account/repository/JdbcGuestRepository.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/account/repository/UnavailableAccountRepository.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/account/repository/UnavailableGuestRepository.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/account/security/AccountAuthProperties.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/account/security/AccountGuestProperties.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/account/security/AccountRequestFilter.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/account/security/AccountSecurityResponses.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/account/security/AccountSessionFilter.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/account/security/AccountSessionService.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/account/security/GuestIdentityFilter.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/account/service/AccountException.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/account/service/AccountService.java` | 身份查询与登录业务，当前调用明确返回未实现错误 |
+| `backend/src/main/java/com/jobassistant/modules/account/service/AuthenticationService.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/account/service/GuestIdentityService.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/account/service/GuestRateLimitException.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/account/service/GuestTransferService.java` | 调用 B 的迁移接口，协调登录后资料接续，预留业务实现位置 |
 | `backend/src/main/java/com/jobassistant/modules/account/service/UserAdminService.java` | 账号禁用及跨模块删除编排，预留业务实现位置 |
+| `backend/src/main/java/com/jobassistant/modules/account/web/AccountBusinessExceptionHandler.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/account/web/AccountController.java` | 账号与权限 HTTP 控制器，当前仅公开开发状态 |
+| `backend/src/main/java/com/jobassistant/modules/account/web/AccountExceptionHandler.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/account/web/CredentialsRequest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/account/web/EmptyAccountRequest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/account/web/UserAdminController.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/account/web/UserStatusRequest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/shared/api/ApiResponse.java` | 统一 JSON 响应 |
 | `backend/src/main/java/com/jobassistant/shared/api/ModuleStatus.java` | 无用户数据的模块状态响应 |
 | `backend/src/main/java/com/jobassistant/shared/error/GlobalExceptionHandler.java` | 统一未实现错误，避免用成功响应伪装业务 |
 | `backend/src/main/java/com/jobassistant/shared/error/ModuleNotReadyException.java` | 未完成业务的明确异常 |
 | `backend/src/main/java/com/jobassistant/shared/web/HealthController.java` | 应用存活接口，不伪装成数据库健康检查 |
+| `backend/src/main/resources/application-account-admin-bootstrap.yml` | 一次性管理员初始化配置，不启动网页服务 |
 | `backend/src/main/resources/application-local.yml` | 不依赖数据库的骨架联调模式 |
 | `backend/src/main/resources/application-mysql.yml` | 显式启用的 MySQL 与 Flyway 配置，无默认密码 |
 | `backend/src/main/resources/application.yml` | 公共应用设置与本地默认模式 |
 | `backend/src/main/resources/db/migration/account/README.md` | 本模块 SQL 迁移位置及命名规则 |
+| `backend/src/main/resources/db/migration/account/V202610101148531__create_account_user.sql` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/resources/db/migration/account/V202610101602321__add_account_management.sql` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/resources/db/migration/account/V202610101606171__create_account_guest.sql` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/test/java/com/jobassistant/architecture/ScaffoldHttpTest.java` | 五模块 HTTP 联调与安全默认拒绝测试 |
+| `backend/src/test/java/com/jobassistant/modules/account/AccountAccessHttpTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/test/java/com/jobassistant/modules/account/AccountAuthHttpTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/test/java/com/jobassistant/modules/account/AccountControllerTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/test/java/com/jobassistant/modules/account/AccountModuleTest.java` | 本模块测试入口，保证骨架不会返回虚假业务成功 |
+| `backend/src/test/java/com/jobassistant/modules/account/AccountServiceTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/test/java/com/jobassistant/modules/account/AdminBootstrapServiceTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/test/java/com/jobassistant/modules/account/AdminManagementHttpTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/test/java/com/jobassistant/modules/account/AuthenticationServiceTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/test/java/com/jobassistant/modules/account/GuestHttpTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/test/java/com/jobassistant/modules/account/GuestIdentityFilterTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/test/java/com/jobassistant/modules/account/GuestIdentityServiceTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/test/java/com/jobassistant/modules/account/GuestLocalHttpTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/test/java/com/jobassistant/modules/account/JdbcAccountRepositoryTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/test/java/com/jobassistant/modules/account/JdbcGuestRepositoryTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `compose.yaml` | 独立 MySQL 8.4 开发容器，默认 3307 不占本机 3306 |
 | `config/ownership.json` | 所有文件的归属规则、成员映射和用途 |
 | `docs/24050134-杨帆-需求分析实践报告.docx` | 项目文档 |
@@ -129,6 +179,10 @@
 | `docs/architecture.md` | 技术、数据与模块协作边界说明 |
 | `docs/build_requirements.py` | 项目文档 |
 | `docs/modules/account/README.md` | 本模块接口、示例及开发说明 |
+| `docs/modules/account/access-verification.md` | 项目文档 |
+| `docs/modules/account/auth-verification.md` | 项目文档 |
+| `docs/modules/account/design.md` | 项目文档 |
+| `docs/modules/account/interface-draft.md` | 项目文档 |
 | `docs/team/A_账号权限与项目基础.md` | 本成员分工、验收与文件清单 |
 | `docs/verification.md` | 框架验证结果与未验证限制 |
 | `docs/《软件工程实践》-需求分析.docx` | 项目文档 |
@@ -139,12 +193,20 @@
 | `frontend/src/App.vue` | 公共布局与五模块导航 |
 | `frontend/src/env.d.ts` | Vite 类型声明 |
 | `frontend/src/main.ts` | Vue 应用启动 |
+| `frontend/src/modules/account/adminUsers.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/account/adminUsers.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/api/client.ts` | 本模块 HTTP 调用入口，业务接口由负责人补充 |
 | `frontend/src/modules/account/api/types.ts` | 与后端公开契约对应的类型，修改需协调调用方 |
 | `frontend/src/modules/account/index.ts` | 本模块唯一跨模块公开入口 |
 | `frontend/src/modules/account/pages/AccountPage.vue` | 注册、登录、退出与游客登录续接页面 |
 | `frontend/src/modules/account/pages/UserAdminPage.vue` | 账号状态、禁用与删除编排页面 |
+| `frontend/src/modules/account/routeAccessPolicy.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/account/routeAccessPolicy.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/routes.ts` | 本模块路由，可独立增加页面 |
+| `frontend/src/modules/account/session.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/account/session.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/account/validation.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/account/validation.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/router/index.ts` | 仅组合模块公开路由，导航入口由 A 维护 |
 | `frontend/src/shared/api/http.test.ts` | 请求成功、认证失败和代理错误测试 |
 | `frontend/src/shared/api/http.ts` | 统一响应与错误处理，不包含业务身份推断 |

@@ -1,3 +1,5 @@
 export { accountRoutes } from './routes'
 export * from './api/types'
 export { getModuleStatus } from './api/client'
+export { useAccountSession } from './session'
+export { canAccessRoute, installAccountRouteGuards, resolveAccountRedirect, routeAccessPolicy } from './routeAccessPolicy'

@@ -4,13 +4,15 @@
 
 ## 当前完成范围
 
-已搭建可运行的前后端骨架、五模块页面入口、状态接口、公开类型与服务接口、独立迁移目录、文件归属清单及 CI。**注册、解析、匹配、简历生成和 AI 服务仍待各成员实现**，页面会明确显示开发状态。默认只开放六个诊断接口，其他业务路径默认拒绝访问；A 实现认证时逐条配置访问规则。
+已搭建前后端骨架、五模块入口、公开接口、独立迁移目录、文件归属清单及 CI。**A 已实现注册登录、服务端会话、游客身份、权限基础、管理员用户列表和学生账号禁用/恢复，需要 MySQL 模式持久化。** PDF 解析、岗位匹配、简历生成、AI 服务、游客资料迁移和账号删除仍待后续实现。
+
+账号页面为 `/account`，管理员页面为 `/admin/users`。经历与岗位模块入口需要可信游客或登录身份，简历与 AI 对话入口需要登录，管理入口需要 ADMIN；各模块还需校验自身资源所有者。未登记的接口继续默认拒绝；诊断状态不等同于完整模块业务验收。账号接口与验证见 [A 模块说明](docs/modules/account/README.md)。
 
 ## 环境
 
-- Node.js 22.12 或更高的 22.x 版本，npm 10 或以上。
+- Node.js 22.12 或以上的兼容版本，建议使用 22.x LTS；npm 10 或以上。
 - JDK 21，设置 `JAVA_HOME`；已提供 Maven Wrapper，无需全局安装 Maven。
-- 可选 MySQL 8.4。默认 `local` 模式不需要数据库、不持久化数据；`mysql` 模式用于后续开发数据库功能。
+- MySQL 8.4 用于业务开发。默认 `local` 模式不连接数据库，注册/登录明确返回 501；`mysql` 模式启用持久化账号。
 - 前端依赖版本在 `frontend/package-lock.json` 固定；后端版本在 `backend/pom.xml` 固定。
 
 ## 一键启动和停止
@@ -90,7 +92,39 @@ $env:DB_URL = 'jdbc:mysql://127.0.0.1:3307/job_assistant?useUnicode=true&charact
 .\scripts\start-dev.ps1 -Profile mysql
 ```
 
-也可使用团队自己的空开发库，并自行设置 URL、账号与密码。不要指向生产库或他人的现有业务库。Flyway 会扫描五个模块的迁移目录，目前没有业务建表脚本；各负责人按需新增。一键脚本只管理前后端，不启动或停止 MySQL。停止数据库容器用 `docker compose stop`，保留数据卷。
+也可使用团队自己的空开发库，并自行设置 URL、账号与密码。不要指向生产库或他人的现有业务库。Flyway 会扫描五个模块的迁移目录，A 已提供账号表迁移；各负责人按需新增。一键脚本只管理前后端，不启动或停止 MySQL。停止数据库容器用 `docker compose stop`，保留数据卷。
+
+macOS/Linux 使用 Bash 时，配置 JDK 21 和空开发库后可在仓库根目录运行：
+
+```bash
+export SPRING_PROFILES_ACTIVE=mysql
+export DB_USER=job_assistant
+export DB_URL='jdbc:mysql://127.0.0.1:3307/job_assistant?useUnicode=true&characterEncoding=UTF-8&serverTimezone=UTC'
+# 在本机输入应用数据库密码，不会回显或把密码写进命令历史。
+read -r -s DB_PASSWORD
+export DB_PASSWORD
+bash backend/mvnw -f backend/pom.xml spring-boot:run
+```
+
+前端在另一个终端运行 `npm --prefix frontend run dev`，进入 `/account` 注册或登录。登录 Cookie 为 HttpOnly、SameSite=Lax，仅通过 Cookie 传输；开发 HTTP 默认不启用 Secure。部署 HTTPS 时设置 `SESSION_COOKIE_SECURE=true`。账号使用 Argon2id 散列保存，登录会话闲置 30 分钟或登录满 12 小时后过期；服务重启保留数据库账号，但需要重新登录。
+
+## 第一个管理员
+
+账号注册只创建学生；项目没有默认管理员或公共提权接口。需由维护者在本机为自己的开发库运行一次初始化，选择新的用户名。已有管理员时拒绝再次创建，已有学生账号不能通过该流程升级。
+
+设置 JDK、DB_URL、DB_USER、DB_PASSWORD 后，在 Bash 中运行：
+
+```bash
+export SPRING_PROFILES_ACTIVE='mysql,account-admin-bootstrap'
+export ACCOUNT_ADMIN_USERNAME='<新的管理员用户名>'
+read -r -s ACCOUNT_ADMIN_PASSWORD
+export ACCOUNT_ADMIN_PASSWORD
+bash backend/mvnw -f backend/pom.xml spring-boot:run
+unset ACCOUNT_ADMIN_PASSWORD ACCOUNT_ADMIN_USERNAME
+export SPRING_PROFILES_ACTIVE=mysql
+```
+
+初始化采用非网页模式，成功或失败后关闭进程，不会留下初始化 HTTP 接口。用户名和密码沿用注册规则；凭据不会进入初始化日志。恢复正常 mysql 模式启动后，用管理员账号进入 `/admin/users`。普通管理员只能禁用/恢复学生，不能修改自己、其他管理员或删除中的账号。
 
 ## 五人文件归属
 
