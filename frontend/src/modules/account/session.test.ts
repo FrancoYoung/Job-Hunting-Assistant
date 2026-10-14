@@ -166,6 +166,18 @@ describe('account session', () => {
     expect(session.epoch.value).toBe(priorEpoch + 1)
   })
 
+  it('clears private identity when the server says the current account is no longer writable', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(csrf()).mockResolvedValueOnce(authenticated())
+      .mockResolvedValueOnce(response(null, 403, 'ACCOUNT_NOT_WRITABLE'))
+    const { session, request } = await createSession(fetchMock)
+    await session.initialize()
+    const priorEpoch = session.epoch.value
+    await expect(request('/api/private/resource')).rejects.toMatchObject({ code: 'ACCOUNT_NOT_WRITABLE' })
+    expect(session.status.value).toBe('DISABLED')
+    expect(session.user.value).toBeNull()
+    expect(session.epoch.value).toBe(priorEpoch + 1)
+  })
+
   it('ignores a late 401 from before a successful account change', async () => {
     let finishOldRequest!: (value: Response) => void
     const oldResponse = new Promise<Response>((resolve) => { finishOldRequest = resolve })

@@ -8,6 +8,7 @@ const student: CurrentUser = { userId: 'student-demo', username: 'student_1', ro
 const component = { template: '<div />' }
 const routes: RouteRecordRaw[] = [
   { path: '/account', name: 'AccountPage', component },
+  { path: '/account/continuation', name: 'AccountContinuationPage', component },
   { path: '/profile', name: 'ProfilePage', component },
   { path: '/profile/import', name: 'PdfImportPage', component },
   { path: '/jobs/jd', name: 'JdAnalysisPage', component },
@@ -39,6 +40,7 @@ describe('account route policy', () => {
     expect(routeAccessPolicy('/ai-tools')).toBe('USER')
     expect(routeAccessPolicy('/admin/jobs')).toBe('ADMIN')
     expect(routeAccessPolicy('/ai-tools/photo/')).toBe('PUBLIC')
+    expect(routeAccessPolicy('/account/continuation')).toBe('USER')
   })
 
   it('creates a guest before entering the questionnaire and never repeats creation for guests', async () => {
@@ -71,6 +73,17 @@ describe('account route policy', () => {
       await router.push('/ai-tools')
       expect(router.currentRoute.value.name).toBe('AccountPage')
       expect(ensureGuest).not.toHaveBeenCalled()
+    } finally { dispose() }
+  })
+
+  it('preserves only a valid opaque intent when redirecting its continuation page to login', async () => {
+    const { router, dispose } = setup('GUEST')
+    const intentId = '11111111-1111-4111-8111-111111111111'
+    try {
+      await router.push({ name: 'AccountContinuationPage', query: { intentId, guestId: 'not-allowed', experience: 'not-allowed' } })
+      expect(router.currentRoute.value.query).toEqual({ intentId })
+      await router.push({ name: 'AccountContinuationPage', query: { intentId: ['one', 'two'] } })
+      expect(router.currentRoute.value.query).toEqual({ reason: 'invalid-intent' })
     } finally { dispose() }
   })
 

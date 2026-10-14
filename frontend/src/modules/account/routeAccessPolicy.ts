@@ -1,9 +1,10 @@
 import { watch, type Ref } from 'vue'
 import type { RouteLocationNormalized, Router } from 'vue-router'
 import type { CurrentUser, SessionStatus } from './api/types'
+import { isWorkflowId } from './workflowReferences'
 
 export type RouteAccess = 'PUBLIC' | 'GUEST' | 'USER' | 'ADMIN'
-type AccessRoute = Pick<RouteLocationNormalized, 'path' | 'matched' | 'fullPath'> & { name: RouteLocationNormalized['name'] | null }
+type AccessRoute = Pick<RouteLocationNormalized, 'path' | 'matched' | 'fullPath' | 'query'> & { name: RouteLocationNormalized['name'] | null }
 export interface AccessSession {
   status: Readonly<Ref<SessionStatus>>
   user: Readonly<Ref<CurrentUser | null>>
@@ -16,6 +17,7 @@ export interface AccessSession {
 export function routeAccessPolicy(path: string): RouteAccess {
   const normalized = path.replace(/\/+$/, '') || '/'
   if (normalized === '/ai-tools/photo') return 'PUBLIC' // Placeholder only; E's photo policy is not frozen.
+  if (normalized === '/account/continuation') return 'USER'
   if (/^\/admin(?:\/|$)/.test(normalized)) return 'ADMIN'
   if (/^\/(?:resumes|ai-tools)(?:\/|$)/.test(normalized)) return 'USER'
   if (/^\/(?:profile|jobs)(?:\/|$)/.test(normalized)) return 'GUEST'
@@ -45,6 +47,11 @@ export function resolveAccountRedirect(router: Router, value: unknown, session: 
 }
 
 function accountDestination(route: AccessRoute, reason?: string, preserveDestination = true) {
+  if (route.name === 'AccountContinuationPage' && route.query.intentId !== undefined) {
+    const valid = isWorkflowId(route.query.intentId)
+    return { name: 'AccountPage', query: { ...(valid && preserveDestination ? { intentId: route.query.intentId } : {}),
+      ...(!valid ? { reason: 'invalid-intent' } : reason ? { reason } : {}) }, replace: true }
+  }
   return {
     name: 'AccountPage',
     query: { ...(preserveDestination && route.name ? { redirect: route.fullPath } : {}), ...(reason ? { reason } : {}) },

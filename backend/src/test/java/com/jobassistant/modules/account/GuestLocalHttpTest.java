@@ -38,5 +38,7 @@ class GuestLocalHttpTest {
         mvc.perform(get("/api/account/csrf").cookie(cookie)).andExpect(status().isOk());
         mvc.perform(get("/api/health").cookie(cookie)).andExpect(status().isOk());
         mvc.perform(get("/api/account/status").cookie(cookie)).andExpect(status().isOk());
+        mvc.perform(get("/api/account/continuation/capabilities").cookie(cookie))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.ready").value(false));
     }
 }

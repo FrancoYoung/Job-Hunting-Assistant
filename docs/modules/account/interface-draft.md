@@ -1,218 +1,142 @@
-# A 账号权限接口草案
+# A 账号权限 HTTP 契约与接入状态
 
-初稿日期：2026年10月10日。账号会话、游客身份、用户列表和禁用恢复已实现；游客资料接续、账号删除和未接入的跨模块能力仍供团队协商。设计依据见 [设计方案](./design.md)。当前真实接口以 [模块说明](./README.md) 为准，未接入的拟议路径不能视为可用接口。
+初稿：2026年10月10日；更新：2026年10月14日。文件名沿用初稿，但下列 A HTTP 路径、DTO 与状态已实现。B/C 接续业务及四模块删除参加者尚未接入；其业务处理、备份和照片政策仍需负责人冻结。实现入口见 [模块说明](./README.md)，SPI 义务见 [编排交接](./orchestration-handoff.md)。
 
 ## 1 通用规则
 
-- 同源 `/api`，统一 `{ code, message, data }`，成功 code 使用 `OK`，错误使用对应非 2xx HTTP 状态。
-- 注册、登录、退出、游客初始化及所有写请求携带 CSRF 头。会话和游客凭据只通过 HttpOnly Cookie，客户端不得提交可信身份或管理员角色。
-- 业务任务受理返回 HTTP 202、`code=OK`、`data.state=PENDING`；这只表示任务已受理。
-- 私有查询和任务每次验证所有者。非所有者查询统一返回 404；合法主体的角色不足返回 403。
-- 账号用户名、密码、显示名称、任务错误摘要都有长度上限。拒绝未知写字段，尤其 role、userId、guestId 和状态注入。
-- 所有例子使用虚构标识，不能直接作为生产请求或已实现接口测试。
+- 同源 `/api`，响应 `{code,message,data}`；成功 code 为 `OK`，错误为对应非 2xx HTTP 状态。
+- 所有写请求携带 CSRF。身份来自服务端 Cookie/安全上下文；请求不能指定可信 userId、guestId、role、状态或租约。
+- 201 表示创建。202 不保证 `data.state=PENDING`，也不等于业务完成：P3 会在请求内调用参加者并返回其当前状态；P4 由 worker 异步推进。
+- 私有接续资源验证当前主体，越权统一 404；登录学生无管理员权限时 403，匿名/游客进入要求用户的路径时 401。
+- 下列 ID、修订是非空、不超过 128 字符的业务引用，不能包含控制字符；A 产生的 intent/transfer/job ID 为 UUID。resolutionToken 不超过 512 字符，不写 URL 或响应。
+- 写 DTO 拒绝未知字段。示例均为虚构元数据，不代表真实用户、已接入的 B/C 或已删除的数据。
 
-## 2 账号与游客 HTTP
+## 2 账号和游客
 
-| 方法和路径 | 请求内容 | 成功返回 data | 身份要求 |
-|---|---|---|---|
-| `GET /api/account/csrf` | 无 | token、headerName | 匿名可获取，仅同源读取 |
-| `GET /api/account/me` | 无 | kind、user 或 null、guestAvailable | 允许匿名，失效账号按规则报错 |
-| `POST /api/account/guest-session` | 空对象 | guestAvailable、expiresAt | 匿名或有效游客；重复调用复用未过期空间 |
-| `POST /api/account/register` | username、password | user、authenticated | 匿名；创建 STUDENT，建立会话 |
-| `POST /api/account/login` | username、password | user、authenticated | 匿名；不把迁移捆绑进登录成功 |
-| `POST /api/account/logout` | 空对象 | loggedOut | 当前会话；重复退出保持幂等 |
-
-`me` 的匿名结果为 HTTP 200；前端不能因此推断网络失败也是匿名。受限业务接口没有用户会话时仍返回 401。`CurrentUser` 类型保持原样，匿名和游客使用外层 `kind` 表达。
-
-成功登录示例，HTTP 200，响应通过 Set-Cookie 轮换会话：
-
-```json
-{
-  "code": "OK",
-  "message": "登录成功",
-  "data": {
-    "authenticated": true,
-    "user": { "userId": "user_demo_1", "username": "student_demo", "role": "STUDENT" }
-  }
-}
-```
-
-没有登录时查询 me，HTTP 200：
-
-```json
-{
-  "code": "OK",
-  "message": "身份查询成功",
-  "data": { "kind": "GUEST", "user": null, "guestAvailable": true }
-}
-```
-
-注册返回 HTTP 201。若账号已创建但会话建立失败，保留注册结果，返回 `authenticated=false` 并提示登录，不能以通用失败诱导用户反复注册。后续登录成功仍需重新获取 CSRF 令牌。
-
-## 3 登录接续 HTTP
-
-| 方法和路径 | 请求内容 | 返回或行为 |
+| 方法/路径 | 请求 | 成功 data / HTTP |
 |---|---|---|
-| `POST /api/account/flow-intents` | routeName、action、draftId、draftRevision、targetId、targetRevision | 校验当前主体对引用的访问权后创建 intentId 与 expiresAt |
-| `GET /api/account/flow-intents/{intentId}` | 无 | 仅原主体或已绑定账号可读取的安全概要 |
-| `POST /api/account/flow-intents/{intentId}/claim` | 空对象 | 登录后绑定游客来源或复用同账号既有绑定，返回稳定 transferId；USER intent 不走此接口 |
-| `POST /api/account/transfers/{transferId}/inspect` | 空对象 | 调用 B 预检；inspectionState=READY 或 CONFLICT，有冲突时 409 |
-| `POST /api/account/transfers/{transferId}/apply` | inspectionId、resolutionToken 或 null | 预检未过期且修订一致时受理；返回 202 与任务状态 |
-| `GET /api/account/transfers/{transferId}` | 无 | 共享的 B 资料迁移 transferState、新引用、可执行操作 |
-| `POST /api/account/transfers/{transferId}/retry` | 空对象 | 仅重试 B 迁移；若需要新选择则转入重新预检 |
-| `POST /api/account/flow-intents/{intentId}/target-continuation` | expectedVersion | B 完成后幂等执行或重试该 intent 的 C 接续，返回 targetState/intentState；USER intent 可直接校验 |
-| `PATCH /api/account/flow-intents/{intentId}/target` | targetId、targetRevision、expectedVersion | C 校验当前用户有权选择新目标后更新引用，增加 contextVersion；只重置当前 intent 的目标接续 |
+| GET `/api/account/csrf` | 无 | `{token,headerName}` / 200 |
+| GET `/api/account/me` | 无 | `{kind,user,guestAvailable}` / 200；kind 为 ANONYMOUS/GUEST/USER |
+| POST `/api/account/guest-session` | `{}` | `{guestAvailable:true,expiresAt}` / 200 |
+| POST `/api/account/register` | `{username,password}` | `{user,authenticated}` / 201 |
+| POST `/api/account/login` | `{username,password}` | `{user,authenticated}` / 200 |
+| POST `/api/account/logout` | `{}` | `{loggedOut:true}` / 200；撤销游客凭据并清登录会话 |
 
-创建 intent 时 routeName/action 只允许登记值，例如 `ResumeEditorPage` 与 `GENERATE_RESUME`。引用的所有权由 B/C 的公开接口验证，无法验证时返回依赖未就绪，不能照单保存为可信上下文。
+`user` 为 null 或 `{userId,username,role}`。USER 优先于 GUEST，仍可能 `guestAvailable=true`；me 不返回 guestId 或凭据。匿名 me 的 200 不意味着网络故障也可当作匿名。注册只创建 STUDENT；账号已持久化但会话失败仍为 201、authenticated=false，用户改为登录。
 
-登录前的 intent 不能作为 bearer token：首次认领需有效游客 Cookie；后续同源 intent 可由服务端 guest.bound_user_id 匹配的同一账号认领，无须再次出示已撤销 Cookie。绑定其他账号则拒绝，不能用复制的 intentId 领取资料。多个 intent 复用 B 的同一游客迁移任务，C 的目标状态和执行键按 intentId/contextVersion 独立保存。
+## 3 P3 登录接续
 
-GET intent 返回 intentState、transferState（USER intent 可为 null）、targetState 和 contextVersion。只有当前用户已登录、B 迁移已完成或不适用、当前目标已就绪时 intentState 才为 READY。C 的旧结果回写必须匹配 contextVersion，不能把旧目标覆盖到刚更新的目标上。
+能力路径公开；创建/读取 intent 要求有效 GUEST 或 USER，其余接续写入及 transfer 查询要求 USER。
 
-USER intent 只允许原 userId 重新登录后恢复，无须 claim 或资料迁移。会话过期且没有 intent 时，前端先在当前标签页暂存允许的路由及必要 ID；同一账号重新登录后再创建并校验 USER intent，身份不一致时清除暂存。登录恢复不重放上一次写请求。
-
-`inspectionId`、`resolutionToken` 由 B 生成和验证，绑定来源、目标、修订及用户选择。无冲突可省略 resolutionToken；有冲突时不能由前端自行传 `force=true` 越过确认。A 不解释经历字段的合并规则。
-
-冲突示例，HTTP 409。用户仍保持登录：
-
-```json
-{
-  "code": "TRANSFER_CONFLICT",
-  "message": "账号已有资料，请选择如何处理",
-  "data": {
-    "transferId": "transfer_demo_1",
-    "transferState": "NEEDS_RESOLUTION",
-    "inspectionState": "CONFLICT",
-    "inspectionId": "inspection_demo_1",
-    "conflictSummary": { "affectedSections": ["education", "projects"], "itemCount": 2 },
-    "allowedActions": ["OPEN_PROFILE_RESOLUTION", "DEFER"]
-  }
-}
-```
-
-冲突明细与选择页面由 B 通过公开能力提供，A 展示接续状态并接收其 resolutionToken。用户保留账号原资料时，也必须由 B 明确返回保留结果与可用修订，不能由 A 伪造一次迁移成功。
-
-如果 B 成功而 C 的目标已失效，该 intent 的 targetState 进入 `NEEDS_TARGET_SELECTION`，共享 transferState 仍是 COMPLETED。用户通过目标更新接口选择合法的新目标，再调用 target-continuation；不回滚 B，也不阻塞其他 intent。同一个私有目标被多个 intent 引用时，C 复用来源目标到当前用户的归属映射，避免重复复制。
-
-未绑定 intent 的 30 分钟到期检查在确认访问主体之后进行。已绑定迁移任务独立持久化；若接续入口过期，同一用户可以新建 intent 复用已完成资料结果，并重新校验目标，不再次迁移经历。
-
-## 4 用户管理 HTTP
-
-普通管理员只管理学生；所有接口在服务端校验 ADMIN，不接受 UI 的角色判断作为授权。
-
-| 方法和路径 | 请求内容 | 返回或行为 |
+| 方法/路径 | 请求 | 成功 data / 行为 |
 |---|---|---|
-| `GET /api/admin/users` | query、status、page、size | 最小字段列表和分页信息；size 建议最大 100，排序采用允许值 |
-| `PATCH /api/admin/users/{userId}/status` | status=ACTIVE 或 DISABLED、expectedVersion | 校验版本与目标角色，返回新状态和版本；禁止写 DELETING |
-| `GET /api/admin/users/{userId}/deletion-preview` | 无 | 影响类别、可确认状态、expectedVersion；不返回私有正文 |
-| `POST /api/admin/users/{userId}/deletion-jobs` | confirmationUsername、expectedVersion | 验证确认内容后创建任务，HTTP 202；重复受理复用任务 |
-| `GET /api/admin/deletion-jobs/{jobId}` | 无 | 管理操作所需的任务和步骤概要 |
-| `POST /api/admin/deletion-jobs/{jobId}/retry` | 空对象 | 仅重试失败或已接入的阻塞步骤，不重复完成步骤 |
+| GET `/api/account/continuation/capabilities` | 无 | `{profileReady,targetReady,ready}` / 200 |
+| POST `/api/account/flow-intents` | routeName、action、draftId、draftRevision、targetId、targetRevision | IntentView / 201；B/C 验证引用后才保存 |
+| GET `/api/account/flow-intents/{id}` | 无 | IntentView / 200；过期入口的 intentState=EXPIRED |
+| POST `/api/account/flow-intents/{id}/claim` | `{}` | IntentView / 200；绑定游客并复用稳定 transferId；已有 USER intent 幂等返回 |
+| POST `/api/account/transfers/{id}/inspect` | `{}` | TransferView / 200；CONFLICT 为 409 TRANSFER_CONFLICT，STALE 为 409 REVISION_CONFLICT |
+| POST `/api/account/transfers/{id}/apply` | inspectionId、可空 resolutionToken | TransferView / 202；没有默认覆盖 |
+| GET `/api/account/transfers/{id}` | 无 | TransferView / 200 |
+| POST `/api/account/transfers/{id}/retry` | `{}` | TransferView / 202；按当前状态重新预检或用同 transferId 查询/推进 |
+| POST `/api/account/flow-intents/{id}/target-continuation` | expectedVersion | IntentView / 202；访客来源须先完成共享资料迁移 |
+| PATCH `/api/account/flow-intents/{id}/target` | targetId、targetRevision、expectedVersion | IntentView / 200；验证新目标后增加 contextVersion |
 
-状态修改使用版本检查，避免两个管理员先后启用/禁用时相互覆盖。重复删除的去重依据是服务端目标用户和任务唯一约束，不依赖按钮禁用。删除任务 ID 不赋予读取学生材料的权限。
+当前 routeName 仅 `ResumeEditorPage`，action 仅 `GENERATE_RESUME`。客户端不传任意 returnTo。readyRoute 仅为 `{name:"ResumeEditorPage",query:{intentId}}`，且仅 READY 时返回；恢复不生成简历或重放写请求。
 
-部分清理失败示例，查询任务仍是 HTTP 200、`code=OK`；是否完成由 state 表达：
+Capabilities 的 profileReady/targetReady 表示各自恰有一个 SPI Bean，ready 还要求 A 持久化和事务可用；它不证明真实业务正确。缺 B/C 时创建返回 503 DEPENDENCY_NOT_READY，不保存未经验证的 intent；认领前缺参加者不消耗游客凭据。已有 transfer/target 后遇参加者缺失可以记录 BLOCKED_DEPENDENCY 并返回 503，不登出用户。
 
-```json
-{
-  "code": "OK",
-  "message": "删除任务尚未完成",
-  "data": {
-    "jobId": "delete_demo_1",
-    "state": "RETRY_REQUIRED",
-    "accountStatus": "DELETING",
-    "steps": [
-      { "module": "profile", "phase": "CLEANUP", "state": "COMPLETED" },
-      { "module": "jobs", "phase": "CLEANUP", "state": "COMPLETED" },
-      { "module": "resume", "phase": "CLEANUP", "state": "COMPLETED" },
-      { "module": "aitools", "phase": "CLEANUP", "state": "RETRY_REQUIRED", "errorCode": "FILE_DELETE_FAILED" }
-    ],
-    "retryAllowed": true
-  }
-}
-```
+P3 为同步有界调用：默认每次参加者等待 15000 ms，4 个线程、32 个排队位置，超时/拥塞为 503。HTTP 操作可能包含多个依次进行的验证调用。A 的执行租约为 60 秒，不在远端调用期间持有数据库事务；超时重试使用原操作 ID，B/C 必须实现持久幂等。A 没有 P3 定时迁移 worker。B 返回 RUNNING 表示 B 自己仍在处理，不能显示资料已完成。
 
-该示例省略已成功的准备步骤；后台真实响应应能查询完整阶段记录。错误摘要只说明失败类别，不包含文件私有路径、密钥或原始第三方响应。
+### DTO
 
-## 5 错误码与前端动作
+IntentView 字段：
 
-| HTTP | code | 前端动作 |
+`intentId, intentState, transferId, transferState, targetState, contextVersion, expiresAt, routeName, action, draftId, draftRevision, targetId, targetRevision, targetDisplayName, profileId, profileRevision, readyRoute`。
+
+transferId/transferState 在 USER 来源可为 null；profileId/profileRevision/readyRoute 尚未就绪时可为 null。目标 READY 时 HTTP targetId/revision/displayName 使用 C 已验证的结果。响应不含 sourceGuestId、目标账号 ID、resolutionToken 或租约 token。
+
+TransferView 字段：
+
+`transferId, transferState, inspectionState, inspectionId, inspectionExpiresAt, conflictSummary, allowedActions, profileId, profileRevision, retryAllowed, attemptCount, errorCode`。
+
+conflictSummary 为 null 或 `{affectedSections:string[],itemCount:number}`，不包含经历正文。CONFLICT 的 allowedActions 为 OPEN_PROFILE_RESOLUTION、DEFER；其他预检状态为 REINSPECT。这些值描述可执行方向，不是另一个 HTTP API。冲突选择页由 B 实现，A 不制造 resolutionToken。retryAllowed 不允许绕过尚未处理的冲突。
+
+| 字段 | 实际状态 |
+|---|---|
+| intentState | WAITING_LOGIN、WAITING_PROFILE、WAITING_TARGET、READY、EXPIRED |
+| transferState | PENDING、CHECKING、NEEDS_RESOLUTION、READY、RUNNING、COMPLETED、RETRY_REQUIRED、BLOCKED_DEPENDENCY、CANCELLED |
+| inspectionState | null、READY、CONFLICT、STALE |
+| targetState | PENDING、RUNNING、READY、NEEDS_TARGET_SELECTION、RETRY_REQUIRED、BLOCKED_DEPENDENCY、CANCELLED |
+
+所有 intent 的有效期为创建后 30 分钟；读取过期入口返回 EXPIRED，需要有效期的认领/目标变更/续接操作返回 410。已绑定 transfer 可由同用户独立查询，intent 过期不删除业务资料。target RUNNING 的租约过期在视图中为 RETRY_REQUIRED；transfer 的旧 RUNNING/CHECKING 状态可保留，并以 retryAllowed 和 LEASE_EXPIRED 指明可恢复。
+
+同一游客共享一次 B transfer；同源多 intent 各有 C 目标状态。已绑定同账号可认领其他同源 intent，不依赖已撤销的 Cookie；另一个账号不可领取。已有共享 transfer 与当前 intent 的 draftId/revision 不一致时 409，不能静默迁移另一份资料。B 已完成而 C 目标失效时，保留 B 结果，重新选择目标后只推进该 intent 的 C 续接。
+
+## 4 账号管理和 P4 删除
+
+下列路径要求 ADMIN。普通管理员仅管理 STUDENT，不能禁用/删除自身或其他管理员；管理员没有浏览学生私有材料的权限。
+
+| 方法/路径 | 请求 | 成功 data / HTTP |
 |---|---|---|
-| 400 | `VALIDATION_FAILED` | 显示 data.fieldErrors；不回显密码输入值 |
-| 401 | `INVALID_CREDENTIALS` | 登录表单提示用户名或密码错误 |
-| 401 | `UNAUTHENTICATED` | 在受限流程保留合法上下文，再要求登录 |
-| 403 | `FORBIDDEN` | 显示权限不足，不重复跳登录 |
-| 403 | `ACCOUNT_DISABLED` | 清理身份和私有缓存，提示账号被禁用 |
-| 403 | `ACCOUNT_DELETING` | 清理身份，说明账号处于删除流程 |
-| 403 | `CSRF_INVALID` | 重新获取令牌，提示用户重试；不自动重放写操作 |
-| 404 | `RESOURCE_NOT_FOUND` | 资源不存在或不属于当前主体 |
-| 409 | `USERNAME_TAKEN` | 注册用户名字段报错 |
-| 409 | `REVISION_CONFLICT` | 重新读取版本/预检，不覆盖新数据 |
-| 409 | `TRANSFER_CONFLICT` | 保持登录，进入资料冲突处理 |
-| 409 | `GUEST_ALREADY_BOUND` | 不允许绑定另一账号；不披露目标账号信息 |
-| 410 | `FLOW_INTENT_EXPIRED` | 重新选择接续入口，已保存资料不删除 |
-| 429 | `RATE_LIMITED` | 显示 data.retryAfterSeconds，与 Retry-After 响应头保持一致；不密集自动请求 |
-| 501 | `NOT_IMPLEMENTED` | 当前 local/骨架未提供业务能力 |
-| 503 | `DEPENDENCY_NOT_READY` | 保留任务，说明依赖模块未接入 |
+| GET `/api/admin/users` | query、status、page=1、size=20 | `{items:AdminUserSummary[],page,size,total}` / 200 |
+| PATCH `/api/admin/users/{id}/status` | status=ACTIVE/DISABLED、expectedVersion | AdminUserSummary / 200 |
+| GET `/api/admin/users/{id}/deletion-preview` | 无 | DeletionPreview / 200；依赖缺失也以 canDelete=false 表达 |
+| POST `/api/admin/users/{id}/deletion-jobs` | confirmationUsername、expectedVersion | DeletionJobView / 202 |
+| GET `/api/admin/deletion-jobs` | page=1、size=20 | `{items:DeletionJobView[],page,size,total}` / 200 |
+| GET `/api/admin/deletion-jobs/{id}` | 无 | DeletionJobView / 200 |
+| POST `/api/admin/deletion-jobs/{id}/retry` | `{}` | DeletionJobView / 202 |
 
-未登录调用生成类受限接口，HTTP 401：
+分页 page 从 1 开始，size 1–100。用户列表 query 最多 32 个用户名允许字符，下划线为普通字符；status 可空或 ACTIVE/DISABLED/DELETING/DELETED。任务列表仅支持 page/size。
 
-```json
-{ "code": "UNAUTHENTICATED", "message": "请登录后继续", "data": null }
-```
+AdminUserSummary 恰为 `{userId,username,role,status,createdAt,rowVersion}`；DELETED 的 username 为 `""`。状态写入同状态且当前版本一致时幂等，实际变化递增会话和行版本；DELETING/DELETED 状态不可恢复，旧版本 409 REVISION_CONFLICT。
 
-学生调用后台，HTTP 403：
+DeletionPreview：`user, expectedVersion, dependencies, canDelete, blockReason, impactCategories, existingJobId`。dependencies 固定四业务模块 profile/jobs/resume/aitools，加 account 引用清理能力，条目 `{module,ready}`。existingJobId 可空；blockReason 可空、DEPENDENCY_NOT_READY 或 ACCOUNT_STATE_CONFLICT。
 
-```json
-{ "code": "FORBIDDEN", "message": "当前账号无权执行此操作", "data": null }
-```
+影响类别为固定代码：ACCOUNT_CREDENTIALS、GUEST_AND_FLOW_REFERENCES、PROFILE_DATA_AND_UPLOADS、PRIVATE_JOB_TARGETS、RESUMES_VERSIONS_EXPORTS、AI_CHATS_AND_PHOTOS。预览不返回私有内容、文件地址或虚假的数据数量。
 
-已确认身份的账号被禁用，HTTP 403：
+首次受理精确匹配当前用户名和 rowVersion。任一参加者缺失或未 ready 时返回 503 DEPENDENCY_NOT_READY，不修改目标状态、不创建任务；通过后短事务置 DELETING、递增 authVersion/rowVersion，并与唯一任务、8 步和审计一起保存。同一目标重复受理复用已有任务，不再创建第二次删除；该幂等返回可用于已清空旧用户名的墓碑。
 
-```json
-{ "code": "ACCOUNT_DISABLED", "message": "账号已被禁用，请联系管理员", "data": null }
-```
+DeletionJobView：`jobId, targetUserId, state, accountStatus, steps, retryAllowed, createdAt, completedAt, errorCode`。不保存或返回 targetUsername，目标以不透明用户 ID 区分，旧用户名重用不会让旧任务影响新账号。
 
-CSRF 过滤器可能先于业务鉴权拒绝请求；鉴权验收必须同时覆盖“携带有效 CSRF 的未登录请求”和“缺失/无效 CSRF”两种情况，不能将所有 403 归类为角色不足。
+StepView：`module, phase, state, attemptCount, errorCode, retryAllowed, nextRetryAt`。每个任务恰有四模块 × PREPARE/CLEANUP 八步；公开步骤中没有 account/FINALIZE 行，A 的最后清理以顶层 FINALIZING 表示。
 
-## 6 公开 Java 能力与交接
+| 层次 | 实际状态 |
+|---|---|
+| job.state | PENDING、PREPARING、CLEANING、FINALIZING、RETRY_REQUIRED、BLOCKED_DEPENDENCY、COMPLETED |
+| step.state | PENDING、RUNNING、IN_PROGRESS、COMPLETED、RETRY_REQUIRED、BLOCKED_DEPENDENCY |
+| step.phase | PREPARE、CLEANUP |
 
-以下是能力名称草案，不是已存在的方法签名。DTO 放提供方的 `api` 包；调用方不得引用 service、repository 或内部实体。
+四个 PREPARE 全部完成后才调用 CLEANUP。准备完成要求异步工作已停止或被可靠隔离；只发取消请求不是完成。失败、超时、IN_PROGRESS、缺依赖都不算清理成功。自动重试次数有上限，手动重试只重新安排可重试失败/阻塞步骤；已完成步骤不重放，A 最终清理失败只重试最终清理。
 
-| 提供方 | 当前已有 | 拟新增能力 | 关键语义 |
-|---|---|---|---|
-| A | `AccountApi.currentUser()` | 当前主体、校验账号可写、创建受控任务执行上下文 | 当前用户来自认证上下文；游客不是空 userId；未登录 currentUser 抛鉴权异常 |
-| B | `ProfileApi.getConfirmedSnapshot(userId)` | 草稿访问校验、迁移预检、冲突选择、幂等迁移、准备删除、账号清理 | 保留确认状态；结果含事实和档案引用映射；不重复产生经历 |
-| C | `JobsApi.getTarget(targetId)` | 目标归属与修订校验、游客目标接续、准备删除、账号清理 | 公共目标与私有目标分别处理；不清理公共岗位库 |
-| D | `ResumeApi.getSnapshot(resumeId, versionId)` | 准备删除、账号清理 | 覆盖简历、版本、导出文件和进行中导出；接续后重新校验事实与目标 |
-| E | `AiToolsApi.getProposal(taskId)` | 停止/隔离任务、准备删除、账号清理 | 覆盖对话、候选、评分、原照片、结果与迟到产物 |
+仅 COMPLETED 且 accountStatus=DELETED、completedAt 非空、8 步均完成时显示已删除；202、PREPARING、CLEANING、FINALIZING 都不表示完成。完成范围为已接入参加者确认的业务数据和 A 身份/引用；备份、日志、墓碑保留期仍待冻结。
 
-迁移输入至少包括稳定 transferId、可信 sourceGuestId/targetUserId、预检标识及修订；目标用户 ID 由 A 生成的服务端上下文取得。结果至少包括状态、新档案引用、修订与可继续的动作。
+## 5 错误与客户端动作
 
-删除分为 `PREPARE` 与 `CLEANUP` 两阶段。提供方收到稳定 deletionId 和目标用户的受控执行上下文，返回 `COMPLETED/IN_PROGRESS/RETRY_REQUIRED/BLOCKED_DEPENDENCY`、可重试信息和安全错误码。即使本模块没有该用户数据，也必须由实现进行检查后返回完成，不能用“接口缺失”当作无数据。
-
-后台清理上下文由 A 通过已持久化且授权的删除任务生成，不能复用普通管理员身份去读取学生快照，也不能允许 HTTP 请求直接构造。各模块核对 deletionId 对应的目标与状态；即使原发起管理员退出，任务仍能在授权范围内继续。
-
-服务调用顺序不等于绕过授权。已有以 userId 或资源 ID 查询的快照接口也需要检查当前主体和资源归属；不能因为参数来自另一个模块就允许任意用户读取。
-
-## 7 前端公开能力与路由接入
-
-| 能力 | 提供方 | 约定 |
+| HTTP | code | 客户端动作 |
 |---|---|---|
-| `useAccountSession()` | A | 暴露只读身份、初始化状态、登录/注册/退出；私有状态不由调用方赋值 |
-| `ensureAuthenticated(intent)` | A | 已登录继续；游客保存可验证上下文后登录；原用户过期走同账号重新认证；失败显式返回原因 |
-| 路由 meta `requiresAuth`、`roles` | A 定义，各模块填写 | 主路由统一守卫；未完成认证初始化前不渲染私有内容 |
-| 草稿保存、事实冲突界面 | B | 返回已保存修订与 resolutionToken，A 不渲染或改写整个问卷模型 |
-| 目标选择与校验 | C | 返回 targetId/revision 和合法显示名；更新失效目标 |
-| 生成入口与上下文恢复 | D | 登录恢复后需用户点击继续；再次检查资源有效性 |
-| AI/照片登录边界 | E 与 A | 对话必须登录，照片门槛单独冻结 |
+| 400 | VALIDATION_FAILED | 显示安全字段提示，不回显密码；fieldErrors 可空 |
+| 401 | INVALID_CREDENTIALS | 登录表单提示用户名或密码错误 |
+| 401 | UNAUTHENTICATED / SESSION_EXPIRED | 重新认证；保留合法入口，不自动重放写操作 |
+| 403 | FORBIDDEN / ACCOUNT_DISABLED / ACCOUNT_DELETING / ACCOUNT_NOT_WRITABLE | 明确显示角色或账号受限，不尝试绕过 |
+| 403 | CSRF_INVALID | 刷新令牌，用户手动重试 |
+| 403 | DELETION_CONTEXT_INVALID | 服务端参加者丢弃无效/过期执行 grant，不能提交写入 |
+| 404 | RESOURCE_NOT_FOUND | 不存在或不属于当前主体 |
+| 409 | USERNAME_TAKEN | 修改注册用户名 |
+| 409 | REVISION_CONFLICT / TASK_STATE_CHANGED | 重新读取预检/版本/状态 |
+| 409 | TRANSFER_CONFLICT / PROFILE_NOT_READY | 在 B 处理冲突或等待资料就绪 |
+| 409 | ACCOUNT_STATE_CONFLICT / DELETION_NOT_RETRYABLE | 不受理当前删除/重试，先查询状态 |
+| 410 | FLOW_INTENT_EXPIRED | 重新从合法引用建立入口；已保存资料不删除 |
+| 413 | REQUEST_TOO_LARGE | 缩小注册/登录请求 |
+| 429 | RATE_LIMITED | 遵守 Retry-After 与 data.retryAfterSeconds |
+| 501 | NOT_IMPLEMENTED | 当前持久化模式或业务能力未提供 |
+| 503 | DEPENDENCY_NOT_READY | 保留登录态；不假定迁移/删除成功 |
+| 503 | PARTICIPANT_TIMEOUT / PARTICIPANT_BUSY / PARTICIPANT_FAILED | P3 有界调用未完成，使用稳定操作 ID 与最新状态重试 |
+| 503 | ACCOUNT_STORAGE_UNAVAILABLE | 不回显 SQL/私有数据，保留可重试状态 |
 
-现有公开类型保持兼容；新增会话状态可取 `LOADING/ANONYMOUS/GUEST/AUTHENTICATED/EXPIRED/DISABLED/ERROR`。迁移状态另行保存，避免“已登录但迁移失败”被显示为退出登录。
+CSRF 过滤器可能先于角色鉴权拒绝写请求；不能把所有 403 都解释成角色不足。上述代码列的是当前 A 路径，草案中的 GUEST_ALREADY_BOUND 不是现有 claim 的独立返回码：不属于当前主体的空间统一 404。
 
-账号切换和退出时 A 发布前端状态变化，各模块清除上一账号的敏感缓存并停止旧请求。旧响应返回时需要比较会话代次，不能覆盖新账号的页面。跨标签页可广播失效事件，但广播不是可信登录凭据，收到后仍重新查询服务端身份。
+## 6 前端与 Java 交接
 
-## 8 接口落地顺序
+前端当前公开入口：useAccountSession、startContinuation、getContinuationContext、applyContinuationResolution、updateContinuationTarget，以及公共路由守卫。startContinuation 接收已保存 draft/target 引用和修订，返回 `{intent,location}`；它不填写问卷或生成简历。当前没有 ensureAuthenticated 导出。B 的冲突界面提交 opaque resolutionToken；C 的新目标选择提交当前 contextVersion；D 用户点击继续后仍校验实际事实和目标。
 
-先由 A 完成 me、CSRF、注册登录退出和可信主体，并提供虚构示例。随后与 B/C 确定迁移预检、事实修订、目标归属和冲突结果，再与 D 验证恢复入口；最后由全体冻结删除准备与清理接口。
-
-未确认的接口不直接写入其他成员代码。新增契约采用向后兼容方式，必要的调用方调整由各负责人提交。真实联调记录应注明参与模块、数据库模式、成功和失败用例，不能用文档样例或测试替身冒充业务完成。
+Java 公开 SPI、元数据类型、AccountWriteGuard、签名删除上下文及事务内 sourceGuestIds 归属闭包查询按 [orchestration-handoff.md](./orchestration-handoff.md) 接入。未完成的真实参加者不得注册为 ready 来制造可用状态；不能用样例或 fixture 代替真实联调。

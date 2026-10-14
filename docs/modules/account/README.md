@@ -1,73 +1,78 @@
-# A 账号与权限模块接口
+# A 账号与权限模块
 
-负责人：A。主线：注册登录、用户管理与身份权限。
+负责人：A。更新日期：2026年10月14日。本文件说明当前代码，不将测试参加者等同于已接入的业务模块。
 
-## 设计草案
+## 当前范围
 
-- [A 账号权限与项目基础设计](./design.md)：用户流程、页面、会话与权限、数据模型、实施阶段和验收。
-- [接口与交接草案](./interface-draft.md)：拟议 HTTP 接口、错误码、响应示例及与 B/C/D/E 的能力交接。
+P1 注册、登录、退出、会话，P2 游客身份、公共权限、账号列表与禁用恢复已实现。P3 已实现 A 的持久接续编排、HTTP 接口和前端入口；P4 已实现删除预览、持久任务、准备/清理顺序、租约恢复、重试、签名校验与后台界面。
 
-P1/P2 的账号基础已实现；资料迁移、账号删除及未接入的跨模块契约仍为草案。下方描述当前真实代码状态。
+真实 B/C 接续参加者及 profile/jobs/resume/aitools 删除参加者尚未接入。A 不迁移问卷正文，不删除其他模块数据，不以缺接口表示无数据。P3 无法验证业务引用时返回 503 `DEPENDENCY_NOT_READY`；P4 缺任一参加者时预览显示 `canDelete=false`，首次受理返回 503，目标账号保持原状态。
 
-## 当前可运行接口
+- [设计与实施边界](./design.md)
+- [当前 HTTP 契约与状态](./interface-draft.md)
+- [P3/P4 SPI 交接义务](./orchestration-handoff.md)
+- [P1 验证记录](./auth-verification.md)、[P2 验证记录](./access-verification.md)
+- [P3/P4 编排验收记录](./orchestration-verification.md)
 
-注册、登录、退出、会话、游客身份、角色权限、用户列表和禁用/恢复已实现。账号与游客凭据由 `mysql` 模式持久化；`local` 模式不会伪造演示身份，注册/登录/游客创建返回 HTTP 501 `NOT_IMPLEMENTED`。游客资料迁移、账号删除和各业务模块的数据所有权接入仍待后续完成。
+测试替身、H2 事务测试、MockMvc 测试和前端模拟响应验证 A 的逻辑；它们不证明 B/C 迁移或四模块真实清理已完成。实际联调需由各负责人另行记录参与模块、存储、文件/任务范围与成功、失败案例。
 
-| 接口 | 输入或结果 | 访问要求 |
+## 运行与响应
+
+`mysql` 启用数据库与 Flyway。`local` 无持久化，不生成演示身份；格式合法的注册、登录、游客创建调用明确返回 501 `NOT_IMPLEMENTED`。接续若先发现 B/C 缺失，会返回 503；不能把所有 local 业务都假定为同一错误。
+
+统一响应 `{ code, message, data }`，成功 code 为 `OK`。201 表示创建；202 表示接口受理，是否业务完成仍看返回状态。P3 接续调用在请求内有界等待参加者；P4 删除由数据库队列和后台 worker 执行。`GET /api/account/status` 仍返回 `SCAFFOLD` 诊断，不能代替整个 A 模块验收。
+
+| 接口类别 | 当前路径 | 约束 |
 |---|---|---|
-| `GET /api/account/status` | 框架诊断状态 SCAFFOLD，不能代替完整 A 模块验收 | 公开 |
-| `GET /api/account/csrf` | data.token、data.headerName，令牌只保存在前端内存 | 公开、同源读取 |
-| `GET /api/account/me` | kind=ANONYMOUS/GUEST/USER、user、guestAvailable | 公开，已有会话和游客凭据先验证 |
-| `POST /api/account/guest-session` | 空对象；guestAvailable=true、expiresAt | 有效 CSRF；已有合法游客复用原期限 |
-| `POST /api/account/register` | username、password；HTTP 201、user、authenticated | 有效 CSRF；仅创建 STUDENT |
-| `POST /api/account/login` | username、password；HTTP 200、user、authenticated | 有效 CSRF |
-| `POST /api/account/logout` | 空对象；loggedOut=true | 有效 CSRF，撤销游客凭据并清理登录会话 |
-| `GET /api/admin/users` | query、status、page=1、size=20 | ADMIN；用户名、角色、状态、注册时间与版本 |
-| `PATCH /api/admin/users/{id}/status` | status=ACTIVE/DISABLED、expectedVersion | ADMIN；仅管理学生，变更与审计同事务 |
+| 身份和防护 | `GET /api/account/csrf`、`GET /api/account/me` | me 返回 ANONYMOUS/GUEST/USER；HTTP 不返回游客内部 ID |
+| 账号 | `POST /api/account/register`、`login`、`logout` | 写请求带 CSRF；注册仅创建 STUDENT |
+| 游客 | `POST /api/account/guest-session` | 空对象；复用有效凭据原期限 |
+| 接续能力 | `GET /api/account/continuation/capabilities` | 公开查询 profileReady、targetReady、ready |
+| 接续入口 | `/api/account/flow-intents` 与其 read/claim/target 路径 | 使用受控路由、已验证引用、修订及所有者 |
+| 资料接续 | `/api/account/transfers/{id}` 与 inspect/apply/retry | 仅登录账号自己的任务 |
+| 账号管理 | `GET /api/admin/users`、`PATCH /api/admin/users/{id}/status` | ADMIN；只管理学生状态 |
+| 删除 | 用户 deletion-preview/deletion-jobs、任务分页/详情/retry | ADMIN；先预览、精确用户名确认；任务全部完成才显示已删除 |
 
-统一响应仍为 `{ code, message, data }`，成功 code 为 `OK`。未知账号与错误密码同为 401 `INVALID_CREDENTIALS`，重名为 409 `USERNAME_TAKEN`，未知写字段或注册格式错误为 400 `VALIDATION_FAILED`，缺失/无效 CSRF 为 403 `CSRF_INVALID`。数据库暂时不可用返回 503，不返回 SQL 或密码。账号请求正文限制 4096 字节；默认每来源每分钟 60 次、每来源与用户名组合每分钟 10 次注册/登录尝试，超限返回 429 和 data.retryAfterSeconds。
+完整方法、请求和 DTO 见接口文档。写入字段不接受可信身份、角色或任务租约；未知字段拒绝。注册/登录正文最多 4096 字节，默认每来源每分钟 60 次、每来源与用户名组合每分钟 10 次尝试；429 的 `Retry-After` 与 `data.retryAfterSeconds` 一致。
 
-用户名为 4–32 位 ASCII 字母、数字、下划线，去除首尾空白后按小写匹配；密码为 12–128 个 Unicode 码点，空格保留。注册输入不接受 role、userId、guestId；数据库唯一约束决定并发重名结果。所有测试账号均为虚构资料。
+## 会话与权限
 
-## 会话行为
+用户名去除首尾空白后按小写匹配，4–32 位 ASCII 字母/数字/下划线；密码为 12–128 个 Unicode 码点，空格保留。密码使用带算法标记的 Argon2id；不会返回密码或散列。
 
-- 服务端保存身份，Cookie 不携带角色和密码；登录轮换会话 ID，认证后重新获取 CSRF。
-- 游客 Cookie 名为 JHA_GUEST，32 字节随机凭据，数据库仅保存 SHA-256；默认 7 天固定有效期、不滑动。USER 优先于 GUEST，游客不保存为登录 HttpSession。
-- 默认 30 分钟闲置期限、12 小时绝对期限。配置键为 `account.auth.idle-timeout` 和 `account.auth.absolute-timeout`。
-- 每次认证业务请求核对账号状态、角色及 auth_version。禁用返回 403 `ACCOUNT_DISABLED`；会话版本变化或过期返回 401 `SESSION_EXPIRED`，并清除旧会话。
-- 退出前客户端获取新的 CSRF，随后只发送一次退出请求。退出撤销游客凭据并清除登录上下文；过期/禁用的登录会话也可以执行受 CSRF 保护的退出。数据库撤销失败不声称全部退出，用户会话仍清除，游客凭据保留供重试。
-- 服务重启保留数据库账号和有效游客身份，登录会话需重新建立；退出撤销的游客凭据即使被复制也不能再次使用。
-- 注册持久化成功但会话建立失败时仍返回 201、authenticated=false，页面提示登录，避免重复注册。
-- 前端 `useAccountSession()` 暴露只读身份、状态、操作和 epoch；多个 401 只失效一次，旧响应不登出新账号，跨标签页消息仅触发重新查询身份。
-- 未知身份或网络故障不会被当成游客；写请求失败不自动重放。其他模块监听 epoch 清理私有缓存的接入属于后续联调。
+服务端保存登录身份。登录轮换 HttpSession ID、刷新 CSRF；默认 30 分钟闲置、12 小时绝对期限。认证业务请求核对状态、角色与 authVersion；禁用、进入删除流程或版本变化使旧会话失效。单实例内存会话在重启后重新登录；账号及任务持久化不随重启丢失。
 
-启动方式与管理员初始化见 [根 README](../../../README.md)。P1 证据见 [认证验收记录](./auth-verification.md)，P2 证据见 [游客权限与管理验收](./access-verification.md)。
+游客 Cookie `JHA_GUEST` 为 32 字节随机凭据，数据库仅保存散列，默认 7 天固定期限。USER 优先于 GUEST，游客不作为登录 HttpSession 保存。绑定账号后旧凭据不能再匿名访问该空间；同账号可以按服务端绑定关系认领其他仍有效的同源 intent。7 天是凭据期限，不代表 B/C 文件或草稿的留存政策。
 
-## 权限和管理约定
+退出需要有效 CSRF，撤销游客凭据并清理登录会话；数据库撤销失败不声称全部退出，仍清理用户会话并保留可重试的游客凭据。注册已持久化但会话建立失败返回 201、`authenticated=false`，提示登录。前端身份查询网络失败为 ERROR，不伪装为游客；写请求失败不自动重放。
 
-前端统一守卫由 A 维护，不修改其他成员的 routes.ts：profile/jobs 需要游客或用户；resumes 与 AI 问答需要用户；admin 需要管理员。未知路由保持 404，身份查询失败不放行私有页面，退出或身份失效立即隐藏私有视图。照片仍为占位，登录政策待 A/E 冻结；照片 API 继续默认拒绝。
+粗粒度边界：profile/jobs 允许游客或用户，resume/AI 问答要求用户，管理路径要求 ADMIN。游客访问要求用户的操作返回 401，学生访问管理接口返回 403。照片政策未冻结，照片 API 继续默认拒绝。资源所有者仍由各业务模块查询并调用 `AccountApi.requireOwner`；管理员没有浏览其他学生私有材料的例外。
 
-后端采用对应的角色边界，游客请求用户操作返回 401，学生请求后台返回 403。账号角色和主体取自服务端；任何客户端 userId/guestId/role 都不能成为授权来源。`AccountApi.requireOwner(ownerKind,ownerId)` 无管理员例外，业务模块必须传入自己查得的资源所有者；粗粒度路由权限不能替代这一步。
+## 管理与删除
 
-用户查询按用户名关键词、状态和分页，返回的每行只有 userId、username、role、status、createdAt、rowVersion。size 上限 100，查询字符串最多 32 位英文字母/数字/下划线，下划线为普通字符，不是 SQL 通配符。
+账号列表每行只有 userId、username、role、status、createdAt、rowVersion；页码从 1 开始，size 1–100，用户名搜索最多 32 个允许字符，下划线按普通字符匹配。删除墓碑在管理视图中的 username 是空字符串。
 
-禁用/恢复必须带当前 rowVersion。实际变化增加 authVersion 和 rowVersion；同状态且版本一致的重复请求为幂等，旧版本返回 409 REVISION_CONFLICT。修改目标状态和最小审计记录在同一事务中完成，审计失败不会留下未经记录的状态变化。禁止操作管理员、自身及 DELETING/DELETED；恢复不使旧会话复活。
+禁用/恢复需要当前版本。实际变化递增 authVersion 与 rowVersion，并与最小审计同事务；同状态、同版本重复请求幂等，旧版本 409。管理员、自身、DELETING/DELETED 不能通过状态接口修改。恢复不使旧会话复活。
 
-第一个管理员仅能通过 `mysql,account-admin-bootstrap` 非网页进程创建，数据库单例锁防重复初始化。没有默认密码，不能提权已有学生；具体操作需由开发库维护者批准并输入凭据。
+删除首次受理前检查四模块实际参加者及 A 引用清理能力。通过后短事务将学生置 DELETING、递增会话版本、创建唯一任务和固定 8 步。四个 PREPARE 全部完成后才调用 CLEANUP；A 最后清自己的接续引用、绑定游客、用户名与密码散列，保留不透明账号 ID、状态和任务/审计元数据。只在任务 COMPLETED、账号 DELETED、8 步均完成后展示删除完成。接口不承诺已清除备份或所有介质。
 
-## 对外契约
+首个管理员由部署/开发库维护者执行 `mysql,account-admin-bootstrap` 非网页初始化；没有默认密码，不提权已有学生，单例数据库锁防重复创建。运行方式见根 README。
 
-前端从 `@/modules/account` 引用公开类型。后端从 `com.jobassistant.modules.account.api` 引用 `AccountApi` 与 `CurrentUser`。禁止其他模块引用 service、web 或未来的 repository。
+## 跨模块接入
 
-`CurrentUser` 保持兼容；`currentUser()` 仅返回登录用户，游客不能冒充用户。新增 `currentActor()` 返回可信 USER/GUEST，`CurrentActor(kind,user,guest)` 的 guest 仅含内部 guestId 与 expiresAt，不含凭据；匿名调用明确失败。HTTP me 不返回 guestId。`requireOwner()` 核对主体类型与 ID，跨用户或跨游客统一返回 404。资料迁移和清理能力仍与数据负责人交接。
+后端只从 `com.jobassistant.modules.account.api` 及其 `orchestration` 子包引用公开能力；前端只从 `@/modules/account` 根入口引用。
 
-## 开发入口
+`AccountApi` 提供 currentUser、currentActor、requireOwner。`AccountWriteGuard.requireActiveUserForWrite` 必须在业务写事务内先锁账号，并检查 ACTIVE；它不代替所有者授权。异步结果发布、文件结果登记和业务保存均须接入，避免删除后迟到写入。
 
-- `AccountService.java`：可信身份查询。
-- `AuthenticationService.java`：用户名、密码验证及账号注册。
-- `security/AccountSessionService.java`：会话轮换、认证上下文保存和退出。
-- `GuestIdentityService.java`：可信游客签发、读取、固定期限、限速和退出撤销。
-- `GuestTransferService.java`：后续调用 B 的迁移接口，当前未实现。
-- `UserAdminService.java`：账号列表、禁用/恢复、版本检查与审计；删除仍未实现。
+P3 由 B 实现 `ProfileContinuationParticipant`，C 实现 `TargetContinuationParticipant`；必须验证所有者/精确修订，持久保存稳定 transferId 或 operationId 的幂等结果，不静默覆盖资料。P4 各模块实现 `AccountDeletionParticipant`，验证 A 签名与当前租约，并在事务内用 `AccountDeletionAuthority.sourceGuestIds(ctx,expectedModule)` 获取目标账号全部历史绑定游客 ID；先真正停止或隔离异步工作，再清 USER/GUEST 归属闭包内自己的数据。该 port 不返回凭据/正文，只允许 PREPARE/CLEANUP，不能作为普通读取或写入许可。完整签名、状态与义务见交接文档。
 
-页面、测试、迁移和接口文件的完整归属清单见本成员分工文件。业务接口及验收样例在此文档持续补充；未接入的功能不要返回伪造成功。
+前端公开 `useAccountSession`、`startContinuation`、`getContinuationContext`、`applyContinuationResolution`、`updateContinuationTarget`。当前没有公开 `ensureAuthenticated` 函数。生成入口须由用户点击继续，并重新校验资源；账号 epoch 变化时各模块清理旧私有缓存。
+
+## 代码入口
+
+- `service/AccountService`、`AuthenticationService`、`security/AccountSessionService`：可信身份与会话。
+- `GuestIdentityService`、`UserAdminService`：游客和状态管理。
+- `continuation/`：P3 HTTP、持久元数据、同步有界调用、A 引用清理。
+- `deletion/`：P4 HTTP、持久任务、worker、租约及签名授权。
+- `api/orchestration/`：SPI、元数据 DTO、普通写入保护和删除授权。
+
+`GuestTransferService` 当前是 ContinuationService 的 inspect/apply/retry 薄代理，不是额外 HTTP controller，也不直接实施 B 的资料迁移。各数据模块的真实参加者、文件隔离、备份/日志/墓碑保留期、照片政策及部署代理取址仍需团队落实。

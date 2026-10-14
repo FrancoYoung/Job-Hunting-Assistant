@@ -3,6 +3,7 @@ package com.jobassistant.modules.account.repository;
 import com.jobassistant.modules.account.domain.AccountGuest;
 import java.sql.Timestamp;
 import java.util.Optional;
+import java.time.Instant;
 import org.springframework.context.annotation.Profile;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -56,5 +57,16 @@ public class JdbcGuestRepository implements GuestRepository {
             WHERE id = :id AND status = 'ACTIVE' AND bound_user_id IS NULL AND row_version = :expectedVersion
             """)
             .param("id", guestId).param("expectedVersion", expectedVersion).update() == 1;
+    }
+
+    @Override public Optional<AccountGuest> findByIdForUpdate(String guestId) {
+        return jdbc.sql("SELECT " + COLUMNS + " FROM account_guest WHERE id=:id FOR UPDATE")
+            .param("id", guestId).query(MAPPER).optional();
+    }
+    @Override public boolean bindActive(String guestId, String userId, long expectedVersion, Instant now) {
+        return jdbc.sql("""
+            UPDATE account_guest SET status='BOUND',bound_user_id=:user,row_version=row_version+1
+            WHERE id=:id AND status='ACTIVE' AND bound_user_id IS NULL AND row_version=:version AND expires_at>:now
+            """).param("id", guestId).param("user", userId).param("version", expectedVersion).param("now", Timestamp.from(now)).update() == 1;
     }
 }

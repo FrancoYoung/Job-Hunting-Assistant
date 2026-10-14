@@ -82,7 +82,7 @@ function handleRequestError(event: RequestErrorEvent): void {
     void getCsrfToken().catch(() => {})
     return
   }
-  if (['ACCOUNT_DISABLED', 'ACCOUNT_DELETING'].includes(event.error.code)) {
+  if (['ACCOUNT_DISABLED', 'ACCOUNT_DELETING', 'ACCOUNT_NOT_WRITABLE'].includes(event.error.code)) {
     if (status.value !== 'DISABLED') discardIdentity('DISABLED', event.error)
     return
   }

@@ -1,256 +1,150 @@
-# A 账号权限与项目基础设计草案
+# A 账号权限与项目基础设计及实施边界
 
-日期：2026年10月10日。负责人：A。基于主分支提交 `8cb12f2`。本稿用于确定实现顺序和接口交接，不代表功能已经完成，也不替代团队分工中的验收清单。
+初稿：2026年10月10日，参考当时主分支 8cb12f2；更新：2026年10月14日。负责人：A。本文件区分当前 A 实现和需团队接入/冻结的业务范围，不替代分工验收或真实跨模块联调记录。
 
-实施进度：P1 注册登录与会话、P2 游客身份/权限基础/用户列表/禁用恢复已落地；实际接口见 [模块说明](./README.md)，验证见 [P1 记录](./auth-verification.md) 与 [P2 记录](./access-verification.md)。资料迁移、删除编排及未接入的跨模块契约继续作为草案。
+P1 账号会话、P2 游客/权限/列表/禁用恢复已落地；P3 的 A 接续编排、P4 的 A 删除编排与前端入口已实现。真实 B/C 接续参加者、四模块删除参加者及其写入 guard 接入尚未完成。缺参加者时返回未就绪，不制造资料迁移或清理成功。
 
-A 为“填写经历 → 匹配岗位 → 生成简历 → 问答优化 → 导出简历”提供身份、权限和流程接续。首版采用同源网页与服务端会话；游客可以填写经历、查看匹配结果，在生成简历前登录。登录成功后先处理游客资料与岗位目标，再由用户继续生成。
+配套：[模块说明](./README.md)、[当前接口](./interface-draft.md)、[SPI 交接义务](./orchestration-handoff.md)、[A 分工](../../team/A_账号权限与项目基础.md)、[架构](../../architecture.md)。
 
-配套接口、示例和交接事项见 [接口草案](./interface-draft.md)。职责依据见 [A 分工](../../team/A_账号权限与项目基础.md) 和 [架构约定](../../architecture.md)。
+## 1 产品流程与 A 的边界
 
-## 1 范围与当前基础
-
-| 范围 | A 的工作 | 交接边界 |
-|---|---|---|
-| 账号 | 注册、登录、退出、账号状态和会话 | 不保存问卷、经历正文和照片 |
-| 权限 | 可信身份、学生与管理员边界、私有资源鉴权基础 | 各模块最终检查自己资源的所有者 |
-| 游客接续 | 游客凭据、流程上下文、迁移任务编排 | B 处理草稿与事实，C 处理目标归属 |
-| 管理后台 | 账号列表、禁用、删除任务及重试 | 不向管理员提供学生私有材料浏览入口 |
-| 公共工程 | 布局、主路由、公共请求、依赖、配置和检查 | 各模块维护自己的页面、路由和业务接口 |
-
-设计前的主分支只有 `/api/account/status` 可用于模块接入检查；`AccountApi.currentUser()` 未实现，游客迁移和用户管理服务为空，账号页面为占位。P1 已替换账号页面并实现认证；游客迁移、用户后台和公共路由守卫仍待后续阶段。现有 `{ code, message, data }` 响应、同源请求和默认拒绝规则继续保留。
-
-短信、邮箱找回、第三方登录、多组织权限、批量删除和管理员查看学生材料不在首版范围内。
-
-## 2 用户流程与登录门槛
+目标主线为：问卷填写经历，或解析 PDF 自动填问卷后由用户自检必填项 → 匹配岗位 → 对应简历 → 问答进一步优化 → 导出新简历。B 管事实/PDF，C 管岗位，D 管正式简历/版本，E 管候选/问答/照片。A 负责可信身份、访问边界和接续/删除编排，不复制业务正文。
 
 ```mermaid
 flowchart TD
-  A[手填问卷或 PDF 解析后核对] --> B[必填项自检与事实确认]
-  B --> C[查看匹配岗位并选择目标]
-  C --> D{已登录}
-  D -->|是| J[确认资料与岗位目标仍有效]
-  D -->|否| E[保存草稿与登录接续上下文]
-  E --> F[注册或登录]
-  F --> G[迁移预检]
-  G -->|有冲突| H[用户选择资料处理方式]
-  H --> I[幂等迁移与目标接续]
-  G -->|无冲突| I
-  I -->|成功| J
-  I -->|失败| K[保留登录态与草稿 可重试]
-  K --> I
-  J --> L[用户点击继续生成简历]
-  L --> M[问答优化与修改确认]
-  M --> N[导出新简历]
+  A[填写问卷或核对 PDF 导入] --> B[用户确认必填项和事实]
+  B --> C[匹配并选择岗位]
+  C --> D[保存合法资料与岗位引用]
+  D --> E{已登录}
+  E -->|否| F[注册或登录]
+  F --> G[认领来源并预检资料]
+  G --> H[由 B 处理冲突选择]
+  H --> I[共享资料迁移和当前目标接续]
+  E -->|是| I
+  I --> J[用户点击继续生成]
+  J --> K[问答候选与修改确认]
+  K --> L[导出新简历]
 ```
 
-问卷必填项、PDF 解析准确性由 B 判断；岗位推荐由 C 完成；A 不复制这些业务规则。已登录用户直接进入业务步骤。登录回跳只恢复页面和上下文，不自动重放生成、保存、导出或删除请求。
+这是跨模块目标流程，不能把上述图视为各业务模块已实现。A 创建 intent 前需要 B/C 验证引用、所有者与修订；缺真实接口即 503。登录本身不捆绑迁移，接续失败保留登录态；回跳不自动重放生成、导出或删除。
+
+短信、邮箱找回、第三方登录、多组织权限、批量删除、管理员浏览学生材料不在本版范围。
+
+## 2 身份和权限
+
+HTTP me 用 ANONYMOUS/GUEST/USER 表达身份；USER 才拥有 STUDENT/ADMIN。CurrentUser(userId,username,role) 保持兼容，CurrentActor 将 USER/GUEST 分开，不能给游客伪造空 userId。HTTP 不返回 guestId 或凭据。
 
 | 操作 | 游客 | 学生 | 管理员 |
 |---|---|---|---|
-| 填写问卷、核对导入、保存草稿、查看匹配 | 仅自己的游客空间 | 仅自己的资料 | 仅自己的资料 |
-| 生成、编辑、导出简历和 AI 对话 | 要求登录 | 仅自己的资源 | 仅自己的资源 |
-| 查看和处理学生账号 | 不允许 | 不允许 | 允许必要的账号管理 |
-| 维护公共岗位数据 | 不允许 | 不允许 | C 提供业务校验 |
-| 浏览他人的经历、PDF、简历和照片 | 不允许 | 不允许 | 不因管理员角色获得访问权 |
-| 证件照处理 | 建议要求登录，待 A/E 冻结 | 仅自己的资源 | 仅自己的资源 |
+| 经历填写和岗位匹配 | 本游客空间 | 自己资料 | 自己资料 |
+| 生成、保存、导出和 AI 问答 | 要求登录 | 自己资源 | 自己资源 |
+| 账号列表/状态/删除编排 | 不允许 | 不允许 | 学生账号管理元数据 |
+| 他人的经历、PDF、简历、照片 | 不允许 | 不允许 | 无管理员访问例外 |
+| 照片操作 | 政策待冻结，API 默认拒绝 | 同左 | 同左 |
 
-`ADMIN` 不代表全站任意操作。首版建议普通管理员只能管理 `STUDENT`，不能禁用或删除自己及其他管理员；系统管理员初始化和后续角色授予走受控服务端流程。
+路由角色只是粗边界。业务模块查询自己资源的 ownerKind/ownerId 后调用 AccountApi.requireOwner，不能仅信任 HTTP 身份字段。游客进入用户操作为 401，学生进入后台为 403；私有资源越权为 404。普通管理员不能禁用/删除自身或其他管理员，首个管理员走非网页初始化，无公共提权 API。
 
-## 3 页面与交互
+## 3 会话与工程参数
 
-沿用现有深绿色导航、白色内容区和表单控件风格，不增加 UI 库作为前置条件。公共布局逐步改为用户视角：经历资料、岗位匹配、简历工作台、AI 工具；账号状态放在顶部，管理入口仅管理员可见。模块内部界面由对应负责人完成。
+已采用 Spring Security、同源 Servlet HttpSession 和 CSRF。登录经 AuthenticationManager，轮换会话 ID，调用会话策略并显式保存安全上下文；退出清理会话和游客凭据。只设置 SecurityContextHolder 不代表会话建立。
 
-| 页面或区域 | 内容和主操作 | 必须展示的状态 |
-|---|---|---|
-| `/account` 登录 | 用户名、密码、显示密码、登录；支持切换注册 | 字段错误、凭据错误、提交中、网络失败、账号受限 |
-| `/account` 注册 | 用户名、密码、确认密码；成功后自动进入登录后的接续流程 | 重名、规则不符、重复提交、注册成功但会话建立失败 |
-| 登录目的提示 | “登录后继续为所选岗位生成简历”；返回原步骤 | 上下文有效、已过期、目标待重新确认 |
-| 接续状态区域 | 已登录身份、资料接续进度、继续或重试 | 检查中、待用户选择、处理中、失败、完成 |
-| 资料冲突区域 | 显示 B 返回的差异摘要；用户选择保留或合并 | 无默认覆盖选项，旧草稿已变更时重新预检 |
-| `/admin/users` | 用户名查询、状态筛选、分页、禁用、删除 | 加载、空列表、失败、操作进行中 |
-| 删除确认对话框 | 目标用户名、影响类别、不可恢复提示、确认输入 | 未确认、提交中、任务已创建；不能把“已受理”写成“已删除” |
-| 删除任务区域 | 各模块准备和清理进度、错误摘要、重试 | 等待接入、处理中、待重试、全部完成 |
-
-登录页面低保真结构：
-
-```text
-求职助手                                         当前：游客
-返回岗位选择
-
-登录后继续生成简历
-所选岗位：由 C 提供的可显示名称
-已保存的经历将在登录后核对并接续
-
-[ 登录 | 注册 ]
-用户名 [                         ]
-密码   [                         ] [显示]
-错误或状态提示
-[ 登录并继续 ]
-
-资料接续：待登录 → 检查资料 → 处理冲突 → 返回生成入口
-```
-
-管理列表仅返回用户标识、用户名、角色、状态、注册时间和必要的管理任务状态；不返回密码散列、照片地址、经历内容或完整简历。
-
-表单需有可访问标签、键盘焦点和就近错误提示；提交失败后保留用户名并允许重试，密码仅在当前表单内存中短暂保留，不写 URL、日志或浏览器持久存储。弹窗打开时管理焦点，关闭后回到触发按钮。
-
-## 4 身份和会话
-
-身份分为 `ANONYMOUS`、`GUEST`、`USER`；只有 `USER` 拥有 `STUDENT/ADMIN` 角色。保留已有 `CurrentUser(userId, username, role)`，通过新增类型表达匿名和游客，不向既有必填字段塞空值。
-
-建议采用 Spring Security 和 Servlet HttpSession。浏览器只持有不透明 Cookie，后端保存认证上下文；首版为单实例，登录会话在进程内，服务重启后需要重新登录。账号、游客标识、接续任务和删除任务保存到 MySQL，不能随进程重启丢失。多实例部署前再接入共享会话存储。
-
-JSON 登录应通过认证管理器验证，调用会话认证策略并保存认证上下文；登录时轮换会话 ID，退出时清除认证上下文和会话。自定义控制器不能只调用 `SecurityContextHolder.setContext` 就声称登录会话已建立。参考 [Spring Security 会话管理](https://docs.spring.io/spring-security/reference/7.0/servlet/authentication/session-management.html)。
-
-建议参数为本项目初始配置，不是已通过的团队标准：
-
-| 项目 | 初始设计 |
+| 项目 | 当前实现 |
 |---|---|
-| 用户名 | 去除首尾空白；4–32 位 ASCII 字母、数字、下划线；统一小写匹配，数据库唯一约束 |
-| 密码 | 12–128 个 Unicode 码点，允许粘贴和空格，不自动裁剪或正规化；额外限制请求体大小 |
-| 登录会话 | 30 分钟空闲过期、12 小时绝对期限；无“永久登录” |
-| 游客凭据 | 随机高熵 Cookie，服务端只存散列及状态；有效期建议 7 天，需与 B/C 的草稿保留期一起冻结 |
-| 登录接续上下文 | 未绑定时 30 分钟有效；已绑定迁移任务不因上下文过期而丢失，可重新登录查询 |
-| 登录尝试限制 | 按来源和规范化用户名组合限速，失败返回 429 与重试时间；实施时验证代理取址和阈值 |
+| 用户名 | strip 后 4–32 位 ASCII 字母/数字/下划线，小写规范化、数据库唯一 |
+| 密码 | 12–128 个 Unicode 码点，保留空格，不裁剪/正规化；拒绝坏代理项 |
+| 密码存储 | 带算法标记的 Argon2id，19 MiB、2 次迭代、并行度 1，BouncyCastle 依赖已加入 |
+| 会话 | 30 分钟闲置、12 小时绝对期限；单实例内存会话，重启需重新登录 |
+| 游客 | 32 字节随机凭据 JHA_GUEST，只存散列，固定 7 天、非滑动；期限可配置 |
+| 注册/登录限制 | 正文 4096 字节，每来源/来源+用户名每分钟默认 60/10 次 |
+| 接续 intent | 创建后 30 分钟；读取可见 EXPIRED，进一步操作按规则拒绝 |
 
-密码存储拟采用带算法标记的 `DelegatingPasswordEncoder` 和 Argon2id，初始参数为内存 19 MiB、迭代 2、并行度 1，再在实际机器上测量开销。此配置依据 [OWASP 密码存储建议](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html)。Spring 的 `Argon2PasswordEncoder` 需要 BouncyCastle；由 A 在实现阶段评估并加入依赖，不自行实现密码算法。参考 [Spring Security 密码存储](https://docs.spring.io/spring-security/reference/7.0/features/authentication/password-storage.html)。
+Cookie 当前 HttpOnly、SameSite=Lax、Path=/；本机 HTTP 的 Secure 默认 false，正式 HTTPS 部署须启用 SESSION_COOKIE_SECURE。CSRF 仅存前端内存，认证/退出后刷新；写请求必须携带头，失败不自动重放。
 
-其他约束：
+认证业务请求核对状态、角色与 authVersion；禁用/删除受理/版本变化使旧会话失效。未知账号与错误密码相同错误；禁用详情只对已验证凭据或会话显示。网络故障是 ERROR，不伪装游客；旧响应通过 epoch 不能覆盖新账号状态，跨标签页广播后重新查询服务端。
 
-- 注册请求不接受角色；始终创建学生。注册提交和用户名唯一性必须由数据库共同保证。
-- 首个管理员通过仅限服务端的一次性初始化命令创建，交互输入密码；无默认密码，不在公共注册接口暴露引导开关。
-- 生产 Cookie 使用 `HttpOnly`、`Secure`、`SameSite=Lax`、`Path=/`，不设置宽泛 Domain。本机 HTTP 使用独立开发配置，不把生产安全属性整体关闭。
-- 保留 CSRF。增加令牌获取接口，前端仅存内存，所有写请求携带请求头；认证成功与退出后重新获取。参考 [Spring Security JavaScript 客户端 CSRF 接入](https://docs.spring.io/spring-security/reference/7.0/servlet/exploits/csrf.html)。
-- 身份、CSRF、私有数据响应禁止公共缓存。注册、登录和退出均使用写方法，不使用 GET 产生这些副作用。
-- 每次受限请求读取账号 `status` 与 `authVersion`。禁用或进入删除流程时递增版本，旧会话从下一次请求起失效；不依赖前端隐藏按钮。
-- 密码错误和用户名不存在使用相同错误。账号禁用详情仅在凭据正确或已有可信会话时返回。
-- 前端身份查询网络失败保留为 `ERROR`，不伪装为游客。多个请求同时 401 只触发一次登录提示；不能自动重放非幂等写请求。
+注册已提交但会话失败仍返回 201、authenticated=false。退出数据库撤销失败不宣称全部退出，用户会话仍清理，游客凭据可重试。账号和任务持久化保留，不等于登录会话持久化；7 天游客凭据期限不自动决定 B/C 文件留存。
 
-## 5 游客迁移与流程恢复
+## 4 P3 接续编排
 
-1. B 保存草稿，C 保存或确认目标；它们向 A 提供引用、修订号和预期操作。A 保存 `intentId`，URL 只携带该不透明标识。
-2. 登录成功后，服务端根据游客 Cookie 校验原始空间，并原子地将接续任务绑定到当前账号。客户端不能指定迁移目标用户。
-3. 同一游客空间最多绑定一个账号。绑定后旧游客凭据不再允许匿名读写该空间；迁移页面凭已登录身份访问任务。失败不会把空间重新开放给匿名用户。
-4. A 调用 B 预检，B 返回草稿版本、账号档案版本、差异及支持的解决方式。用户选择由 B 定义的方案；事实原有“已确认／待确认”状态保留。
-5. A 以稳定 `transferId` 调用 B 执行，B 原子保存结果和幂等记录。此任务只管理共享资料迁移。服务响应超时时，同一个任务重试应返回同一份迁移结果。
-6. C 按每个 `intentId` 独立校验岗位目标的归属和修订。公共岗位只需重新校验；游客私有 JD 或目标需由 C 转换归属并返回新映射，不能只把旧 ID 留在 URL 中。
-7. A 保存 B/C 返回的新引用，完成后显示“继续生成简历”。D 再次检查档案可用性、岗位修订和当前所有权。
+1. 调用方提供 B 已保存 draftId/revision、C targetId/revision。A 仅接受 ResumeEditorPage / GENERATE_RESUME，B/C 验证后保存 intent，不接受任意 returnTo。
+2. 初次认领需合法游客 Cookie；短事务先锁 ACTIVE 账号、再锁游客，绑定一个账号。缺 B/C 不消耗凭据。
+3. 同源多个 intent 共用一个 transfer，但各有目标状态。绑定后凭据不再匿名可用，同账号可按绑定关系认领其他同源 intent。
+4. B 预检返回精确源/目标修订和 READY/CONFLICT/STALE；冲突 UI/token 属 B。A 没有默认覆盖、force 参数或合并事实规则。
+5. B 按稳定 transferId 幂等迁移，保留确认状态。另一 intent 的 draft/revision 与既有共享来源不符时拒绝复用。
+6. C 按 intentId/contextVersion 独立续接，operationId 固定为二者组合；公共目标重验，私有 JD 合法转归属并复用映射。
+7. B 成功、某 C 失败时保留 B 结果，只重新处理该目标。READY 才提供受控 readyRoute；D 仍需用户点击和再次校验资源。
 
-状态按职责区分，不能用一个“迁移成功”同时表示资料和所有岗位均已接续：
+P3 HTTP 是同步有界调用，默认每次参加者等待 15 秒，4 个线程、32 个排队位置；A 租约固定 60 秒，状态更新短事务，外部调用不持事务。202 可以包含 RUNNING 或已完成状态，并非 A 的后台迁移队列。取消等待不能证明外部操作已停，B/C 必须持久幂等并在写入/发布前接入 AccountWriteGuard。
 
-| 状态字段 | 所属对象 | 值与含义 |
-|---|---|---|
-| inspectionState | B 的预检结果 | READY、CONFLICT、STALE，表达是否可以应用此次选择 |
-| transferState | 同一游客共享的 B 资料迁移 | PENDING、CHECKING、NEEDS_RESOLUTION、RUNNING、COMPLETED、RETRY_REQUIRED、BLOCKED_DEPENDENCY |
-| targetState | 每个 intent 的 C 岗位接续 | PENDING、RUNNING、READY、NEEDS_TARGET_SELECTION、RETRY_REQUIRED、BLOCKED_DEPENDENCY |
-| intentState | 当前标签页流程 | WAITING_LOGIN、WAITING_PROFILE、WAITING_TARGET、READY、EXPIRED，由身份和两个业务状态共同推导 |
-
-B 已成功、某个 C 目标失败时保留 B 的成功记录，只重试该 intent 的 C 步骤。不同标签页使用不同 `intentId` 保存岗位选择，共享 B 的资料迁移；一个目标失效不阻塞另一个目标。C 的执行键包含 intentId 和 contextVersion；同一个游客私有目标若出现在多个 intent，C 仍需复用同一归属映射，不能重复复制目标。
-
-首次认领要求有效游客凭据。首次绑定并撤销凭据后，已绑定的同一账号可以通过服务端 guest→bound_user 关系认领其他同源、未过期的 intent，无须再次使用已撤销 Cookie。登录账号改变时不得把原任务绑定给新账号。用户放弃接续可返回自己的经历页，但不能将原草稿静默覆盖、丢弃或交给其他账号。
-
-客户端不直接提交任意 `returnTo`。优先使用允许的路由名及经过校验的参数生成返回路径；拒绝外站 URL、协议相对 URL 和未登记目的地。过期上下文要求用户重新选择目标，但不删除已保存资料。
-
-已有用户会话过期走重新认证，不转成游客迁移。若已有 USER intent，同一用户登录后恢复并重新校验资源；若来不及创建 intent，前端仅在当前标签页 sessionStorage 暂存允许的路由和必要资源 ID，登录后再提交服务端校验并创建新的 USER intent。暂存信息不是访问凭据，不含问卷、简历正文或密码；账号不一致时清除待恢复信息并进入新账号首页。
-
-## 6 禁用与删除
-
-禁用状态为 `ACTIVE → DISABLED`，恢复为 `DISABLED → ACTIVE`，两次变化都使旧会话版本失效。恢复后必须重新登录。已处于 `DELETING` 的账号不可通过启用接口恢复。
-
-删除账号分为“受理、阻止新增、停止任务、清理、完成”：
-
-1. 管理员取得影响预览并二次确认。服务端再次验证管理员身份、目标角色和账号版本，拒绝自删及管理员互删。
-2. 在 A 的短事务内将目标置为 `DELETING`、递增会话版本，并创建唯一删除任务及固定的 B/C/D/E 清理步骤。重复请求返回已有任务。
-3. 各模块先执行准备阶段：阻止或隔离该账号的新业务写入，停止异步解析、生成、导出和照片任务。所有准备步骤确认后进入清理阶段。
-4. 各模块清理自己保存的行、文件和任务产物，返回幂等结果。C 保留公共岗位库；B 不要求先删除其他模块的表。
-5. A 清理游客绑定、流程上下文、迁移引用和认证资料；仅当全部步骤完成后标记 `COMPLETED`，界面显示“已删除”。
-
-清理任务采用数据库持久化状态和有期限的执行租约。进程重启可接管过期租约；调用外部文件服务时不持有长数据库事务。失败只记录安全的错误摘要，保留步骤进度并允许重试。缺失接口、501 或超时均不是清理成功。
-
-为避免删除后数据重新出现，各模块业务写入需要调用 A 提供的账号可写检查。在同一业务事务中先锁定 A 的账号状态，再操作本模块数据，统一按“账号 → 本模块”顺序取锁；删除受理使用同一账号锁。跨模块仍通过公开 API，不能直接查询 A 的表。文件与 AI 任务在发布最终结果前再次检查账号状态，临时产物纳入清理。
-
-异步任务不能只靠“已发送取消请求”报告准备完成：必须等运行任务结束，或建立可靠隔离，使迟到结果不可发布且可清除。此规则需要 B/D/E 配合验收；仅在请求入口加鉴权不足以满足删除要求。
-
-`DELETED` 是内部逻辑终态。完成时删除密码散列、用户名等身份资料，必要的任务墓碑只保留不透明用户 ID、任务 ID、状态和完成时间；保留期限、备份与日志清理范围须由团队冻结，不能把业务库删除表述为所有存储介质已擦除。
-
-## 7 数据模型草案
-
-仅规划 A 拥有的 `account_` 表，不在本轮生成或执行 SQL。所有时间采用 UTC，接口输出 ISO 8601；ID 为服务端生成的不透明标识，不承担授权作用。
-
-| 表 | 核心字段 | 约束或用途 |
-|---|---|---|
-| `account_user` | id、username、username_normalized、password_hash、role、status、auth_version、row_version、created_at、updated_at | 规范化用户名唯一；角色和状态有约束；版本用于并发操作 |
-| `account_guest` | id、token_hash、status、bound_user_id、expires_at、row_version | token_hash 唯一；只能原子绑定一个账号；不存草稿正文 |
-| `account_flow_intent` | id、guest_id 或 user_id、route_name、action、draft/target 引用与修订、transfer_id、context_version、expires_at | 主体归属受控；未绑定时单一所有者；只存必要引用 |
-| `account_transfer_job` | id、guest_id、target_user_id、transfer_state、inspection_id、source/target_revision、result_refs、attempt_count、lease_until | guest_id 唯一；只管理 B 资料迁移；冲突正文由 B 保存 |
-| `account_target_continuation` | intent_id、context_version、target_state、result_refs、attempt_count、lease_until | intent_id + context_version 唯一；管理 C 目标接续；失败不回退共享资料迁移 |
-| `account_deletion_job` | id、target_user_id、requested_by、state、confirmed_at、completed_at | 同一目标只有一份删除流程，重试复用 |
-| `account_deletion_step` | job_id、module、phase、state、attempt_count、lease_until、error_code、next_retry_at | job_id + module + phase 唯一；所有模块成功才汇总完成 |
-| `account_audit_event` | id、actor_id、action、target_id、result、occurred_at、request_id | 最小化管理操作记录，不写密码、Cookie、正文、原始文件地址 |
-
-各执行租约另含不可复用的领取标识，结果回写必须匹配领取标识和版本，避免已超时的旧执行者覆盖新结果。迁移/删除步骤重试要使用稳定业务任务 ID，不能每次产生新的幂等键。
-
-这些是分阶段数据实体，第一阶段只需账号与游客基础。迁移、删除编排阶段再添加相应表。外键仅在 A 的表间使用，不对 B/C/D/E 的表建立跨模块级联删除。迁移沿用仓库 `VYYYYMMDDHHmmss1__description.sql` 规则，并使用实际创建时间保证唯一。
-
-## 8 代码结构与公共接入
-
-后端继续在 `modules/account/` 下组织：
-
-- `api/`：保留 CurrentUser 和 AccountApi，新增主体与账号可写检查等公开契约。
-- `domain/`、`repository/`：A 的账号、游客与任务持久化；不引入其他模块实体。
-- `service/AccountService`：可信身份查询；独立认证服务处理注册和登录。
-- `service/GuestTransferService`：接续编排，通过 B/C 的公开 API 操作。
-- `service/UserAdminService`：账号管理和删除编排；后台执行器只处理已持久化的合法任务。
-- `web/`：账号、接续、管理接口分别组织，DTO 明确允许写入的字段。
-
-认证核心不注入 B/C/D/E；编排服务可调用它们。这样 B 依赖 A 的身份服务时不会构成构造器循环。
-
-前端在 `modules/account/` 增加身份状态、表单和接续组件，公开 `useAccountSession`、`ensureAuthenticated` 及相应类型。保持 `CurrentUser` 原字段兼容。A 维护公共路由守卫和 meta 类型，各负责人按交接填写自己的 `requiresAuth/roles`，不能由 A 擅自改其 routes.ts。
-
-共享 HTTP 层新增 JSON 请求、CSRF 头和错误详情支持，但仍不推断业务身份；账号模块处理会话状态，主路由处理跳转。`ApiError` 需保留服务端 `data`，使冲突和任务状态能够显示。维持成功响应 `code=OK`，包含 HTTP 201/202 的成功响应，避免破坏现有客户端。
-
-私有资源路由由业务模块查到资源所有者后，与可信主体比较；A 提供身份和文件流鉴权基础，不建立一个接受前端 ownerId 就返回文件的公共下载接口。
-
-## 9 分阶段实施与验收
-
-| 阶段 | A 的交付 | 前置条件 | 可验证结果 |
-|---|---|---|---|
-| P1 基础账号 | 数据库迁移、注册登录退出、me、CSRF、会话、登录页 | 本机 JDK/Node/MySQL 就绪 | 真实账号持久化；重名并发、错误密码、过期、退出可验证 |
-| P2 权限与游客 | 可信游客、公共守卫、服务端权限、禁用与用户列表 | B/C 对接主体，C/D/E 配置权限要求 | 游客流程可达；生成与对话受限；旧会话禁用后失效 |
-| P3 登录续接 | intent、迁移预检/冲突/重试、恢复目标 | B 的幂等迁移、C 的目标归属契约 | 从同一草稿和岗位继续；重试不产生重复经历 |
-| P4 删除与联调 | 删除预览、持久任务、准备/清理/重试、后台进度 | B/C/D/E 准备和清理接口 | 中断可恢复；迟到产物不复生；全部完成才显示成功 |
-
-P1/P2 可以独立推进。P3/P4 可使用测试替身验证编排，但真实环境中缺失接口必须返回明确未就绪；替身通过不能计为联调通过。
-
-验收需映射回 A-01 至 A-09：
-
-| 分工验收 | 本设计对应检查 |
+| 字段 | 当前状态 |
 |---|---|
-| A-01 | README 在本机可复现；mysql 缺少配置时失败原因清晰；local 不伪造账号成功 |
-| A-02 | 密码非明文、用户名唯一、登录轮换会话、退出/超时/重启后需重新登录 |
-| A-03 | 游客可保存与匹配；绕过页面直接调用生成和对话仍失败 |
-| A-04 | B/C 接续保留上下文；并发和超时重试无重复；冲突不覆盖 |
-| A-05 | 学生直调后台返回 403；禁用后所有旧会话失效 |
-| A-06 | 管理员替换学生文件/简历/经历 ID 仍无法读取 |
-| A-07 | 删除确认、唯一任务、部分失败、重启恢复、停止异步写入及全部完成 |
-| A-08 | 五模块公开入口接入；全局错误与冲突 data 正确显示 |
-| A-09 | 身份/角色伪造、跨用户、迁移并发、恶意返回路径、CSRF 和后台竞态测试 |
+| intentState | WAITING_LOGIN、WAITING_PROFILE、WAITING_TARGET、READY、EXPIRED |
+| transferState | PENDING、CHECKING、NEEDS_RESOLUTION、READY、RUNNING、COMPLETED、RETRY_REQUIRED、BLOCKED_DEPENDENCY、CANCELLED |
+| inspectionState | READY、CONFLICT、STALE 或尚无预检 |
+| targetState | PENDING、RUNNING、READY、NEEDS_TARGET_SELECTION、RETRY_REQUIRED、BLOCKED_DEPENDENCY、CANCELLED |
 
-实现后执行仓库检查、前端 build/test、后端 Maven Wrapper verify，再用真实 MySQL 和浏览器验证关键路径。重点负向用例包括：旧 CSRF 令牌、缺失 CSRF、其他用户 intent、过期上下文、两个账号争用同一游客草稿、B 成功 C 失败、未接入清理器、清理后的异步迟到结果。补充验证同源两标签页仅迁移一次资料、第二页在 Cookie 撤销后仍能合法认领、一个目标失效不阻塞另一页，以及已有用户会话过期后的同账号恢复。
+所有 intent 都有 30 分钟期限，已绑定 transfer 独立保留。已有 USER intent 只能原账号读取/继续，过期后用合法引用重新建立入口；没有 intent 时不能把任意 URL 或失败的写请求当恢复凭据。A 不持久暂存问卷/简历正文。
 
-开发分支使用 `codex/` 前缀，按功能拆分；不直接修改或推送 main。新增文件更新归属清单并检查 A 的边界。macOS 一键启动可以作为独立公共工程改进，不与认证实现捆绑；本稿不声称本机服务已启动。
+## 5 普通写入保护
 
-## 10 团队交接前需要冻结的选项
+AccountWriteGuard.requireActiveUserForWrite(persistedOwnerUserId) 是已实现的公开 API：必须在业务写事务内调用（MANDATORY），先锁账号确认 ACTIVE，再操作本模块数据。ID 来自已授权资源或持久任务，不是任意 HTTP userId；guard 不替代资源所有者授权。
 
-| 事项 | 本稿建议 | 参与方 |
-|---|---|---|
-| 游客保留期限 | 凭据和草稿建议 7 天，明确到期清理与提示 | A/B/C |
-| 资料冲突处理 | 由 B 提供差异和支持的用户选择，禁止静默覆盖 | A/B |
-| 私有岗位目标 | C 提供归属转换或明确不支持的结果 | A/C/D |
-| 证件照门槛 | 建议登录后使用，防止资源和文件归属不清 | A/E |
-| 管理员操作边界 | 普通管理员只管理学生；角色授予用服务端流程 | 团队 |
-| 删除清理范围和期限 | 业务数据、文件、异步产物、任务记录及备份范围分别说明 | 全体 |
-| 参数和账号恢复 | 冻结用户名/密码规则；首版不提供自助找回，明确支持渠道 | 团队 |
+各模块所有保存、迁移结果、生成/导出/照片的最终登记和异步发布都须接入。外部文件/AI 调用不持长数据库事务，发布前再检查；目标 DELETING/DISABLED/DELETED 不得写回，临时产物归各模块清理。A 没有修改其他成员代码，guard 的真实覆盖仍需各负责人落实。
 
-上述选项的提出不代表已获得其他负责人同意。A 可先实现独立的账号基础，接口变更在调用方确认后按各自归属落地。
+## 6 P4 删除编排
+
+预览只返回安全账号行、版本、影响类别、依赖 readiness、已有任务 ID；不展示私有内容、文件地址或虚构数量。四业务参加者及 A 引用清理能力缺任何一项，canDelete=false；首次 POST 503，账号状态和版本不变。
+
+通过管理员角色、STUDENT 目标、精确用户名、当前版本和依赖检查后，短事务将账号置 DELETING，递增 authVersion/rowVersion，创建按目标唯一的持久任务和四模块 × PREPARE/CLEANUP 八步及审计。重复请求返回已有任务，不重复受理。
+
+四个 PREPARE 全部完成后才 CLEANUP。准备必须真正停止或可靠隔离异步工作；只发取消请求、超时、缺接口或 IN_PROGRESS 都不是完成。每个模块只清自己存储/文件，C 保留公共岗位库。
+
+worker 默认启用，仅 mysql/account-test 且非 bootstrap，local 不轮询；每秒最多领取/执行 4 次，调用池 2 个线程/2 个排队位置、默认 15 秒超时。lease 默认 2 分钟，自动尝试默认最多 5 轮、线性退避。只重试可重试失败/阻塞步骤，保留总 attemptCount，已完成步骤不重放；A 最终清理失败只重新执行最终清理。
+
+| 层次 | 当前状态 |
+|---|---|
+| job.state | PENDING、PREPARING、CLEANING、FINALIZING、RETRY_REQUIRED、BLOCKED_DEPENDENCY、COMPLETED |
+| step.state | PENDING、RUNNING、IN_PROGRESS、COMPLETED、RETRY_REQUIRED、BLOCKED_DEPENDENCY |
+
+任务/步骤持久 claimToken、leaseUntil、rowVersion。重启后旧进程 HMAC grant 失效，等待过期 lease 再领取；旧执行者不能覆盖新结果。参加者用 AccountDeletionAuthority 校验当前签名、目标、module/phase 和租约，写事务按“账号 → job/step → 本模块”锁序，并在 beforeCommit 再校验未过期。外部文件副作用仍须模块自己保证幂等/隔离。
+
+AccountDeletionAuthority.sourceGuestIds(ctx,expectedModule) 在已有事务中提供所有已绑定目标账号的内部游客 ID，包括过期/历史状态，覆盖尚未迁移成功的草稿/原件。它仅允许 PREPARE/CLEANUP 的本模块有效 grant，不返回 token/hash/正文，不能绕过公开 API 去读 A 表。DELETING 后 P3 的 ACTIVE guard 不再允许新增归属；参加者须将 USER-owned 与这些 GUEST-owned 资源一起纳入准备/清理闭包。
+
+模块全部完成后，A 持当前 FINALIZE grant 短事务清自己的 intent/target/transfer 引用、绑定游客、username/normalized username/password hash，再标记 DELETED/COMPLETED并记审计。此专用授权不能作为普通业务 ACTIVE 写许可。只在 COMPLETED、DELETED、completedAt 非空、8 步完整完成时显示已删除。
+
+DELETED 账号保留不透明 UID、角色/状态/版本/时间和任务/步骤/审计元数据，不另存旧用户名；用户名重用产生新 UID，旧任务不影响新账号。备份、日志、墓碑保留与所有介质清除范围未冻结，不宣称已擦除所有存储。
+
+## 7 当前数据模型与代码入口
+
+仅 A 的 account_ 表；完整字段以新增 SQL 为准，不修改已应用迁移，不跨模块写表。时间 UTC、接口 ISO 8601，不透明 ID 本身不授予访问。
+
+| 表 | 作用 |
+|---|---|
+| account_user / account_guest | 身份、状态/版本、凭据散列及绑定；非 DELETED 身份字段仍非空 |
+| account_flow_intent | 来源主体、允许路由、draft/target 引用与修订、contextVersion、期限 |
+| account_transfer_job | guest 唯一、B 预检/批准元数据、profile 引用、attempts/lease |
+| account_target_continuation | intentId/contextVersion 复合唯一、C 结果引用、attempts/lease |
+| account_deletion_job / account_deletion_step | 目标唯一任务、固定 8 步、claim/lease/版本/退避 |
+| account_audit_event / account_deletion_audit | 最小状态/初始化审计与独立 SUBMITTED/COMPLETED 删除审计 |
+| account_admin_bootstrap_lock | 首个新管理员初始化单例锁 |
+
+公开接口在 api/orchestration；P3 在 continuation/，P4 在 deletion/。AccountService 只读可信主体；UserAdminService 管列表/禁用恢复；GuestTransferService 是 ContinuationService 的 inspect/apply/retry 薄代理，不是 HTTP controller。认证核心不注入 B/C/D/E，避免业务构造器循环。
+
+前端根入口公开 useAccountSession、startContinuation、getContinuationContext、applyContinuationResolution、updateContinuationTarget及公共守卫；没有 ensureAuthenticated 导出。各模块监听 epoch 清旧缓存；不自行修改别人的 routes.ts。
+
+## 8 验收与交付口径
+
+P1/P2/P3/P4 的 A 代码、隔离数据库/MockMvc/前端 fixture 测试、服务启动、真实跨模块业务完成分别记录。测试参加者能验证短事务、幂等、错账号/版本、冲突、超时、租约恢复、前后阶段和署名授权，不能证明真实经历、文件或照片已迁移/删除。
+
+后续真实联调必须覆盖：B/C 来源/所有者/修订、同源多 intent、冲突不覆盖、私有目标归属、异步迟到结果、各模块文件闭包、绑定但尚未迁移游客资料、模块清理部分失败、重启恢复及全部完成。
+
+代码检查包括归属/跨模块边界、前端 build/test、后端 Maven Wrapper verify；证据和数量放各验证记录，不在设计中把 fixture 改写为真实业务。开发分支 codex/ 前缀，不推送 main；按授权统一提交上传，保护其他成员改动。
+
+## 9 团队仍需冻结与落实
+
+- B/C 正式 SPI、资料冲突 UI/token、私有目标映射和稳定幂等；D 的生成入口接入。
+- 四模块真实删除参加者与 guard 覆盖，USER/GUEST 资源闭包、运行任务/文件/临时产物隔离及清理。
+- 游客资料真实留存、照片登录与处理政策、备份/日志/墓碑保留与删除范围。
+- 部署代理取址、吞吐参数、单实例之外的共享会话/签名方案与支持渠道。
+
+当前代码默认值不自动冻结其他模块政策；接口接入需各负责人审核，不能因 A 提供 port 就认为其他成员业务已经完成。

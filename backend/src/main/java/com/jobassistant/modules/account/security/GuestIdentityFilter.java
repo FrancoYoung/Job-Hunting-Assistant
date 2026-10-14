@@ -19,7 +19,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 public class GuestIdentityFilter extends OncePerRequestFilter {
     private static final Set<String> PUBLIC_ENTRY = Set.of("/api/health", "/api/account/status", "/api/profile/status",
         "/api/jobs/status", "/api/resume/status", "/api/ai-tools/status", "/api/account/csrf",
-        "/api/account/login", "/api/account/register", "/api/account/logout");
+        "/api/account/login", "/api/account/register", "/api/account/logout", "/api/account/continuation/capabilities");
     private final GuestIdentityService identities;
     private final AccountSecurityResponses responses;
 

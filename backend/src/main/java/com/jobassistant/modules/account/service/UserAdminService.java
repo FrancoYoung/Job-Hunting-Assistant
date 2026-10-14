@@ -17,7 +17,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-/** Owner A: management operations expose only account metadata. Deletion remains a later capability. */
+/** Owner A: list/status operations expose only account metadata; deletion is handled by the deletion package. */
 @Service
 public class UserAdminService {
     private static final Set<String> STATUSES = Set.of("ACTIVE", "DISABLED", "DELETING", "DELETED");

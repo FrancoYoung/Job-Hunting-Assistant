@@ -5,6 +5,9 @@ import { ApiError } from '@/shared/api/http'
 import { useAccountSession } from '../session'
 import { validateCredentials, type CredentialErrors } from '../validation'
 import { resolveAccountRedirect } from '../routeAccessPolicy'
+import { isWorkflowId } from '../workflowReferences'
+import { getContinuationCapabilities } from '../api/client'
+import type { ContinuationCapabilities } from '../api/types'
 
 const session = useAccountSession()
 const { status, user, error, notice, busy, isAuthenticated, guestAvailable } = session
@@ -19,7 +22,10 @@ const fieldErrors = ref<CredentialErrors>({})
 const formError = ref('')
 const formNotice = ref('')
 const formElement = ref<HTMLFormElement | null>(null)
+const continuationCapabilities = ref<ContinuationCapabilities | null>(null)
+const capabilityError = ref('')
 const isRegister = computed(() => mode.value === 'register')
+const validIntentId = computed(() => isWorkflowId(route.query.intentId) ? route.query.intentId : null)
 const formDisabled = computed(() => Boolean(busy.value) || status.value === 'LOADING' || status.value === 'ERROR')
 const submitLabel = computed(() => {
   if (busy.value === 'GUEST') return '正在准备游客空间…'
@@ -96,6 +102,11 @@ async function submit(): Promise<void> {
 }
 
 async function continueToRequestedPage(): Promise<void> {
+  if (route.query.intentId !== undefined) {
+    if (!isWorkflowId(route.query.intentId)) { formError.value = '接续入口标识无效，请从岗位选择重新开始。'; return }
+    await router.replace({ name: 'AccountContinuationPage', query: { intentId: route.query.intentId } })
+    return
+  }
   const destination = resolveAccountRedirect(router, route.query.redirect, session)
   if (destination) await router.replace(destination)
 }
@@ -107,7 +118,13 @@ async function signOut(): Promise<void> {
   catch (cause) { formError.value = readableError(cause) }
 }
 
-onMounted(() => { void session.initialize() })
+onMounted(() => {
+  void session.initialize()
+  void getContinuationCapabilities().then((value) => {
+    if (!value || [value.ready, value.profileReady, value.targetReady].some((item) => typeof item !== 'boolean')) throw new Error('Invalid capabilities')
+    continuationCapabilities.value = value
+  }).catch(() => { capabilityError.value = '暂时无法查询资料接续能力，请稍后重试。' })
+})
 onBeforeUnmount(() => { password.value = ''; confirmPassword.value = '' })
 </script>
 
@@ -131,8 +148,10 @@ onBeforeUnmount(() => { password.value = ''; confirmPassword.value = '' })
           <span class="signed-in-badge">已登录</span><h2 class="user-name">{{ user.username }}</h2>
           <p class="muted">{{ user.role === 'ADMIN' ? '管理员账号' : '学生账号' }}</p>
           <p v-if="route.query.reason === 'forbidden'" class="error-message" role="alert">当前账号无权访问管理页面。</p>
-          <p v-if="guestAvailable" class="warning-message">浏览器中仍有游客空间，资料迁移将在后续接入；本次登录没有迁移经历或岗位。</p>
+          <p v-if="guestAvailable" class="warning-message">登录前检测到游客空间。登录成功不代表资料已迁入，请通过接续入口核对。</p>
+          <p v-if="route.query.intentId !== undefined && !validIntentId || route.query.reason === 'invalid-intent'" class="error-message" role="alert">接续入口标识无效，请从岗位选择重新开始。</p>
           <div class="account-actions">
+            <RouterLink v-if="validIntentId" class="primary-link" :to="{ name: 'AccountContinuationPage', query: { intentId: validIntentId } }">继续核对接续资料</RouterLink>
             <RouterLink class="primary-link" to="/profile">继续填写经历</RouterLink>
             <RouterLink to="/jobs">查看岗位匹配</RouterLink>
             <RouterLink v-if="user.role === 'ADMIN'" to="/admin/users">用户管理</RouterLink>
@@ -143,6 +162,7 @@ onBeforeUnmount(() => { password.value = ''; confirmPassword.value = '' })
           <p v-if="status === 'EXPIRED'" class="warning-message" role="alert">登录已过期，请重新登录。之前的操作需要由你重新确认。</p>
           <p v-if="status === 'DISABLED'" class="error-message" role="alert">{{ error?.message || '账号暂不可用，请联系管理员。' }}</p>
           <p v-if="status === 'GUEST'" class="purpose-message">当前以游客身份浏览。生成简历和 AI 问答需要登录。</p>
+          <p v-if="validIntentId" class="purpose-message">登录后核对原经历资料和目标岗位的接续。</p>
           <p v-if="route.query.redirect" class="purpose-message">登录后返回原页面继续操作。</p>
           <div class="mode-switch" aria-label="选择登录或注册">
             <button type="button" :class="{ active: !isRegister }" :aria-pressed="!isRegister" :disabled="Boolean(busy)" @click="switchMode('login')">登录</button>
@@ -181,6 +201,8 @@ onBeforeUnmount(() => { password.value = ''; confirmPassword.value = '' })
         <h2>从经历到一份新简历</h2>
         <ol><li>填写经历并自检</li><li>查看匹配岗位</li><li>为目标岗位生成简历</li><li>通过问答进一步优化</li><li>确认修改并导出</li></ol>
         <p class="muted">可以先填写经历、查看岗位；生成简历和 AI 问答需要登录。</p>
+        <p v-if="continuationCapabilities && !continuationCapabilities.ready" class="warning-message">资料接续尚未就绪：{{ !continuationCapabilities.profileReady ? '等待经历模块 B 接入' : '' }}{{ !continuationCapabilities.profileReady && !continuationCapabilities.targetReady ? '；' : '' }}{{ !continuationCapabilities.targetReady ? '等待岗位模块 C 接入' : '' }}{{ continuationCapabilities.profileReady && continuationCapabilities.targetReady ? '接续存储服务未就绪，请确认 MySQL 模式' : '' }}。登录成功不会被当作资料已迁入。</p>
+        <p v-if="capabilityError" class="warning-message">{{ capabilityError }}</p>
       </aside>
     </div>
   </section>

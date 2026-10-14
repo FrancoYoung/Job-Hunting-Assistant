@@ -66,7 +66,7 @@ public class JdbcAccountRepository implements AccountRepository {
 
     @Override
     public List<AdminUserSummary> listUsers(String query, String status, long offset, int size) {
-        return jdbc.sql("SELECT id, username, role, status, created_at, row_version FROM account_user "
+        return jdbc.sql("SELECT id, COALESCE(username, '') AS username, role, status, created_at, row_version FROM account_user "
             + USER_FILTER + " ORDER BY created_at DESC, id ASC LIMIT :size OFFSET :offset")
             .param("query", query).param("pattern", searchPattern(query)).param("status", status)
             .param("size", size).param("offset", offset)

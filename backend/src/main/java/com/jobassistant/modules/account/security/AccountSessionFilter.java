@@ -18,7 +18,7 @@ import java.util.Set;
 /** Checks expiry and revocation before every authenticated API request. */
 public class AccountSessionFilter extends OncePerRequestFilter {
     private static final Set<String> DIAGNOSTICS = Set.of("/api/health", "/api/account/status", "/api/profile/status",
-        "/api/jobs/status", "/api/resume/status", "/api/ai-tools/status");
+        "/api/jobs/status", "/api/resume/status", "/api/ai-tools/status", "/api/account/continuation/capabilities");
     private static final Set<String> AUTH_ENTRY = Set.of("/api/account/csrf", "/api/account/login", "/api/account/register");
     private final AccountRepository accounts;
     private final AccountAuthProperties properties;

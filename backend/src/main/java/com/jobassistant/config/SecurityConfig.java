@@ -14,6 +14,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
+import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.security.core.context.SecurityContextHolder;
 import com.jobassistant.modules.account.domain.GuestPrincipal;
 import com.jobassistant.modules.account.service.GuestIdentityService;
@@ -30,6 +31,7 @@ import java.util.Map;
 
 @Configuration
 @EnableMethodSecurity
+@EnableScheduling
 @EnableConfigurationProperties(AccountAuthProperties.class)
 public class SecurityConfig {
     @Bean Clock accountClock() { return Clock.systemUTC(); }
@@ -62,10 +64,14 @@ public class SecurityConfig {
             .requestCache(AbstractHttpConfigurer::disable)
             .authorizeHttpRequests(auth -> auth.requestMatchers(
                 "/api/health", "/api/account/status", "/api/profile/status", "/api/jobs/status",
-                "/api/resume/status", "/api/ai-tools/status", "/api/account/me", "/api/account/csrf"
+                "/api/resume/status", "/api/ai-tools/status", "/api/account/me", "/api/account/csrf",
+                "/api/account/continuation/capabilities"
             ).permitAll().requestMatchers(org.springframework.http.HttpMethod.POST,
                 "/api/account/register", "/api/account/login", "/api/account/logout", "/api/account/guest-session"
             ).permitAll()
+            .requestMatchers("/api/account/flow-intents/*/claim", "/api/account/flow-intents/*/target-continuation",
+                "/api/account/flow-intents/*/target", "/api/account/transfers/**").hasAnyRole("STUDENT", "ADMIN")
+            .requestMatchers("/api/account/flow-intents", "/api/account/flow-intents/*").hasAnyRole("GUEST", "STUDENT", "ADMIN")
             .requestMatchers("/api/admin/**", "/api/jobs/admin/**", "/api/profile/admin/**").hasRole("ADMIN")
             // A supplies coarse boundaries. Each data module must also verify its resource owner.
             .requestMatchers("/api/profile/**", "/api/jobs/**").hasAnyRole("GUEST", "STUDENT", "ADMIN")

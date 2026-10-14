@@ -17,7 +17,7 @@ public record AccountUser(
     Instant updatedAt
 ) {
     public AdminUserSummary adminSummary() {
-        return new AdminUserSummary(userId, username, role, status, createdAt, rowVersion);
+        return new AdminUserSummary(userId, username == null ? "" : username, role, status, createdAt, rowVersion);
     }
 
     @Override
