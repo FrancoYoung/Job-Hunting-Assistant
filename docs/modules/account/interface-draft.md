@@ -55,7 +55,7 @@ IntentView 字段：
 
 `intentId, intentState, transferId, transferState, targetState, contextVersion, expiresAt, routeName, action, draftId, draftRevision, targetId, targetRevision, targetDisplayName, profileId, profileRevision, readyRoute`。
 
-transferId/transferState 在 USER 来源可为 null；profileId/profileRevision/readyRoute 尚未就绪时可为 null。目标 READY 时 HTTP targetId/revision/displayName 使用 C 已验证的结果。响应不含 sourceGuestId、目标账号 ID、resolutionToken 或租约 token。
+transferId/transferState 在 USER 来源可为 null；USER 来源即使整体 READY，profileId/profileRevision 也可以为 null，因为没有执行游客资料迁移。D 应通过 B 的公开能力按已验证的 draftId/draftRevision 读取并确认事实，不把 draftId 当作 profileId。只有整体 intentState=READY 时，HTTP targetId/revision/displayName 才使用 C 已验证的最终结果；不能仅凭 targetState=READY 进入生成。readyRoute 未整体就绪时为 null。响应不含 sourceGuestId、目标账号 ID、resolutionToken 或租约 token。
 
 TransferView 字段：
 

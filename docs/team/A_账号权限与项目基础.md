@@ -224,6 +224,7 @@
 | `docs/modules/account/access-verification.md` | 项目文档 |
 | `docs/modules/account/auth-verification.md` | 项目文档 |
 | `docs/modules/account/design.md` | 项目文档 |
+| `docs/modules/account/integration-tasks.md` | 项目文档 |
 | `docs/modules/account/interface-draft.md` | 项目文档 |
 | `docs/modules/account/orchestration-handoff.md` | 项目文档 |
 | `docs/modules/account/orchestration-verification.md` | 项目文档 |
