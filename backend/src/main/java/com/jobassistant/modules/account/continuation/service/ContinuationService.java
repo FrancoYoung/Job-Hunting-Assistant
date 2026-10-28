@@ -214,12 +214,19 @@ public class ContinuationService {
         return view(store().intent(id,false).orElseThrow());
     }
     public IntentView updateTarget(String id,String targetId,String revision,long expectedVersion,HttpServletRequest request) {
-        CurrentActor actor=user(); Intent initial=ownedIntent(id,actor,request); fresh(initial); version(initial,expectedVersion);
+        CurrentActor actor=user(); Intent initial=ownedIntent(id,actor,request);
+        requireClaimedOwner(initial,actor.user().userId()); fresh(initial); version(initial,expectedVersion);
         TargetReference target=validatedTarget(actor,new TargetReference(reference(targetId,"targetId"),reference(revision,"targetRevision"),null));
         Intent updated=transaction(() -> {
             guard.requireActiveUserForWrite(actor.user().userId()); Intent locked=store().intent(id,true).orElseThrow(ContinuationService::notFound);
+            // Provider validation happens outside this transaction; it cannot authorize a later owner.
+            requireClaimedOwner(locked,actor.user().userId());
             version(locked,expectedVersion); fresh(locked); store().updateTarget(id,expectedVersion,target); return store().intent(id,false).orElseThrow();
         }); return view(updated);
+    }
+    private static void requireClaimedOwner(Intent intent,String userId) {
+        if(intent.userId()==null) throw new ContinuationHttpException(HttpStatus.CONFLICT,"INTENT_NOT_CLAIMED","请先认领接续入口，再更新目标岗位",null);
+        if(!userId.equals(intent.userId())) throw notFound();
     }
     private Intent ownedIntent(String id,CurrentActor actor,HttpServletRequest request) {
         reference(id,"intentId"); Intent intent=store().intent(id,false).orElseThrow(ContinuationService::notFound);

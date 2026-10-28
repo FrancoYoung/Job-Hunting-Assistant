@@ -1,6 +1,6 @@
 # A 账号与权限模块
 
-负责人：A。更新日期：2026年10月14日。本文件说明当前代码，不将测试参加者等同于已接入的业务模块。
+负责人：A。更新日期：2026年10月28日。本文件说明当前代码，不将测试参加者等同于已接入的业务模块。
 
 ## 当前范围
 
@@ -13,6 +13,8 @@ P1 注册、登录、退出、会话，P2 游客身份、公共权限、账号�
 - [P3/P4 SPI 交接义务](./orchestration-handoff.md)
 - [P1 验证记录](./auth-verification.md)、[P2 验证记录](./access-verification.md)
 - [P3/P4 编排验收记录](./orchestration-verification.md)
+- [A-01～A-09 逐项状态和剩余依赖](./acceptance-checklist.md)
+- [按 B/C/D/E 分工的接入任务与验收顺序](./integration-tasks.md)
 
 测试替身、H2 事务测试、MockMvc 测试和前端模拟响应验证 A 的逻辑；它们不证明 B/C 迁移或四模块真实清理已完成。实际联调需由各负责人另行记录参与模块、存储、文件/任务范围与成功、失败案例。
 
@@ -61,11 +63,11 @@ P1 注册、登录、退出、会话，P2 游客身份、公共权限、账号�
 
 后端只从 `com.jobassistant.modules.account.api` 及其 `orchestration` 子包引用公开能力；前端只从 `@/modules/account` 根入口引用。
 
-`AccountApi` 提供 currentUser、currentActor、requireOwner。`AccountWriteGuard.requireActiveUserForWrite` 必须在业务写事务内先锁账号，并检查 ACTIVE；它不代替所有者授权。异步结果发布、文件结果登记和业务保存均须接入，避免删除后迟到写入。
+`AccountApi` 提供 currentUser、currentActor、requireOwner。`AccountWriteGuard.requireActiveUserForWrite` 必须在业务写事务内先锁账号，并检查 ACTIVE；游客写入使用 `requireActiveGuestForWrite`，锁游客行并检查 ACTIVE、未绑定、未过期，提交前再次检查。两者都不代替所有者授权。异步结果发布、文件结果登记和业务保存均须接入，避免绑定、撤销或删除后的迟到写入。
 
 P3 由 B 实现 `ProfileContinuationParticipant`，C 实现 `TargetContinuationParticipant`；必须验证所有者/精确修订，持久保存稳定 transferId 或 operationId 的幂等结果，不静默覆盖资料。P4 各模块实现 `AccountDeletionParticipant`，验证 A 签名与当前租约，并在事务内用 `AccountDeletionAuthority.sourceGuestIds(ctx,expectedModule)` 获取目标账号全部历史绑定游客 ID；先真正停止或隔离异步工作，再清 USER/GUEST 归属闭包内自己的数据。该 port 不返回凭据/正文，只允许 PREPARE/CLEANUP，不能作为普通读取或写入许可。完整签名、状态与义务见交接文档。
 
-前端公开 `useAccountSession`、`startContinuation`、`getContinuationContext`、`applyContinuationResolution`、`updateContinuationTarget`。当前没有公开 `ensureAuthenticated` 函数。生成入口须由用户点击继续，并重新校验资源；账号 epoch 变化时各模块清理旧私有缓存。
+前端公开 `useAccountSession`、`startContinuation`、`resumePendingContinuation`、`getContinuationContext`、`applyContinuationResolution`、`updateContinuationTarget`。`resumePendingContinuation` 仅在用户明确确认后恢复同标签页中原账号的待核对引用，不能自动重放生成。当前没有公开 `ensureAuthenticated` 函数。生成入口须由用户点击继续，并重新校验资源；账号 epoch 变化时各模块清理旧私有缓存。
 
 ## 代码入口
 

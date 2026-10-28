@@ -43,8 +43,10 @@
 
 ## 验收标准
 
+最新逐项状态与剩余依赖见 [A 验收清单](../modules/account/acceptance-checklist.md)。未勾选的跨模块项目不能由 A 的测试替身或代码上传代替验收。
+
 - [ ] A-01 新成员按 README 能启动前后端；缺少配置时有清晰提示；环境示例不包含真实密钥。
-- [ ] A-02 用户名密码可注册登录；重复用户名、错误密码、退出和过期会话均有明确处理；密码不明文存储或返回。
+- [x] A-02 用户名密码可注册登录；重复用户名、错误密码、退出和过期会话均有明确处理；密码不明文存储或返回。
 - [ ] A-03 游客可进入资料填写与匹配；生成简历和 AI 对话必须登录，服务端不能被绕过。
 - [ ] A-04 登录后，游客资料和目标上下文保留；重复迁移不产生重复经历；已有账号冲突不静默覆盖。
 - [ ] A-05 普通学生不能调用后台接口；管理员能查看、禁用和删除账号；禁用后既有会话也不能继续访问受限接口。
@@ -77,7 +79,7 @@
 
 ## 框架交付与业务实现边界
 
-当前已提供页面入口、模块状态接口、类型契约、服务实现位置、测试入口和迁移目录。原有业务验收项仍保留为未完成，不代表框架生成后就已经实现。
+当前 A 已实现身份、权限与接续/删除编排；真实业务接口接入和联合验收仍按上方逐项清单跟进。测试通过不代替其他模块的真实资料、文件和异步任务验收。
 
 开发前从本模块的公开 API 和页面开始；前端跨模块只从 `@/modules/account` 对应的公开入口被引用，后端只从 `com.jobassistant.modules.account.api` 被引用。业务实现放入自己 service 文件，不直接引用其他模块内部类。
 
@@ -208,6 +210,7 @@
 | `backend/src/test/java/com/jobassistant/modules/account/GuestIdentityFilterTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/test/java/com/jobassistant/modules/account/GuestIdentityServiceTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/test/java/com/jobassistant/modules/account/GuestLocalHttpTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/test/java/com/jobassistant/modules/account/GuestWriteGuardTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/test/java/com/jobassistant/modules/account/JdbcAccountRepositoryTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/test/java/com/jobassistant/modules/account/JdbcGuestRepositoryTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `compose.yaml` | 独立 MySQL 8.4 开发容器，默认 3307 不占本机 3306 |
@@ -217,9 +220,11 @@
 | `docs/architecture.md` | 技术、数据与模块协作边界说明 |
 | `docs/build_requirements.py` | 项目文档 |
 | `docs/modules/account/README.md` | 本模块接口、示例及开发说明 |
+| `docs/modules/account/acceptance-checklist.md` | 项目文档 |
 | `docs/modules/account/access-verification.md` | 项目文档 |
 | `docs/modules/account/auth-verification.md` | 项目文档 |
 | `docs/modules/account/design.md` | 项目文档 |
+| `docs/modules/account/integration-tasks.md` | 项目文档 |
 | `docs/modules/account/interface-draft.md` | 项目文档 |
 | `docs/modules/account/orchestration-handoff.md` | 项目文档 |
 | `docs/modules/account/orchestration-verification.md` | 项目文档 |
@@ -249,6 +254,8 @@
 | `frontend/src/modules/account/pages/DeletionJobPage.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/pages/DeletionJobsPage.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/pages/UserAdminPage.vue` | 账号状态、禁用与删除编排页面 |
+| `frontend/src/modules/account/pendingContinuation.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/account/pendingContinuation.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/routeAccessPolicy.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/routeAccessPolicy.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/routes.ts` | 本模块路由，可独立增加页面 |
