@@ -1,0 +1,75 @@
+{
+  "verifiedAt": "2026-10-28",
+  "storage": "MYSQL",
+  "latestRun": {
+    "status": "SUCCEEDED",
+    "results": [
+      {
+        "source": "TME_CAMPUS",
+        "status": "SUCCEEDED",
+        "bounded": false,
+        "created": 0,
+        "scanned": 128,
+        "skipped": 41,
+        "updated": 83,
+        "received": 124,
+        "errorCode": "",
+        "preserved": 0
+      },
+      {
+        "source": "NETEASE_INTERNS",
+        "status": "SUCCEEDED",
+        "bounded": true,
+        "created": 1,
+        "scanned": 90,
+        "skipped": 43,
+        "updated": 46,
+        "received": 90,
+        "errorCode": "",
+        "preserved": 0
+      },
+      {
+        "source": "LENOVO_CAMPUS",
+        "status": "SUCCEEDED",
+        "bounded": false,
+        "created": 0,
+        "scanned": 80,
+        "skipped": 39,
+        "updated": 40,
+        "received": 79,
+        "errorCode": "",
+        "preserved": 0
+      }
+    ],
+    "startedAt": "2026-10-28T12:19:41.175855Z",
+    "finishedAt": "2026-10-28T12:20:12.061740600Z"
+  },
+  "storedRecruitments": [
+    {
+      "provider": "LENOVO_CAMPUS",
+      "status": "ACTIVE",
+      "count": 31
+    },
+    {
+      "provider": "LENOVO_CAMPUS",
+      "status": "DRAFT",
+      "count": 9
+    },
+    {
+      "provider": "NETEASE_INTERNS",
+      "status": "ACTIVE",
+      "count": 48
+    },
+    {
+      "provider": "TME_CAMPUS",
+      "status": "ACTIVE",
+      "count": 79
+    },
+    {
+      "provider": "TME_CAMPUS",
+      "status": "DRAFT",
+      "count": 4
+    }
+  ],
+  "liveWebsiteAdminClickVerified": false
+}

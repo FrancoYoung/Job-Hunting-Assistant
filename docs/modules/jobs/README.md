@@ -1,6 +1,10 @@
 # C 岗位与匹配模块
 
-负责人：C。交付日期：2026年10月14日。分支：`feat/c-jobs-module`。
+负责人：C。初次交付日期：2026年10月14日；页面与流程修复：2026年10月28日，分支 `codex/c-flow-fixes`。
+
+官方采集现已接入真实公开来源和 MySQL；本次修复和页面操作顺序、验证范围、需要 A/B/D 配合的工作见 [流程与协作清单](integration-handoff.md)。当前仍不能将规则测试通过理解为真实档案、AI 和简历生成已完成联调。
+
+2026年10月28日已通过腾讯音乐官方公开接口采集并导入3个分类、12个参考画像和30个国内实习／校招职位，已在 MySQL 及前端核对展示。来源、重复导入保护、刷新命令与数据时效说明见 [公开数据接入](public-data.md)。此快照为首批基线；现已增加网易实习、联想应届生与后台一键采集更新，详见 [官方采集运行说明](public-collection.md)。内置官方来源无需额外配置账号或密钥，定时采集未启用。
 
 本次交付岗位画像与招聘管理、JD 分析和人工核对、可复算匹配、目标快照、采集适配器、四个业务页面及测试。按照用户确认的边界，仅修改 C 的代码；A 接通身份和访问规则，AI 与采集服务在未配置时明确提示并保留人工流程。不能把本次代码交付解释为整个平台已完成端到端验收。
 
@@ -16,7 +20,7 @@
 | 推荐 | 对当前筛选后的最多100个候选算分并稳定排序；缺失学历和年级事实保持 UNKNOWN |
 | 快照 | 三种来源 CATALOG/JD/RECRUITMENT；选定时保存完整内容；同用户同来源修订幂等；来源变化不改旧快照 |
 | 最近结果 | 每个用户每个目标来源覆盖保存最近结果；保存事实、规范化证据、目标、规则版本；读取时核对修订与职位过期状态 |
-| 采集 | 可配置规范化 JSON 来源；运行记录、来源内去重、限频、部分失败；新数据进入草稿，不覆盖人工记录 |
+| 采集 | 腾讯音乐／网易／联想官方来源异步一键采集更新，分来源结果、限频、人工修订保护、7天复核；另保留自定义 JSON 草稿导入 |
 | 用户数据清理 | 提供给 A 的管理员删除编排接口，只删除指定用户的 C 私有数据，允许重试 |
 | 前端 | 岗位浏览和匹配、JD 核对、招聘浏览、分类／画像／招聘后台；展示真实请求错误、空状态和冲突 |
 
@@ -24,11 +28,11 @@
 
 原 [详细设计](design.md) 保留为需求草案。本次按以下实际实现对接：
 
-- 数据库采用单张 C 专属表 `jobs_document`，按 CATEGORY、PROFILE、RECRUITMENT、JD、SNAPSHOT、MATCH、COLLECTION 区分记录，公共字段为 id、owner_id、revision、payload、updated_at。结构化内容保存为 JSON，关系及发布校验在 C 服务层完成。面向课程项目的小规模单实例使用；大量职位和多实例写入时需后续拆表、增加分类唯一约束及数据库筛选。
+- 数据库采用单张 C 专属表 `jobs_document`，按 CATEGORY、PROFILE、RECRUITMENT、JD、SNAPSHOT、MATCH、COLLECTION、IMPORT、PUBLIC_COLLECTION 区分记录，公共字段为 id、owner_id、revision、payload、updated_at。结构化内容保存为 JSON，关系及发布校验在 C 服务层完成。面向课程项目的小规模单实例使用；大量职位和多实例写入时需后续拆表、增加分类唯一约束及数据库筛选。
 - local 模式使用内存仓库，明确返回 `LOCAL_VOLATILE`，重启后清空；mysql 模式使用 JDBC 与 Flyway，返回 `MYSQL`。内存测试不等于 MySQL 联调通过。
 - JD 分析采用有超时的同步调用，先创建草稿，再显式解析和确认。FAILED 记录的 HTTP 响应表示已保存失败状态，不代表解析成功。
-- 采集来源尚未指定；提供规范化 JSON 适配器，未实现某个国内招聘网站的专属解析。重复源职位保留已有记录，不自动覆盖；未实现定时采集、自动内容更新或跨站合并。
-- 当前 A 公共 API 在 main 基线仅支持 `currentUser()`，因此私有操作要求可信登录用户。游客身份及登录迁移需在 A 的新身份契约合入后联调，当前不从请求中的 guestId/userId 推断身份。
+- 后台在线采集仍采用部署者配置的规范化 JSON 适配器；本次另提供 C 范围的腾讯音乐官方公开接口采集／本地导入脚本，并实际导入首批数据。未启用定时采集或跨站合并；采集摘要与人工修改的保护规则见公开数据接入文档。
+- 已通过 A 的 `currentActor()` 区分登录用户和游客。游客可浏览公开岗位，私有 JD、快照与匹配暂要求登录；游客请求私有操作返回 403 `JOBS_LOGIN_REQUIRED`，不再用 401 触发全局“登录已过期”。游客持有和迁移 C 数据仍待 A/C 对齐所有者与编排契约，不从请求参数推断身份。
 - B 当前仅有事实与修订，缺少结构化学历、年级和偏好。因此推荐中的相关条件显示待核对；不宣称已完成这些硬条件的自动筛选。
 - 暂未自动清理游客数据或采集日志，不承诺设计草案中的保留期限已生效。
 
@@ -36,7 +40,7 @@
 
 统一响应：`{ code, message, data }`。资源响应：`{ id, revision, updatedAt, value }`。修改体：`{ baseRevision, value }`。列表返回 `{ items, total, page, size }`，page 从1开始，size 为1～100。
 
-以下均以 `/api/jobs` 为前缀；当前 A 的主分支安全配置仍会阻止业务路由，需要 A 接入。不要为了演示关闭全局认证或 CSRF。
+以下均以 `/api/jobs` 为前缀。A 的安全配置已允许可信游客或登录用户访问 C 业务路径，后台仍要求 ADMIN；C 继续在服务层校验登录与所有者。认证及 CSRF 保持启用。
 
 | 方法与路径 | 用途 |
 |---|---|
@@ -58,10 +62,14 @@
 | POST /target-snapshots | `{ sourceType, sourceId, sourceRevision }`，选定目标 |
 | GET /target-snapshots/{id} | 完整私有目标快照 |
 | GET /profile-revision | 通过 B 取得当前用户档案修订 |
+| GET /profile-readiness | 只读前置检查，区分 LOGIN_REQUIRED、NOT_READY、EMPTY、READY、UNAVAILABLE；不返回经历内容 |
 | POST /matches | `{ snapshotId, expectedProfileRevision }`，从服务端读取档案并计算 |
 | GET /matches/latest?sourceType=…&sourceId=… | `{ assessment, stale }` |
-| POST /recommendations、/recruitment-recommendations | `{ expectedProfileRevision, city, directionId }` |
-| POST /admin/collection-runs | 对部署配置中的来源执行一次采集 |
+| POST /recommendations、/recruitment-recommendations | `{ expectedProfileRevision, city, directionId, keyword?, categoryId? }`；可选新字段保留旧客户端兼容 |
+| POST /admin/collection-runs | 对部署配置中的自定义 JSON 来源执行一次草稿采集 |
+| GET /admin/public-collection/sources | 三个内置官方来源目录，ADMIN |
+| GET /admin/public-collection/runs | 官方采集任务与分来源结果，ADMIN |
+| POST /admin/public-collection/runs | 对选定官方来源启动后台采集更新，ADMIN；返回 RUNNING |
 | GET /admin/collection-runs | 最近100条运行记录 |
 
 私有接口验证所有者，管理操作在服务层再次检查 ADMIN。跨用户读取返回404。非法输入400，未登录401，无权限403，修订冲突409，无有效 JD 要求422，过频采集429，AI/来源不可用503；缺少 A/B 实现仍可能由公共异常处理返回501。JD 和采集已保存的失败记录包含 FAILED 及 errorCode。
@@ -104,19 +112,19 @@
 
 以来源名称与 sourceKey 去重。新记录为 DRAFT，管理员补齐方向、能力要求、截止日期后才能发布。失败不会导致其他职位过期，不覆盖人工归档或修改的记录。
 
-本次查阅 [Arbeitnow 官方 API 说明](https://www.arbeitnow.com/blog/job-board-api)，实际请求遇到站点验证拦截，因此未将其配置为可用来源，也未绕过验证。该来源主要面向欧洲职位，本身不能充当国内大学生实习岗位库。用户已确认先交付可配置接口和手工保底，真实来源成功采集仍待验收。
+本次查阅 [Arbeitnow 官方 API 说明](https://www.arbeitnow.com/blog/job-board-api)，实际请求遇到站点验证拦截，因此未将其配置为可用来源，也未绕过验证。该来源主要面向欧洲职位，本身不能充当国内大学生实习岗位库。用户已确认先交付可配置接口和手工保底，该接口没有配置为来源；后续已验证的国内企业来源见 [官方采集说明](public-collection.md)。
 
 ## 与其他成员交接
 
 ### A 账号与访问规则
 
-保持 A 文件不变。已观察到远端 `codex/a-account-access` 分支有账号、CSRF 和粗粒度 jobs 路由规则，但本分支未自行合并。
+保持 A 文件不变。当前 main 已包含 A 的身份、CSRF 和 jobs 路由规则；C 在此基础上通过公开 API 校验用户。
 
 1. 将身份接入 `JobsAccess` 使用的 `AccountApi.currentUser()`，角色值约定为 ADMIN/STUDENT。
 2. 公开只读目录与详情可按产品需求允许游客；私有 JD、快照、匹配须可信身份；`/api/jobs/admin/**` 必须管理员。
 3. C 的写请求通过公共 `request`，依赖 A 的 CSRF 获取和附加逻辑，不能在 C 中禁用 CSRF。
-4. 游客需在 A 合入 currentActor 后对齐 C 的所有者模型及迁移，不使用请求参数替代身份。
-5. 删除账号时先禁用账号，再调用 C 的 `JobsDataLifecycleApi.deleteUserData(userId)`，以管理员上下文执行；失败可重试。
+4. C 已识别 currentActor 的游客类型，但游客持有 C 私有数据及登录迁移仍需与 A 对齐；不使用请求参数替代身份。
+5. C 保留旧的 `JobsDataLifecycleApi.deleteUserData(userId)` 管理员清理接口，但它不是 A 新版删除编排的参与者适配器；完整协作要求见流程与协作清单，不能宣称删除编排已接通。
 6. 准备 MySQL 环境并核对 Flyway 全局顺序；C 不修改公共配置或其他模块迁移。
 
 ### B 个人经历与偏好
@@ -130,9 +138,8 @@
 ## 验证与未验收项目
 
 - 归属及边界检查：`npm run docs:ownership`、`npm run check`、`node scripts/ownership.mjs --member C --base main`。
-- 前端：`npm --prefix frontend run build` 和 `npm --prefix frontend test`，包含15项测试。
-- 后端：Maven Wrapper verify，41项测试通过，覆盖原框架、匹配规则、业务流程、所有权、并发修订、采集失败和未配置服务。为避免工作目录中正在运行的 JAR 占用，最终使用相同 pom.xml 与 src 的临时副本执行完整 verify，包含可执行 JAR 打包。
+- 2026年10月28日 C 测试：前端19项、后端42项通过，另有8项公开数据脚本测试；全仓前端98项、后端253项通过。覆盖筛选保留、JD 匹配、游客门槛、来源追溯、多城市、复核周期与快照结构；记录见流程与协作清单及公开数据接入文档。
 - 测试中的账号、档案和招聘来源替身仅在测试目录；业务代码没有演示账号、假档案或假招聘数据。
-- 未完成：真实 MySQL 执行验证、A/B 的实际接口联调、真实 AI 调用、指定招聘网站的成功采集、游客迁移、完整浏览器操作验收。以上不能用本地仓库及测试替身代替。
+- 本机 MySQL 已连接且 C 迁移执行成功；已成功采集并导入首批腾讯音乐官方数据，核对真实列表和详情。尚未完成：真实管理员岗位增改发布的浏览器验收、B 的真实档案匹配、真实 AI 调用、真实管理员登录后的采集按钮点击验收、游客数据迁移、D 目标接入。以上不能用内存仓库及测试替身代替。
 
-文件归属的精确清单见 [C 分工文档](../../team/C_岗位分析与招聘匹配.md)。首次迁移位于 `backend/src/main/resources/db/migration/jobs/V202610141940003__create_jobs_document.sql`，尚未在真实数据库应用；应用后禁止回改。
+文件归属的精确清单见 [C 分工文档](../../team/C_岗位分析与招聘匹配.md)。首次迁移位于 `backend/src/main/resources/db/migration/jobs/V202610141940003__create_jobs_document.sql`，已在本机 MySQL 应用，本次未修改迁移。

@@ -39,6 +39,7 @@ class JobsWorkflowTest {
 
     @BeforeEach void setup() {
         when(accounts.currentUser()).thenReturn(new CurrentUser("admin", "admin", "ADMIN"));
+        when(accounts.currentActor()).thenAnswer(ignored -> CurrentActor.forUser(accounts.currentUser()));
         when(ai.version()).thenReturn("ai-test-v1");
         when(source.name()).thenReturn("test-source");
         store = new LocalJobsStore(); records = new JobRecords(store, mapper); access = new JobsAccess(accounts);
@@ -206,6 +207,140 @@ class JobsWorkflowTest {
         assertThat(result.getFirst().conditions()).filteredOn(c -> !c.field().equals("城市偏好"))
                 .allSatisfy(c -> assertThat(c.status()).isEqualTo("UNKNOWN"));
         assertThat(recommendations.recommend(Kind.PROFILE, "v1", "北京", "")).isEmpty();
+    }
+
+    @Test void recommendationsPreserveKeywordAndCategoryFiltersForBothLists() throws Exception {
+        direction();
+        catalog.saveCategory("other", 0, new Category("其他", ""));
+        var p = posting("PUBLISHED");
+        catalog.save(Kind.PROFILE, "unrelated", 0, new Posting("Python 实习", "other", "", p.company(), p.responsibilities(), p.rawJd(),
+                p.requirements(), p.conditions(), "PUBLISHED", p.source(), p.sourceUrl(), p.sourceKey(), p.validUntil()));
+        catalog.save(Kind.RECRUITMENT, "java-job", 0, posting("ACTIVE"));
+        student("alice"); profile("alice", "v1");
+        assertThat(recommendations.recommend(Kind.PROFILE, "v1", "", "", "Java", "category"))
+                .extracting(r -> r.posting().id()).containsExactly("direction");
+        assertThat(recommendations.recommend(Kind.PROFILE, "v1", "", "", "Java", "other")).isEmpty();
+        mvc.perform(post("/api/jobs/recommendations").contentType("application/json")
+                .content("{\"expectedProfileRevision\":\"v1\",\"keyword\":\"Java\",\"categoryId\":\"other\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(0));
+        mvc.perform(post("/api/jobs/recruitment-recommendations").contentType("application/json")
+                .content("{\"expectedProfileRevision\":\"v1\",\"keyword\":\"Python\",\"city\":\"上海\",\"directionId\":\"direction\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(0));
+        // Existing clients that omit the added optional filters still work.
+        mvc.perform(post("/api/jobs/recommendations").contentType("application/json")
+                .content("{\"expectedProfileRevision\":\"v1\",\"city\":\"北京\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(0));
+    }
+
+    @Test void guestPreflightAndPrivateActionsDoNotReportAnExpiredLogin() throws Exception {
+        doReturn(CurrentActor.forGuest(new CurrentGuest("guest-c-test", Instant.now().plusSeconds(3600)))).when(accounts).currentActor();
+        mvc.perform(get("/api/jobs/profile-readiness")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("LOGIN_REQUIRED"));
+        mvc.perform(get("/api/jobs/profile-revision")).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("JOBS_LOGIN_REQUIRED"));
+        mvc.perform(post("/api/jobs/jd-analyses").contentType("application/json").content("{\"rawText\":\"岗位要求：Java 使用经验。\"}"))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("JOBS_LOGIN_REQUIRED"));
+        verifyNoInteractions(profiles);
+        assertThat(store.list(Kind.JD)).isEmpty();
+    }
+
+    @Test void preflightDistinguishesMissingServiceEmptyFactsAndUpstreamFailure() throws Exception {
+        student("alice");
+        when(profiles.getConfirmedSnapshot("alice")).thenThrow(new com.jobassistant.shared.error.ModuleNotReadyException("profile"));
+        assertThat(jobs.profileReadiness().status()).isEqualTo("NOT_READY");
+        mvc.perform(get("/api/jobs/profile-revision")).andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value("JOBS_PROFILE_NOT_READY"));
+        doReturn(new ProfileSnapshot("p", "v1", List.of(new ProfileSnapshot.Fact("f", "skills", "待确认经历", false)))).when(profiles).getConfirmedSnapshot("alice");
+        assertThat(jobs.profileReadiness().status()).isEqualTo("EMPTY");
+        profile("alice", "v1");
+        assertThat(jobs.profileReadiness().status()).isEqualTo("READY");
+        when(profiles.getConfirmedSnapshot("alice")).thenThrow(new IllegalStateException("upstream detail must stay private"));
+        mvc.perform(get("/api/jobs/profile-readiness")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("UNAVAILABLE"));
+    }
+
+    @Test void confirmedJdCanUseTheSameMatchingFlowWithoutAiJdExtraction() {
+        student("alice"); profile("alice", "v1");
+        var draft = jd.create("岗位要求：Java 使用经验。");
+        var p = draft.value().candidate();
+        var confirmed = jd.confirm(draft.id(), draft.revision(), new Posting("Java 实习", "", "", "", "", p.rawJd(),
+                List.of(requirement()), p.conditions(), "DRAFT", "JD", "", "", null));
+        var snapshot = jobs.select("JD", confirmed.id(), confirmed.revision());
+        assertThat(jobs.match(snapshot.id(), "v1").value().result().score()).isEqualByComparingTo("100");
+        verify(ai, never()).extract(anyString(), any());
+    }
+
+    private Posting importedPosting(Instant retrieved, Instant reviewAfter) {
+        var p = posting("ACTIVE");
+        return new Posting(p.title(), p.categoryId(), p.directionId(), p.company(), p.responsibilities(), "公开信息整理摘要，非完整 JD",
+                p.requirements(), new Conditions("深圳市、北京市", "本科", ""), p.status(), "腾讯音乐官方校园招聘",
+                "https://join.tencentmusic.com/campus/post-details/?id=12186", "12186", null,
+                new SourceEvidence("TME_CAMPUS", retrieved, "2024-08-05", "实习生", List.of("深圳市", "北京市"), reviewAfter, "a".repeat(64)));
+    }
+
+    @Test void verifiedUnknownDeadlinesStayUnknownAndSupportMultipleCities() {
+        direction();
+        var p = importedPosting(Instant.now(), Instant.now().plusSeconds(3600));
+        catalog.save(Kind.RECRUITMENT, "imported", 0, p);
+        assertThat(catalog.list(Kind.RECRUITMENT, "", "", "", "北京", false, 1, 20).items()).hasSize(1);
+        assertThat(catalog.list(Kind.RECRUITMENT, "", "", "", "深圳市", false, 1, 20).items()).hasSize(1);
+        assertThat(catalog.list(Kind.RECRUITMENT, "", "", "", "上海", false, 1, 20).items()).isEmpty();
+        var restored = catalog.publicOne(Kind.RECRUITMENT, "imported").value();
+        assertThat(restored.validUntil()).isNull();
+        assertThat(restored.sourceEvidence().publishedDate()).isEqualTo("2024-08-05");
+        student("alice"); profile("alice", "v1");
+        assertThat(recommendations.recommend(Kind.RECRUITMENT, "v1", "北京", "").getFirst().conditions().getFirst().status()).isEqualTo("MATCHED");
+    }
+
+    @Test void staleImportedListingsLeaveActiveResultsWithoutInventingADeadline() {
+        direction();
+        var stale = importedPosting(Instant.now().minusSeconds(8 * 86400L), Instant.now().minusSeconds(86400));
+        // Replay an existing imported row, as if the clock passed its review time.
+        records.save(Kind.RECRUITMENT, "stale", "PUBLIC", 0, stale, Posting.class);
+        assertThat(catalog.list(Kind.RECRUITMENT, "", "", "", "", false, 1, 20).items()).isEmpty();
+        var detail = catalog.publicOne(Kind.RECRUITMENT, "stale").value();
+        assertThat(detail.status()).isEqualTo("RECHECK");
+        assertThat(detail.validUntil()).isNull();
+        assertThat(detail.sourceEvidence()).isNotNull();
+        assertThatThrownBy(() -> jobs.select("RECRUITMENT", "stale", 1)).isInstanceOf(JobsException.class);
+    }
+
+    @Test void foreignOrOverlongVerificationWindowsCannotPublishWithoutADeadline() {
+        direction();
+        assertThatThrownBy(() -> catalog.save(Kind.RECRUITMENT, "bad", 0,
+                importedPosting(Instant.now(), Instant.now().plusSeconds(9 * 86400L)))).isInstanceOf(JobsException.class);
+        var p = importedPosting(Instant.now(), Instant.now().plusSeconds(3600));
+        var foreign = new Posting(p.title(), p.categoryId(), p.directionId(), p.company(), p.responsibilities(), p.rawJd(), p.requirements(),
+                p.conditions(), p.status(), p.source(), "https://example.com/campus/post-details/?id=12186", p.sourceKey(), null, p.sourceEvidence());
+        assertThatThrownBy(() -> catalog.save(Kind.RECRUITMENT, "foreign", 0, foreign)).isInstanceOf(JobsException.class);
+        // Old rows without the optional metadata keep their original JSON contract.
+        var legacy = mapper.readValue(mapper.writeValueAsString(posting("ACTIVE")).replace(",\"sourceEvidence\":null", ""), Posting.class);
+        assertThat(legacy.sourceEvidence()).isNull();
+        assertThat(legacy.title()).isEqualTo("Java 实习");
+    }
+
+    @Test void collectedDatasetHasValidPublicRelationshipsAndTraceableSummaries() throws Exception {
+        var root = mapper.readTree(java.nio.file.Files.readString(java.nio.file.Path.of("../docs/modules/jobs/data/public-jobs.json")));
+        var ids = new HashSet<String>();
+        for (var item : root.path("categories")) {
+            String id = item.path("id").asText(); assertThat(ids.add(id)).isTrue();
+            catalog.saveCategory(id, 0, mapper.treeToValue(item.path("value"), Category.class));
+        }
+        for (var item : root.path("profiles")) {
+            String id = item.path("id").asText(); assertThat(ids.add(id)).isTrue();
+            catalog.save(Kind.PROFILE, id, 0, mapper.treeToValue(item.path("value"), Posting.class));
+        }
+        assertThat(root.path("recruitments").size()).isGreaterThan(0);
+        for (var item : root.path("recruitments")) {
+            assertThat(ids.add(item.path("id").asText())).isTrue();
+            var p = mapper.treeToValue(item.path("value"), Posting.class);
+            // Structural validation must stay repeatable after the live snapshot's review date.
+            catalog.validate(CatalogService.withStatus(p, "DRAFT"), Kind.RECRUITMENT);
+            assertThat(catalog.publicOne(Kind.PROFILE, p.directionId())).isNotNull();
+            assertThat(p.sourceEvidence().employmentType()).isIn("实习生", "应届生", "日常实习生");
+            assertThat(p.rawJd()).contains("非完整 JD");
+            assertThat(p.validUntil()).isNull();
+        }
     }
 
     @Test void seedsAndPrivateCleanupAreIdempotent() {

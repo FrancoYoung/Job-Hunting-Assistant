@@ -5,9 +5,14 @@ import com.jobassistant.shared.api.ApiResponse;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import com.jobassistant.shared.error.ModuleNotReadyException;
 
 @RestControllerAdvice(basePackageClasses = JobsBusinessController.class)
+@org.springframework.core.annotation.Order(org.springframework.core.Ordered.HIGHEST_PRECEDENCE)
 public class JobsErrorHandler {
+    @ExceptionHandler(ModuleNotReadyException.class) public ResponseEntity<?> profileNotReady(ModuleNotReadyException e) {
+        return ResponseEntity.status(503).body(ApiResponse.error("JOBS_PROFILE_NOT_READY", "个人经历服务尚未接入，暂时无法匹配或推荐；仍可浏览岗位、确认 JD 并保存目标"));
+    }
     @ExceptionHandler(JobsException.class) public ResponseEntity<?> jobs(JobsException e) {
         return ResponseEntity.status(e.status()).body(ApiResponse.error(e.code(), e.getMessage()));
     }
