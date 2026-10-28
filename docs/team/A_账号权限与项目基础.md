@@ -226,6 +226,7 @@
 | `docs/modules/account/design.md` | 项目文档 |
 | `docs/modules/account/integration-tasks.md` | 项目文档 |
 | `docs/modules/account/interface-draft.md` | 项目文档 |
+| `docs/modules/account/main-integration-20261028.md` | 项目文档 |
 | `docs/modules/account/orchestration-handoff.md` | 项目文档 |
 | `docs/modules/account/orchestration-verification.md` | 项目文档 |
 | `docs/team/A_账号权限与项目基础.md` | 本成员分工、验收与文件清单 |
