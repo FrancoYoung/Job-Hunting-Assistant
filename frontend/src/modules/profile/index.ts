@@ -1,3 +1,7 @@
 export { profileRoutes } from './routes'
 export * from './api/types'
-export { getModuleStatus } from './api/client'
+export { getModuleStatus, loadProfile, saveProfile, loadConfirmedSnapshot, loadSnapshotAt, loadCompleteness, savePreferences, previewMigration, confirmMigration } from './api/client'
+export { loadConfirmedProfile, loadConfirmedProfileAt, uploadPdf, loadOriginals, deleteOriginal, originalDownloadUrl, previewTextImport } from './api/client'
+export { readServerGuestDraft, saveServerGuestDraft, readContinuationReview, createContinuationResolution } from './api/client'
+export { prepareProfileLogin, claimProfileContinuation, inspectProfileContinuation, applyProfileContinuation } from './api/client'
+export { inspectAccountProfileContinuation, readProfileContinuations } from './api/client'

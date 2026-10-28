@@ -12,7 +12,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @ActiveProfiles("local")
 class ProfileModuleTest {
     @Autowired ProfileApi api;
-    @Test void unfinishedBusinessFailsExplicitly() {
+    @Test void missingAccountIdentityNeverFallsBackToAFrontendUserId() {
         assertThatThrownBy(() -> api.getConfirmedSnapshot("test-id")).isInstanceOf(ModuleNotReadyException.class);
     }
 }

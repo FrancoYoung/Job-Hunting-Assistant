@@ -84,6 +84,28 @@
 
 新增文件后运行 `npm run docs:ownership`，提交前运行 `npm run check`。个人范围可用 `node scripts/ownership.mjs --member B --base main` 检查；全仓首次初始化提交涉及五人，不能按单一成员检查。
 
+## 第一阶段开发记录（2026年10月10日）
+
+已在 `feat/profile-experience-library` 分支实现手工经历表单、完整性定位、求职偏好、本机草稿保存恢复、JSON 备份恢复、文字候选核对，以及服务端档案修订、MySQL 仓储、确认事实快照与游客迁移业务。接口说明与虚构样例见 `docs/modules/profile/README.md`，验证记录见 `docs/modules/profile/acceptance.md`。
+
+第一阶段时 PDF 二进制提取、原件管理、账号联调和 MySQL 实库验收尚未完成，原有整模块验收项不整体勾选。
+
+## 后续开发与提交记录（2026年10月14日）
+
+分支 `feat/profile-b-library-20261014` 补齐 B 的有界 PDF 上传、原件列表／下载／删除、账号资料事务清理及结构化确认事实接口。原件与事实分别保存；单独删除原件保留经历及历史。已执行隔离 MySQL 迁移、并发保存及事务回滚验证，并提供虚构文字型 PDF 样本与 B HTTP 契约测试。
+
+用户明确要求“只做 B 文件，依赖交给 A”。未修改公共依赖、认证或路由。生产 PDF 提取器及浏览器 PDF 提取仍等待 A 接入依赖；没有实现时返回明确错误，不宣称 PDF 已完整验收。真实登录、CSRF 与其他模块联合验收仍待对接，详见模块说明及验收记录。
+
+## 对照远端与补齐 Demo（2026年10月28日）
+
+已读取远端 main `ec6b1b0` 及 A/C/E 分支，在独立工作区 `E:\软工实验\Job-Hunting-Assistant-B-integration`、分支 `feat/profile-integrate-main-20261028` 继续 B。经用户明确授权合入 A `05f703e` 的游客写入/接续修复，并在共享 POM 接入 PDFBox 3.0.8；集成基线为 `a5cfd54`，本轮实现发布到此集成分支。此前“依赖交 A”的范围仅按这两项明确授权扩展，没有增加前端 PDF.js。
+
+当前真实 PDF 提取、服务器游客草稿、精确修订登录引用、显式认领/差异核对、MERGE/REPLACE、持久任务幂等和原件迁移均已实现。USER/GUEST 原件命名空间隔离，绑定后旧游客访问关闭；迁移档案、历史、原件和完成结果同事务。接入 A 的真实接续 SPI 与签名删除参加者，关联游客清理使用防重开墓碑并过滤已绑定其他账号的冲突来源。保持 C/E 既有四字段事实快照和用户确认规则。
+
+前端构建及 173 项测试通过（B 66），后端 339 项通过（B 77），五份 B Flyway 迁移已在真实隔离 MySQL 执行。浏览器实际完成“游客 PDF→核对→游客服务器草稿→A 真实登录→明确合并→重复读取不增修订→同一原件归账号”，B 单独登录迁移达到 Demo 展示范围。
+
+A 的完整岗位选择/生成接续仍缺 C `TargetContinuationParticipant`，D 正式简历生成仍为骨架，整账号删除和生产恢复仍需联合验收；原 B-01 至 B-11 不整体勾选。接口、样本、步骤及验证边界见 [模块说明](../modules/profile/README.md)、[Demo](../modules/profile/demo.md)、[验收记录](../modules/profile/acceptance.md) 和 [远端对照](../modules/profile/remote-review-20261028.md)。
+
 <!-- ownership:start -->
 ## 当前精确文件清单
 
@@ -91,22 +113,103 @@
 
 | 文件 | 职责 |
 |---|---|
+| `backend/src/main/java/com/jobassistant/modules/profile/api/ConfirmedProfile.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/profile/api/ImportPreview.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/profile/api/PdfImportResult.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/profile/api/PdfOriginal.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/profile/api/ProfileApi.java` | 本模块公开 Java 接口，业务实现尚未完成 |
+| `backend/src/main/java/com/jobassistant/modules/profile/api/ProfileCheck.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/profile/api/ProfileCleanupApi.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/profile/api/ProfileContinuationModels.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/profile/api/ProfileDocument.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/profile/api/ProfileOriginalTransfer.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/profile/api/ProfileOwner.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/profile/api/ProfileSnapshot.java` | 跨模块数据契约，字段变更需通知调用方 |
+| `backend/src/main/java/com/jobassistant/modules/profile/api/ProfileTransferApi.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/profile/continuation/ProfileContinuationParticipantAdapter.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/profile/continuation/ProfileContinuationService.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/profile/repository/JdbcPdfOriginalRepository.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/profile/repository/JdbcProfileContinuationRepository.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/profile/repository/JdbcProfileRepository.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/profile/repository/PdfOriginalRepository.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/profile/repository/ProfileRepository.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/profile/repository/UnavailablePdfOriginalRepository.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/profile/repository/UnavailableProfileRepository.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/profile/service/GuestMigrationService.java` | 幂等迁移与已有资料冲突处理，预留业务实现位置 |
+| `backend/src/main/java/com/jobassistant/modules/profile/service/PdfBoxTextExtractor.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/profile/service/PdfExtractionConfiguration.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/profile/service/PdfImportService.java` | 文字型 PDF 解析与用户核对，预留业务实现位置 |
+| `backend/src/main/java/com/jobassistant/modules/profile/service/PdfOriginalService.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/profile/service/PdfTextExtractor.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/profile/service/PdfUploadService.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/profile/service/PreferenceService.java` | 求职偏好维护，预留业务实现位置 |
+| `backend/src/main/java/com/jobassistant/modules/profile/service/ProfileAccountDeletionParticipant.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/profile/service/ProfileCleanupService.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/profile/service/ProfileException.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/profile/service/ProfileFileAccess.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/profile/service/ProfileOriginalTransferService.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/profile/service/ProfileService.java` | 已确认事实及档案快照，当前调用明确返回未实现错误 |
+| `backend/src/main/java/com/jobassistant/modules/profile/web/ProfileContinuationController.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/profile/web/ProfileController.java` | 个人经历库 HTTP 控制器，当前仅公开开发状态 |
+| `backend/src/main/java/com/jobassistant/modules/profile/web/ProfileErrorHandler.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/profile/web/ProfileImportCapabilitiesController.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/resources/db/migration/profile/README.md` | 本模块 SQL 迁移位置及命名规则 |
+| `backend/src/main/resources/db/migration/profile/V202610102000002__profile_documents.sql` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/resources/db/migration/profile/V202610102100002__profile_pdf_originals.sql` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/resources/db/migration/profile/V202610281600002__profile_continuation.sql` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/resources/db/migration/profile/V202610281610002__profile_original_owners.sql` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/resources/db/migration/profile/V202610281620002__profile_target_generations.sql` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/test/java/com/jobassistant/modules/profile/JdbcProfileRepositoryTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/test/java/com/jobassistant/modules/profile/PdfBoxTextExtractorTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/test/java/com/jobassistant/modules/profile/PdfOriginalServiceTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/test/java/com/jobassistant/modules/profile/PdfUploadServiceTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/test/java/com/jobassistant/modules/profile/ProfileAccountDeletionTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/test/java/com/jobassistant/modules/profile/ProfileCleanupTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/test/java/com/jobassistant/modules/profile/ProfileContinuationTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/test/java/com/jobassistant/modules/profile/ProfileFileAccessTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/test/java/com/jobassistant/modules/profile/ProfileHttpTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/test/java/com/jobassistant/modules/profile/ProfileModuleTest.java` | 本模块测试入口，保证骨架不会返回虚假业务成功 |
+| `backend/src/test/java/com/jobassistant/modules/profile/ProfileMysqlIT.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/test/java/com/jobassistant/modules/profile/ProfileServiceTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/test/java/com/jobassistant/modules/profile/ProfileTestAccounts.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/test/java/com/jobassistant/modules/profile/ProfileTransactionTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/test/java/com/jobassistant/modules/profile/ProfileWriteGuardTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/test/java/com/jobassistant/modules/profile/TextImportTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `docs/modules/profile/README.md` | 本模块接口、示例及开发说明 |
+| `docs/modules/profile/acceptance.md` | 项目文档 |
+| `docs/modules/profile/build_fixture.py` | 项目文档 |
+| `docs/modules/profile/demo.md` | 项目文档 |
+| `docs/modules/profile/dependency-request.md` | 项目文档 |
+| `docs/modules/profile/fictional-profile.json` | 项目文档 |
+| `docs/modules/profile/fixtures/fictional-course-project.pdf` | 项目文档 |
+| `docs/modules/profile/pdf-extraction.md` | 项目文档 |
+| `docs/modules/profile/remote-review-20261028.md` | 项目文档 |
+| `docs/modules/profile/text-import-cases.json` | 项目文档 |
 | `docs/team/B_个人经历库与简历解析.md` | 本成员分工、验收与文件清单 |
 | `frontend/src/modules/profile/api/client.ts` | 本模块 HTTP 调用入口，业务接口由负责人补充 |
+| `frontend/src/modules/profile/api/continuation.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/profile/api/types.ts` | 与后端公开契约对应的类型，修改需协调调用方 |
+| `frontend/src/modules/profile/components/DraftActions.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/profile/components/GuestSync.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/profile/components/ProfileDocumentPreview.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/profile/components/ProfileLayout.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/profile/components/ServerGuestDraft.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/profile/composables/useProfileDraft.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/profile/domain/continuation-navigation.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/profile/domain/continuation-navigation.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/profile/domain/draft-safety.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/profile/domain/guest-storage.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/profile/domain/import-review.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/profile/domain/login-receipt.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/profile/domain/profile.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/profile/domain/profile.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/profile/domain/server-continuation.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/profile/domain/server-continuation.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/profile/domain/text-import.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/profile/index.ts` | 本模块唯一跨模块公开入口 |
 | `frontend/src/modules/profile/pages/PdfImportPage.vue` | 解析候选、人工检查、确认与原件删除页面 |
 | `frontend/src/modules/profile/pages/PreferencesPage.vue` | 岗位、城市、到岗时间和实习时长页面 |
+| `frontend/src/modules/profile/pages/ProfileContinuationPage.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/profile/pages/ProfilePage.vue` | 经历录入、完整性检查与自定义模块页面 |
 | `frontend/src/modules/profile/routes.ts` | 本模块路由，可独立增加页面 |
 
