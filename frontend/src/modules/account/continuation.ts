@@ -5,6 +5,8 @@ import type { ContinuationCapabilities, ContinuationContext, ContinuationTargetC
 import type { AccessSession } from './routeAccessPolicy'
 import { useAccountSession } from './session'
 import { isOpaqueReference, isResolutionToken, isWorkflowId } from './workflowReferences'
+import { clearPendingContinuation, getExpiredOwner, isContinuationContext, pickContinuationContext,
+  readPendingContinuation, savePendingContinuation } from './pendingContinuation'
 
 const intentStates = ['WAITING_LOGIN', 'WAITING_PROFILE', 'WAITING_TARGET', 'READY', 'EXPIRED']
 const transferStates = ['PENDING', 'CHECKING', 'NEEDS_RESOLUTION', 'READY', 'RUNNING', 'COMPLETED', 'RETRY_REQUIRED', 'BLOCKED_DEPENDENCY', 'CANCELLED']
@@ -12,15 +14,10 @@ const targetStates = ['PENDING', 'RUNNING', 'READY', 'NEEDS_TARGET_SELECTION', '
 const nullableReference = (value: unknown) => value === null || isOpaqueReference(value)
 const nullableTime = (value: unknown) => value === null || (typeof value === 'string' && Number.isFinite(Date.parse(value)))
 
-function validContext(value: ContinuationContext): boolean {
-  return value.routeName === 'ResumeEditorPage' && value.action === 'GENERATE_RESUME' &&
-    [value.draftId, value.draftRevision, value.targetId, value.targetRevision].every(isOpaqueReference)
-}
-
 export function validFlowIntent(value: unknown): value is FlowIntent {
   if (!value || typeof value !== 'object') return false
   const intent = value as FlowIntent
-  if (!validContext(intent) || !isWorkflowId(intent.intentId) || !intentStates.includes(intent.intentState) ||
+  if (!isContinuationContext(intent) || !isWorkflowId(intent.intentId) || !intentStates.includes(intent.intentState) ||
     !(intent.transferId === null || isWorkflowId(intent.transferId)) ||
     !(intent.transferState === null || transferStates.includes(intent.transferState)) || !targetStates.includes(intent.targetState) ||
     !Number.isSafeInteger(intent.contextVersion) || intent.contextVersion < 1 ||
@@ -59,19 +56,58 @@ function failureMessage(cause: unknown): string {
 
 /** Public bridge for D/C. It validates references and creates one server-owned intent; it never generates a resume. */
 export async function startContinuation(context: ContinuationContext) {
-  if (!validContext(context)) throw new ApiError(400, 'VALIDATION_FAILED', '接续需要已保存的经历和目标岗位引用。')
+  if (!isContinuationContext(context)) throw new ApiError(400, 'VALIDATION_FAILED', '接续需要已保存的经历和目标岗位引用。')
   const session = useAccountSession()
   await session.initialize()
+  const expiredUserId = getExpiredOwner()
+  if (session.status.value === 'EXPIRED' && expiredUserId) {
+    const saved = savePendingContinuation(expiredUserId, context)
+    throw new ApiError(401, 'UNAUTHENTICATED', saved ? '登录已过期。重新登录同一账号后，可确认并恢复接续入口。' : '登录已过期，浏览器无法暂存接续引用，请登录后重新选择经历和岗位。')
+  }
   if (!['GUEST', 'AUTHENTICATED'].includes(session.status.value)) {
     throw new ApiError(401, 'UNAUTHENTICATED', '请先完成经历填写并确认当前身份。')
   }
   const requestEpoch = session.epoch.value
+  const requestUserId = session.user.value?.userId
   // Pick exact allowed fields; callers cannot smuggle a user ID, role, or experience body.
-  const result = await api.createFlowIntent({ routeName: context.routeName, action: context.action,
-    draftId: context.draftId, draftRevision: context.draftRevision, targetId: context.targetId, targetRevision: context.targetRevision })
+  let result: FlowIntent
+  try { result = await api.createFlowIntent(pickContinuationContext(context)) }
+  catch (cause) {
+    // A 401 invalidates the identity before the rejected promise reaches this bridge. Only
+    // preserve the owner captured before that request; an intervening logout/change must win.
+    if (requestUserId && session.status.value === 'EXPIRED' && session.epoch.value === requestEpoch + 1 &&
+      getExpiredOwner() === requestUserId && cause instanceof ApiError && (cause.status === 401 || cause.code === 'SESSION_CHANGED')) {
+      savePendingContinuation(requestUserId, context)
+    }
+    throw cause
+  }
   if (requestEpoch !== session.epoch.value) throw new ApiError(0, 'SESSION_CHANGED', '身份已变化，请重新选择接续入口。')
   if (!validFlowIntent(result)) throw new ApiError(200, 'INVALID_RESPONSE', '接续入口响应不符合约定，请重新查询。')
   return { intent: result, location: { name: session.isAuthenticated.value ? 'AccountContinuationPage' : 'AccountPage', query: { intentId: result.intentId } } }
+}
+
+let resumingPending = false
+/** Invoke only from an explicit confirmation. This creates an intent, never a resume or a replayed save. */
+export async function resumePendingContinuation() {
+  const session = useAccountSession()
+  const item = readPendingContinuation()
+  if (!item) throw new ApiError(410, 'PENDING_CONTINUATION_EXPIRED', '暂存接续已失效，请重新选择经历和岗位。')
+  if (!session.isAuthenticated.value) throw new ApiError(401, 'UNAUTHENTICATED', '请先登录原账号。')
+  if (item.ownerUserId !== session.user.value?.userId) {
+    if (readPendingContinuation() === item) clearPendingContinuation()
+    throw new ApiError(403, 'FORBIDDEN', '账号已改变，请从当前账号的资料重新开始。')
+  }
+  if (resumingPending) throw new ApiError(0, 'OPERATION_PENDING', '正在核对接续入口，请稍候。')
+  resumingPending = true
+  try {
+    const result = await startContinuation(item.context)
+    // The server checked ownership and revisions. The UI still needs a separate generation action.
+    if (readPendingContinuation() === item) clearPendingContinuation()
+    return result
+  } catch (cause) {
+    if (readPendingContinuation() === item && cause instanceof ApiError && [400, 403, 404, 409, 410].includes(cause.status) && cause.code !== 'CSRF_INVALID') clearPendingContinuation()
+    throw cause
+  } finally { resumingPending = false }
 }
 
 /** B supplies this token after its own conflict UI. A never manufactures or interprets the user's merge choice. */

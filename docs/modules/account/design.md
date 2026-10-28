@@ -85,6 +85,8 @@ P3 HTTP 是同步有界调用，默认每次参加者等待 15 秒，4 个线程
 
 所有 intent 都有 30 分钟期限，已绑定 transfer 独立保留。已有 USER intent 只能原账号读取/继续，过期后用合法引用重新建立入口；没有 intent 时不能把任意 URL 或失败的写请求当恢复凭据。A 不持久暂存问卷/简历正文。
 
+若创建入口时会话过期，A 将请求前已确认的用户 ID 和白名单 draft/target 引用暂存到当前标签页 sessionStorage，期限为 30 分钟。原账号重新登录后显示恢复按钮，必须再次点击才由服务端验证引用并创建 USER intent。更换账号、主动退出、过期/损坏数据会清除暂存；迟到的 401 不能撤销新登录或重新创建已放弃的暂存。该数据不是身份凭据，不含正文、Cookie、密码或合并 token；不自动重放简历生成或保存。
+
 ## 5 普通写入保护
 
 AccountWriteGuard.requireActiveUserForWrite(persistedOwnerUserId) 是已实现的公开 API：必须在业务写事务内调用（MANDATORY），先锁账号确认 ACTIVE，再操作本模块数据。ID 来自已授权资源或持久任务，不是任意 HTTP userId；guard 不替代资源所有者授权。

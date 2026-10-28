@@ -13,6 +13,7 @@ P1 注册、登录、退出、会话，P2 游客身份、公共权限、账号�
 - [P3/P4 SPI 交接义务](./orchestration-handoff.md)
 - [P1 验证记录](./auth-verification.md)、[P2 验证记录](./access-verification.md)
 - [P3/P4 编排验收记录](./orchestration-verification.md)
+- [A-01～A-09 逐项状态和剩余依赖](./acceptance-checklist.md)
 
 测试替身、H2 事务测试、MockMvc 测试和前端模拟响应验证 A 的逻辑；它们不证明 B/C 迁移或四模块真实清理已完成。实际联调需由各负责人另行记录参与模块、存储、文件/任务范围与成功、失败案例。
 
