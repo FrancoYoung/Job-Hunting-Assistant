@@ -22,9 +22,12 @@ public class RecommendationService {
         this.records = records; this.access = access; this.profiles = profiles; this.normalizer = normalizer; this.matching = matching; this.catalog = catalog;
     }
     public List<Recommendation> recommend(Kind kind, String revision, String city, String direction) {
+        return recommend(kind, revision, city, direction, "", "");
+    }
+    public List<Recommendation> recommend(Kind kind, String revision, String city, String direction, String keyword, String category) {
         var profile = profiles.getConfirmedSnapshot(access.owner());
         if (!Objects.equals(revision, profile.revision())) throw JobsException.conflict();
-        var candidates = catalog.list(kind, "", "", direction, city, false, 1, 100).items();
+        var candidates = catalog.list(kind, keyword, category, direction, city, false, 1, 100).items();
         if (candidates.isEmpty()) return List.of();
         Map<String, Requirement> byKey = new TreeMap<>();
         candidates.forEach(c -> c.value().requirements().forEach(r -> byKey.putIfAbsent(r.key(), r)));
@@ -41,7 +44,10 @@ public class RecommendationService {
     private List<ConditionCheck> checks(Posting p, String city) {
         var c = p.conditions() == null ? new Conditions("", "", "") : p.conditions();
         // B's current public snapshot has no structured education/grade. Never infer them from arbitrary prose.
-        return List.of(check("城市偏好", c.city(), city), check("学历", c.education(), ""), check("年级", c.grade(), ""));
+        var cityCheck = check("城市偏好", c.city(), city);
+        if (city != null && !city.isBlank() && c.city() != null && !c.city().isBlank() && !"不限".equals(c.city()))
+            cityCheck = new ConditionCheck("城市偏好", c.city(), city, CatalogService.cityMatches(p, city) ? "MATCHED" : "UNMET");
+        return List.of(cityCheck, check("学历", c.education(), ""), check("年级", c.grade(), ""));
     }
     private ConditionCheck check(String name, String expected, String actual) {
         expected = Objects.toString(expected, ""); actual = Objects.toString(actual, "");

@@ -9,20 +9,25 @@ export interface Posting {
   requirements: MatchItem['requirement'][]
   conditions: { city: string; education: string; grade: string }
   status: string; source: string; sourceUrl: string; sourceKey: string; validUntil: string | null
+  sourceEvidence?: { provider: string; retrievedAt: string; publishedDate: string; employmentType: string; cities: string[]; reviewAfter: string; contentHash: string } | null
 }
 export interface Draft { rawText: string; status: string; parser: string; candidate: Posting; errorCode: string }
 export interface Snapshot { sourceType: string; sourceId: string; sourceRevision: number; target: Posting }
 export interface Assessment { snapshotId: string; result: MatchResult }
 export interface Run { source: string; status: string; received: number; created: number; skipped: number; errorCode: string; startedAt: string; finishedAt: string | null }
 export interface Recommendation { posting: Resource<Posting>; match: MatchResult; conditions: { field: string; expected: string; actual: string; status: string }[] }
+export interface Capabilities { storage: string; aiConfigured: boolean; sourceConfigured: boolean }
+export type ProfileStatus = 'LOGIN_REQUIRED' | 'NOT_READY' | 'EMPTY' | 'READY' | 'UNAVAILABLE'
+export interface RecommendationFilters { keyword: string; categoryId: string; city: string; directionId: string }
 export const emptyPosting = (): Posting => ({ title: '', categoryId: '', directionId: '', company: '', responsibilities: '', rawJd: '', requirements: [], conditions: { city: '', education: '', grade: '' }, status: 'DRAFT', source: 'MANUAL', sourceUrl: '', sourceKey: '', validUntil: null })
 const root = '/api/jobs'
 const encode = encodeURIComponent
 function write<T>(path: string, method: string, body?: unknown) {
-  // A's shared request handles CSRF once its account branch is integrated.
+  // A's shared request supplies the session and CSRF token.
   return request<T>(root + path, { method, headers: { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) })
 }
-export const capabilities = () => request<{ storage: string; aiConfigured: boolean; sourceConfigured: boolean }>(root + '/capabilities')
+export const capabilities = () => request<Capabilities>(root + '/capabilities')
+export const profileReadiness = () => request<{ status: ProfileStatus }>(root + '/profile-readiness')
 export const categories = () => request<Resource<Category>[]>(root + '/categories')
 export const listPostings = (kind: Kind, query: Record<string, string>, admin = false) => request<Page<Resource<Posting>>>(`${root}/${admin ? 'admin/' : ''}${kind}?${new URLSearchParams(query)}`)
 export const savePosting = (kind: Kind, value: Posting, existing?: Resource<Posting>) => existing ? write<Resource<Posting>>(`/admin/${kind}/${encode(existing.id)}`, 'PATCH', { baseRevision: existing.revision, value }) : write<Resource<Posting>>(`/admin/${kind}`, 'POST', value)
@@ -36,9 +41,21 @@ export const confirmJd = (draft: Resource<Draft>, value: Posting) => write<Resou
 export const selectTarget = (sourceType: string, sourceId: string, sourceRevision: number) => write<Resource<Snapshot>>('/target-snapshots', 'POST', { sourceType, sourceId, sourceRevision })
 export const profileRevision = () => request<{ revision: string }>(root + '/profile-revision')
 export const matchTarget = (snapshotId: string, expectedProfileRevision: string) => write<Resource<Assessment>>('/matches', 'POST', { snapshotId, expectedProfileRevision })
+export async function analyzeTarget(sourceType: string, sourceId: string, sourceRevision: number) {
+  const profile = await profileRevision()
+  const snapshot = await selectTarget(sourceType, sourceId, sourceRevision)
+  const assessment = await matchTarget(snapshot.id, profile.revision)
+  return { snapshot, assessment }
+}
 export const latestMatch = (sourceType: string, sourceId: string) => request<{ assessment: Resource<Assessment>; stale: boolean }>(`${root}/matches/latest?${new URLSearchParams({ sourceType, sourceId })}`)
-export const recommend = (kind: Kind, expectedProfileRevision: string, city: string, directionId: string) => write<Recommendation[]>(kind === 'profiles' ? '/recommendations' : '/recruitment-recommendations', 'POST', { expectedProfileRevision, city, directionId })
+export const recommend = (kind: Kind, expectedProfileRevision: string, filters: RecommendationFilters) => write<Recommendation[]>(kind === 'profiles' ? '/recommendations' : '/recruitment-recommendations', 'POST', { expectedProfileRevision, ...filters })
 export const collectionRuns = () => request<Resource<Run>[]>(root + '/admin/collection-runs')
+export interface CampusSource { id: string; name: string; scope: string; url: string }
+export interface CampusResult { source: string; status: string; scanned: number; received: number; created: number; updated: number; preserved: number; skipped: number; bounded: boolean; errorCode: string }
+export interface CampusBatch { status: string; startedAt: string; finishedAt: string | null; results: CampusResult[] }
+export const campusSources = () => request<CampusSource[]>(root + '/admin/public-collection/sources')
+export const campusRuns = () => request<Resource<CampusBatch>[]>(root + '/admin/public-collection/runs')
+export const collectCampus = (sources: string[]) => write<Resource<CampusBatch>>('/admin/public-collection/runs', 'POST', { sources })
 export const collect = () => write<Resource<Run>>('/admin/collection-runs', 'POST', {})
 export const seedCatalog = () => write<{ created: number }>('/admin/seed-catalog', 'POST', {})
 export const messageOf = (error: unknown) => error instanceof Error ? error.message : '操作失败，请稍后重试'

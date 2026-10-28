@@ -162,6 +162,47 @@ class ContinuationIntegrationTest {
         assertThat(ready.readyRoute().name()).isEqualTo("ResumeEditorPage");
         assertThat(ready.readyRoute().query()).containsExactlyEntriesOf(Map.of("intentId",intent.intentId()));
     }
+    @Test void unclaimedGuestTargetUpdateIsRejectedBeforeCallingTheParticipant() {
+        IntentView intent=create("target-one","r1"); login("unclaimed_target_owner");
+        int validations=target.validationCalls.get();
+        assertThatThrownBy(() -> service.updateTarget(intent.intentId(),"target-two","r2",1,request(true)))
+            .isInstanceOf(ContinuationHttpException.class)
+            .satisfies(e -> assertThat(((ContinuationHttpException)e).code()).isEqualTo("INTENT_NOT_CLAIMED"));
+        assertThat(target.validationCalls.get()).isEqualTo(validations);
+        var unchanged=repository.intent(intent.intentId(),false).orElseThrow();
+        assertThat(unchanged.userId()).isNull(); assertThat(unchanged.targetId()).isEqualTo("target-one");
+        assertThat(unchanged.contextVersion()).isEqualTo(1); assertThat(repository.target(intent.intentId(),2)).isEmpty();
+        assertThat(guests.findById(guest.guestId()).orElseThrow().status()).isEqualTo("ACTIVE");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM account_transfer_job",Integer.class)).isZero();
+
+        claim(intent,true);
+        IntentView updated=service.updateTarget(intent.intentId(),"target-two","opaque/r2",1,request(false));
+        assertThat(updated.targetId()).isEqualTo("target-two"); assertThat(updated.contextVersion()).isEqualTo(2);
+        assertThat(updated.transferId()).isNotNull(); assertThat(profile.calls.get()).isZero();
+    }
+    @Test void userOwnedIntentCanUpdateItsTargetWithoutAGuestClaim() {
+        AccountPrincipal owner=login("user_target_owner"); IntentView intent=create("target-one","r1");
+        assertThat(service.continueTarget(intent.intentId(),1,request(false)).targetState()).isEqualTo("READY");
+        IntentView updated=service.updateTarget(intent.intentId(),"target-two","opaque/r2",1,request(false));
+        assertThat(updated.targetId()).isEqualTo("target-two"); assertThat(updated.targetRevision()).isEqualTo("opaque/r2");
+        assertThat(updated.contextVersion()).isEqualTo(2); assertThat(updated.targetState()).isEqualTo("PENDING");
+        assertThat(updated.transferId()).isNull(); assertThat(updated.readyRoute()).isNull();
+        assertThat(repository.intent(intent.intentId(),false).orElseThrow().userId()).isEqualTo(owner.userId());
+        assertThat(repository.target(intent.intentId(),1).orElseThrow().state()).isEqualTo("CANCELLED");
+    }
+    @Test void targetUpdateRechecksPersistedOwnerAfterParticipantValidation() {
+        AccountPrincipal original=login("original_target_owner"); IntentView intent=create("target-one","r1");
+        AccountPrincipal next=login("next_target_owner"); asUser(original);
+        // Model an ownership change between the initial authorization and acquisition of the intent row lock.
+        target.validationHook=() -> jdbc.update("UPDATE account_flow_intent SET user_id=? WHERE id=?",next.userId(),intent.intentId());
+        assertThatThrownBy(() -> service.updateTarget(intent.intentId(),"target-two","r2",1,request(false)))
+            .isInstanceOf(ContinuationHttpException.class)
+            .satisfies(e -> assertThat(((ContinuationHttpException)e).code()).isEqualTo("RESOURCE_NOT_FOUND"));
+        var unchanged=repository.intent(intent.intentId(),false).orElseThrow();
+        assertThat(unchanged.userId()).isEqualTo(next.userId()); assertThat(unchanged.targetId()).isEqualTo("target-one");
+        assertThat(unchanged.contextVersion()).isEqualTo(1); assertThat(repository.target(intent.intentId(),2)).isEmpty();
+        assertThat(repository.target(intent.intentId(),1).orElseThrow().state()).isEqualTo("PENDING");
+    }
     @Test void userIntentCanOnlyBeRestoredByTheSameUserAndNeedsNoGuestTransfer() {
         AccountPrincipal owner=login("user_intent_owner"); IntentView intent=create("target-one","opaque revision/1");
         assertThat(intent.transferId()).isNull(); assertThat(service.continueTarget(intent.intentId(),1,request(false)).intentState()).isEqualTo("READY");
@@ -283,9 +324,14 @@ class ContinuationIntegrationTest {
             } finally {if(finished!=null)finished.countDown();}}
     }
     static class TestTarget implements TargetContinuationParticipant {
-        volatile boolean fail; volatile Runnable hook; final Map<String,TargetContinuationResult> operations=new ConcurrentHashMap<>();
-        void reset(){fail=false;hook=null;operations.clear();}
-        public TargetReference validateTarget(CurrentActor actor,TargetReference target){assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();return new TargetReference(target.targetId(),target.revision(),"岗位示例");}
+        volatile boolean fail; volatile Runnable hook,validationHook;
+        final AtomicInteger validationCalls=new AtomicInteger();
+        final Map<String,TargetContinuationResult> operations=new ConcurrentHashMap<>();
+        void reset(){fail=false;hook=null;validationHook=null;validationCalls.set(0);operations.clear();}
+        public TargetReference validateTarget(CurrentActor actor,TargetReference target){
+            assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();validationCalls.incrementAndGet();
+            if(validationHook!=null)validationHook.run();
+            return new TargetReference(target.targetId(),target.revision(),"岗位示例");}
         public TargetContinuationResult continueTarget(TargetContinuationContext context){assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
             if(hook!=null)hook.run();if(fail)throw new IllegalStateException("private target details");
             return operations.computeIfAbsent(context.operationId(),id -> new TargetContinuationResult(TargetResultState.READY,

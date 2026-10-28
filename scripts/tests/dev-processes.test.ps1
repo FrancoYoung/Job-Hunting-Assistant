@@ -57,3 +57,6 @@ $blocked = $false
 try { Get-OwnedDevProcess $record | Out-Null } catch { $blocked = $true }
 Assert-True $blocked 'A matching record without the checkout marker is still rejected'
 Write-Host 'All process lifecycle guard tests passed.'
+# The exit-code preservation case intentionally runs a native command that exits 7.
+# Report the suite verdict instead of leaking that expected code to the CI shell.
+exit 0

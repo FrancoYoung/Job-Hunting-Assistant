@@ -1,0 +1,48 @@
+{
+  "profileId": "fictional-guest-profile",
+  "revision": 0,
+  "basics": {
+    "name": "虚构同学",
+    "phone": "",
+    "email": "student@example.invalid",
+    "city": "",
+    "confirmed": true
+  },
+  "experiences": [
+    {
+      "factId": "fictional-education-1",
+      "module": "EDUCATION",
+      "customModule": "",
+      "title": "软件工程本科",
+      "organization": "示例大学（虚构）",
+      "startDate": "2024-09",
+      "endDate": "",
+      "originalText": "软件工程专业本科在读。",
+      "confirmed": true,
+      "mastery": "UNSPECIFIED",
+      "source": { "origin": "MANUAL", "excerpt": "" }
+    },
+    {
+      "factId": "fictional-course-project-1",
+      "module": "PROJECT",
+      "customModule": "",
+      "title": "课程选课系统",
+      "organization": "",
+      "startDate": "2026-03",
+      "endDate": "2026-06",
+      "originalText": "负责前端页面。原文未注明技术栈或量化成果。",
+      "confirmed": true,
+      "mastery": "UNSPECIFIED",
+      "source": { "origin": "MANUAL", "excerpt": "" }
+    }
+  ],
+  "preferences": {
+    "directions": ["前端开发"],
+    "cities": [],
+    "jobType": null,
+    "availableFrom": null,
+    "internshipMonths": null,
+    "confirmed": true
+  },
+  "migrationKeys": []
+}

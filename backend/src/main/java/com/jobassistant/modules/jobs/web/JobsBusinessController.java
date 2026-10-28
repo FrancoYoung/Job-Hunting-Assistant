@@ -25,7 +25,7 @@ public class JobsBusinessController {
     public record Revision(long baseRevision) {}
     public record Selection(String sourceType, String sourceId, long sourceRevision) {}
     public record MatchInput(String snapshotId, String expectedProfileRevision) {}
-    public record RecommendationInput(String expectedProfileRevision, String city, String directionId) {}
+    public record RecommendationInput(String expectedProfileRevision, String city, String directionId, String keyword, String categoryId) {}
     @GetMapping("/capabilities") public ApiResponse<?> capabilities() {
         return ApiResponse.ok(Map.of("storage", records.store().mode(), "aiConfigured", ai.configured(), "sourceConfigured", source.configured()));
     }
@@ -71,12 +71,13 @@ public class JobsBusinessController {
     @PostMapping("/target-snapshots") public ApiResponse<?> select(@RequestBody Selection input) { return ApiResponse.ok(jobs.select(input.sourceType(), input.sourceId(), input.sourceRevision())); }
     @GetMapping("/target-snapshots/{id}") public ApiResponse<?> snapshot(@PathVariable String id) { return ApiResponse.ok(jobs.snapshot(id)); }
     @GetMapping("/profile-revision") public ApiResponse<?> profileRevision() { return ApiResponse.ok(Map.of("revision", jobs.profileRevision())); }
+    @GetMapping("/profile-readiness") public ApiResponse<?> profileReadiness() { return ApiResponse.ok(jobs.profileReadiness()); }
     @PostMapping("/matches") public ApiResponse<?> match(@RequestBody MatchInput input) { return ApiResponse.ok(jobs.match(input.snapshotId(), input.expectedProfileRevision())); }
     @GetMapping("/matches/latest") public ApiResponse<?> latest(@RequestParam String sourceType, @RequestParam String sourceId) { return ApiResponse.ok(jobs.latest(sourceType, sourceId)); }
     @PostMapping({"/recommendations", "/recruitment-recommendations"}) public ApiResponse<?> recommend(jakarta.servlet.http.HttpServletRequest request,
             @RequestBody RecommendationInput input) {
         return ApiResponse.ok(recommendations.recommend(request.getRequestURI().contains("recruitment") ? Kind.RECRUITMENT : Kind.PROFILE,
-                input.expectedProfileRevision(), input.city(), input.directionId()));
+                input.expectedProfileRevision(), input.city(), input.directionId(), input.keyword(), input.categoryId()));
     }
     @PostMapping("/admin/collection-runs") public ApiResponse<?> collect() { return ApiResponse.ok(recruitment.collect()); }
     @GetMapping("/admin/collection-runs") public ApiResponse<?> runs() { return ApiResponse.ok(recruitment.runs()); }

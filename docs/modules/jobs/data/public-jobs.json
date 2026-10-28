@@ -1,0 +1,2915 @@
+{
+  "schemaVersion": 1,
+  "datasetId": "tme-campus-20261028",
+  "categories": [
+    {
+      "id": "public-tme-engineering",
+      "value": {
+        "name": "软件与工程",
+        "parentId": ""
+      }
+    },
+    {
+      "id": "public-tme-data",
+      "value": {
+        "name": "数据与智能",
+        "parentId": ""
+      }
+    },
+    {
+      "id": "public-tme-business",
+      "value": {
+        "name": "产品与商业",
+        "parentId": ""
+      }
+    }
+  ],
+  "profiles": [
+    {
+      "id": "public-tme-backend",
+      "value": {
+        "title": "后端开发",
+        "categoryId": "public-tme-engineering",
+        "directionId": "",
+        "company": "",
+        "responsibilities": "参与服务端接口与业务系统开发，关注程序质量和系统基础。",
+        "rawJd": "公开信息整理摘要，非完整 JD。参与服务端接口与业务系统开发，关注程序质量和系统基础。 能力要点：编程语言基础（按官网范围核对）、网络协议基础、数据结构基础、算法基础、数据库基础、Python 编程。具体要求、可选技术范围、招聘对象及投递状态请查看企业官网。",
+        "requirements": [
+          {
+            "id": "programming_language",
+            "key": "programming_language",
+            "label": "编程语言基础（按官网范围核对）",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "C++",
+            "learningAdvice": ""
+          },
+          {
+            "id": "networking",
+            "key": "networking",
+            "label": "网络协议基础",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "网络协议",
+            "learningAdvice": ""
+          },
+          {
+            "id": "data_structures",
+            "key": "data_structures",
+            "label": "数据结构基础",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "数据结构",
+            "learningAdvice": ""
+          },
+          {
+            "id": "algorithms",
+            "key": "algorithms",
+            "label": "算法基础",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "算法",
+            "learningAdvice": ""
+          },
+          {
+            "id": "databases",
+            "key": "databases",
+            "label": "数据库基础",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "数据库",
+            "learningAdvice": ""
+          },
+          {
+            "id": "python",
+            "key": "python",
+            "label": "Python 编程",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "python",
+            "learningAdvice": ""
+          }
+        ],
+        "conditions": {
+          "city": "",
+          "education": "",
+          "grade": ""
+        },
+        "status": "PUBLISHED",
+        "source": "腾讯音乐官方校招资料整理",
+        "sourceUrl": "https://join.tencentmusic.com/campus/post-details/?id=12186",
+        "sourceKey": "profile-backend",
+        "validUntil": null,
+        "sourceEvidence": {
+          "provider": "TME_CAMPUS",
+          "retrievedAt": "2026-10-28T11:43:41Z",
+          "publishedDate": "2025-02-25",
+          "employmentType": "公开招聘资料整理的通用画像",
+          "cities": [],
+          "reviewAfter": "2026-11-04T11:43:41Z",
+          "contentHash": "821279c3dd8d8df5d979125031868c60f1957b2dee313445e9e295c38988d742"
+        }
+      }
+    },
+    {
+      "id": "public-tme-frontend",
+      "value": {
+        "title": "前端开发",
+        "categoryId": "public-tme-engineering",
+        "directionId": "",
+        "company": "",
+        "responsibilities": "参与网页与移动端界面的功能实现、体验改进和工程建设。",
+        "rawJd": "公开信息整理摘要，非完整 JD。参与网页与移动端界面的功能实现、体验改进和工程建设。 能力要点：Web 前端技术基础、网络协议基础。具体要求、可选技术范围、招聘对象及投递状态请查看企业官网。",
+        "requirements": [
+          {
+            "id": "web_basics",
+            "key": "web_basics",
+            "label": "Web 前端技术基础",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "JS/TS/HTML/CSS/Node.js",
+            "learningAdvice": ""
+          },
+          {
+            "id": "networking",
+            "key": "networking",
+            "label": "网络协议基础",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "网络协议",
+            "learningAdvice": ""
+          }
+        ],
+        "conditions": {
+          "city": "",
+          "education": "",
+          "grade": ""
+        },
+        "status": "PUBLISHED",
+        "source": "腾讯音乐官方校招资料整理",
+        "sourceUrl": "https://join.tencentmusic.com/campus/post-details/?id=12190",
+        "sourceKey": "profile-frontend",
+        "validUntil": null,
+        "sourceEvidence": {
+          "provider": "TME_CAMPUS",
+          "retrievedAt": "2026-10-28T11:43:41Z",
+          "publishedDate": "2025-02-25",
+          "employmentType": "公开招聘资料整理的通用画像",
+          "cities": [],
+          "reviewAfter": "2026-11-04T11:43:41Z",
+          "contentHash": "6ebe121551e38f6ef09452bde57a9acea6738cdbf4d554e84f13cc586e697241"
+        }
+      }
+    },
+    {
+      "id": "public-tme-mobile",
+      "value": {
+        "title": "移动客户端开发",
+        "categoryId": "public-tme-engineering",
+        "directionId": "",
+        "company": "",
+        "responsibilities": "参与移动端功能研发与性能体验改进。",
+        "rawJd": "公开信息整理摘要，非完整 JD。参与移动端功能研发与性能体验改进。 能力要点：数据结构基础、算法基础、编程语言基础（按官网范围核对）。具体要求、可选技术范围、招聘对象及投递状态请查看企业官网。",
+        "requirements": [
+          {
+            "id": "data_structures",
+            "key": "data_structures",
+            "label": "数据结构基础",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "数据结构",
+            "learningAdvice": ""
+          },
+          {
+            "id": "algorithms",
+            "key": "algorithms",
+            "label": "算法基础",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "算法",
+            "learningAdvice": ""
+          },
+          {
+            "id": "programming_language",
+            "key": "programming_language",
+            "label": "编程语言基础（按官网范围核对）",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "编程语言",
+            "learningAdvice": ""
+          }
+        ],
+        "conditions": {
+          "city": "",
+          "education": "",
+          "grade": ""
+        },
+        "status": "PUBLISHED",
+        "source": "腾讯音乐官方校招资料整理",
+        "sourceUrl": "https://join.tencentmusic.com/campus/post-details/?id=11658",
+        "sourceKey": "profile-mobile",
+        "validUntil": null,
+        "sourceEvidence": {
+          "provider": "TME_CAMPUS",
+          "retrievedAt": "2026-10-28T11:43:41Z",
+          "publishedDate": "2025-02-25",
+          "employmentType": "公开招聘资料整理的通用画像",
+          "cities": [],
+          "reviewAfter": "2026-11-04T11:43:41Z",
+          "contentHash": "1cde15b0fc193b94db557b6ca332c555fd68a7892af5d89657578b1c519cd8ba"
+        }
+      }
+    },
+    {
+      "id": "public-tme-testing",
+      "value": {
+        "title": "软件测试与测试开发",
+        "categoryId": "public-tme-engineering",
+        "directionId": "",
+        "company": "",
+        "responsibilities": "通过测试设计与技术工具检查软件质量，协助定位问题。",
+        "rawJd": "公开信息整理摘要，非完整 JD。通过测试设计与技术工具检查软件质量，协助定位问题。 能力要点：软件测试基础、团队协作。具体要求、可选技术范围、招聘对象及投递状态请查看企业官网。",
+        "requirements": [
+          {
+            "id": "testing",
+            "key": "testing",
+            "label": "软件测试基础",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "测试",
+            "learningAdvice": ""
+          },
+          {
+            "id": "collaboration",
+            "key": "collaboration",
+            "label": "团队协作",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "团队",
+            "learningAdvice": ""
+          }
+        ],
+        "conditions": {
+          "city": "",
+          "education": "",
+          "grade": ""
+        },
+        "status": "PUBLISHED",
+        "source": "腾讯音乐官方校招资料整理",
+        "sourceUrl": "https://join.tencentmusic.com/campus/post-details/?id=11661",
+        "sourceKey": "profile-testing",
+        "validUntil": null,
+        "sourceEvidence": {
+          "provider": "TME_CAMPUS",
+          "retrievedAt": "2026-10-28T11:43:41Z",
+          "publishedDate": "2025-02-25",
+          "employmentType": "公开招聘资料整理的通用画像",
+          "cities": [],
+          "reviewAfter": "2026-11-04T11:43:41Z",
+          "contentHash": "d97a83b68584fe3922504fb52322e93f7e4dbd9f3853d308b752a40b4205378a"
+        }
+      }
+    },
+    {
+      "id": "public-tme-data-analysis",
+      "value": {
+        "title": "数据分析",
+        "categoryId": "public-tme-data",
+        "directionId": "",
+        "company": "",
+        "responsibilities": "整理和分析业务数据，向业务团队说明数据结果。",
+        "rawJd": "公开信息整理摘要，非完整 JD。整理和分析业务数据，向业务团队说明数据结果。 能力要点：统计分析基础、逻辑分析能力、编程语言基础（按官网范围核对）。具体要求、可选技术范围、招聘对象及投递状态请查看企业官网。",
+        "requirements": [
+          {
+            "id": "statistics",
+            "key": "statistics",
+            "label": "统计分析基础",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "统计",
+            "learningAdvice": ""
+          },
+          {
+            "id": "logical_reasoning",
+            "key": "logical_reasoning",
+            "label": "逻辑分析能力",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "逻辑",
+            "learningAdvice": ""
+          },
+          {
+            "id": "programming_language",
+            "key": "programming_language",
+            "label": "编程语言基础（按官网范围核对）",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "Python",
+            "learningAdvice": ""
+          }
+        ],
+        "conditions": {
+          "city": "",
+          "education": "",
+          "grade": ""
+        },
+        "status": "PUBLISHED",
+        "source": "腾讯音乐官方校招资料整理",
+        "sourceUrl": "https://join.tencentmusic.com/campus/post-details/?id=11665",
+        "sourceKey": "profile-data-analysis",
+        "validUntil": null,
+        "sourceEvidence": {
+          "provider": "TME_CAMPUS",
+          "retrievedAt": "2026-10-28T11:43:41Z",
+          "publishedDate": "2025-02-25",
+          "employmentType": "公开招聘资料整理的通用画像",
+          "cities": [],
+          "reviewAfter": "2026-11-04T11:43:41Z",
+          "contentHash": "c406092c42313c442e49c259df722f246aa403a1dca6f42e582704f82c4fe660"
+        }
+      }
+    },
+    {
+      "id": "public-tme-data-engineering",
+      "value": {
+        "title": "数据工程",
+        "categoryId": "public-tme-data",
+        "directionId": "",
+        "company": "",
+        "responsibilities": "参与数据处理与数据平台建设，关注数据使用效率和质量。",
+        "rawJd": "公开信息整理摘要，非完整 JD。参与数据处理与数据平台建设，关注数据使用效率和质量。 能力要点：编程语言基础（按官网范围核对）。具体要求、可选技术范围、招聘对象及投递状态请查看企业官网。",
+        "requirements": [
+          {
+            "id": "programming_language",
+            "key": "programming_language",
+            "label": "编程语言基础（按官网范围核对）",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "Java",
+            "learningAdvice": ""
+          }
+        ],
+        "conditions": {
+          "city": "",
+          "education": "",
+          "grade": ""
+        },
+        "status": "PUBLISHED",
+        "source": "腾讯音乐官方校招资料整理",
+        "sourceUrl": "https://join.tencentmusic.com/campus/post-details/?id=14175",
+        "sourceKey": "profile-data-engineering",
+        "validUntil": null,
+        "sourceEvidence": {
+          "provider": "TME_CAMPUS",
+          "retrievedAt": "2026-10-28T11:43:41Z",
+          "publishedDate": "2025-02-25",
+          "employmentType": "公开招聘资料整理的通用画像",
+          "cities": [],
+          "reviewAfter": "2026-11-04T11:43:41Z",
+          "contentHash": "5c6aeb27630e648dbf60f71bfbb74b43b60cdca3cb93f54a1ecaf2c24aa8d68c"
+        }
+      }
+    },
+    {
+      "id": "public-tme-machine-learning",
+      "value": {
+        "title": "机器学习与算法",
+        "categoryId": "public-tme-data",
+        "directionId": "",
+        "company": "",
+        "responsibilities": "研究和应用机器学习方法，结合业务问题开展实验评估。",
+        "rawJd": "公开信息整理摘要，非完整 JD。研究和应用机器学习方法，结合业务问题开展实验评估。 能力要点：统计分析基础、算法基础、机器学习基础、C++ 编程、Python 编程、编程语言基础（按官网范围核对）。具体要求、可选技术范围、招聘对象及投递状态请查看企业官网。",
+        "requirements": [
+          {
+            "id": "statistics",
+            "key": "statistics",
+            "label": "统计分析基础",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "统计",
+            "learningAdvice": ""
+          },
+          {
+            "id": "algorithms",
+            "key": "algorithms",
+            "label": "算法基础",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "算法",
+            "learningAdvice": ""
+          },
+          {
+            "id": "machine_learning",
+            "key": "machine_learning",
+            "label": "机器学习基础",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "机器学习",
+            "learningAdvice": ""
+          },
+          {
+            "id": "cpp",
+            "key": "cpp",
+            "label": "C++ 编程",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "C++",
+            "learningAdvice": ""
+          },
+          {
+            "id": "python",
+            "key": "python",
+            "label": "Python 编程",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "Python",
+            "learningAdvice": ""
+          },
+          {
+            "id": "programming_language",
+            "key": "programming_language",
+            "label": "编程语言基础（按官网范围核对）",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "Java",
+            "learningAdvice": ""
+          }
+        ],
+        "conditions": {
+          "city": "",
+          "education": "",
+          "grade": ""
+        },
+        "status": "PUBLISHED",
+        "source": "腾讯音乐官方校招资料整理",
+        "sourceUrl": "https://join.tencentmusic.com/campus/post-details/?id=11670",
+        "sourceKey": "profile-machine-learning",
+        "validUntil": null,
+        "sourceEvidence": {
+          "provider": "TME_CAMPUS",
+          "retrievedAt": "2026-10-28T11:43:41Z",
+          "publishedDate": "2025-02-25",
+          "employmentType": "公开招聘资料整理的通用画像",
+          "cities": [],
+          "reviewAfter": "2026-11-04T11:43:41Z",
+          "contentHash": "2ef60bc92c425859f7dbc82c093ebd32a5254de7a44b5f65a45c52805d52ba87"
+        }
+      }
+    },
+    {
+      "id": "public-tme-product",
+      "value": {
+        "title": "产品策划",
+        "categoryId": "public-tme-business",
+        "directionId": "",
+        "company": "",
+        "responsibilities": "围绕用户需求协助规划产品功能，跟进设计和实现。",
+        "rawJd": "公开信息整理摘要，非完整 JD。围绕用户需求协助规划产品功能，跟进设计和实现。 能力要点：逻辑分析能力、沟通表达、团队协作。具体要求、可选技术范围、招聘对象及投递状态请查看企业官网。",
+        "requirements": [
+          {
+            "id": "logical_reasoning",
+            "key": "logical_reasoning",
+            "label": "逻辑分析能力",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "逻辑",
+            "learningAdvice": ""
+          },
+          {
+            "id": "communication",
+            "key": "communication",
+            "label": "沟通表达",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "沟通",
+            "learningAdvice": ""
+          },
+          {
+            "id": "collaboration",
+            "key": "collaboration",
+            "label": "团队协作",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "合作",
+            "learningAdvice": ""
+          }
+        ],
+        "conditions": {
+          "city": "",
+          "education": "",
+          "grade": ""
+        },
+        "status": "PUBLISHED",
+        "source": "腾讯音乐官方校招资料整理",
+        "sourceUrl": "https://join.tencentmusic.com/campus/post-details/?id=14488",
+        "sourceKey": "profile-product",
+        "validUntil": null,
+        "sourceEvidence": {
+          "provider": "TME_CAMPUS",
+          "retrievedAt": "2026-10-28T11:43:41Z",
+          "publishedDate": "2026-03-12",
+          "employmentType": "公开招聘资料整理的通用画像",
+          "cities": [],
+          "reviewAfter": "2026-11-04T11:43:41Z",
+          "contentHash": "4ae85a122fde1a921772d1874879d14698ddacfa560cad59f0e3acf4175f61ca"
+        }
+      }
+    },
+    {
+      "id": "public-tme-operations",
+      "value": {
+        "title": "产品与用户运营",
+        "categoryId": "public-tme-business",
+        "directionId": "",
+        "company": "",
+        "responsibilities": "参与产品运营活动与用户反馈分析，跟踪运营效果。",
+        "rawJd": "公开信息整理摘要，非完整 JD。参与产品运营活动与用户反馈分析，跟踪运营效果。 能力要点：逻辑分析能力、沟通表达、团队协作。具体要求、可选技术范围、招聘对象及投递状态请查看企业官网。",
+        "requirements": [
+          {
+            "id": "logical_reasoning",
+            "key": "logical_reasoning",
+            "label": "逻辑分析能力",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "逻辑",
+            "learningAdvice": ""
+          },
+          {
+            "id": "communication",
+            "key": "communication",
+            "label": "沟通表达",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "沟通",
+            "learningAdvice": ""
+          },
+          {
+            "id": "collaboration",
+            "key": "collaboration",
+            "label": "团队协作",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "合作",
+            "learningAdvice": ""
+          }
+        ],
+        "conditions": {
+          "city": "",
+          "education": "",
+          "grade": ""
+        },
+        "status": "PUBLISHED",
+        "source": "腾讯音乐官方校招资料整理",
+        "sourceUrl": "https://join.tencentmusic.com/campus/post-details/?id=14489",
+        "sourceKey": "profile-operations",
+        "validUntil": null,
+        "sourceEvidence": {
+          "provider": "TME_CAMPUS",
+          "retrievedAt": "2026-10-28T11:43:41Z",
+          "publishedDate": "2025-07-22",
+          "employmentType": "公开招聘资料整理的通用画像",
+          "cities": [],
+          "reviewAfter": "2026-11-04T11:43:41Z",
+          "contentHash": "82087dd2dcd0ca8fa73bb98f24a7bef698c7dd53d9f3a490c5340cfb12187b3a"
+        }
+      }
+    },
+    {
+      "id": "public-tme-design",
+      "value": {
+        "title": "视觉与交互设计",
+        "categoryId": "public-tme-business",
+        "directionId": "",
+        "company": "",
+        "responsibilities": "参与视觉表达或交互体验设计，通过设计方案沟通产品体验。",
+        "rawJd": "公开信息整理摘要，非完整 JD。参与视觉表达或交互体验设计，通过设计方案沟通产品体验。 能力要点：视觉设计基础、图像设计工具使用、沟通表达、团队协作。具体要求、可选技术范围、招聘对象及投递状态请查看企业官网。",
+        "requirements": [
+          {
+            "id": "visual_design",
+            "key": "visual_design",
+            "label": "视觉设计基础",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "美术",
+            "learningAdvice": ""
+          },
+          {
+            "id": "photoshop",
+            "key": "photoshop",
+            "label": "图像设计工具使用",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "ps",
+            "learningAdvice": ""
+          },
+          {
+            "id": "communication",
+            "key": "communication",
+            "label": "沟通表达",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "沟通",
+            "learningAdvice": ""
+          },
+          {
+            "id": "collaboration",
+            "key": "collaboration",
+            "label": "团队协作",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "合作",
+            "learningAdvice": ""
+          }
+        ],
+        "conditions": {
+          "city": "",
+          "education": "",
+          "grade": ""
+        },
+        "status": "PUBLISHED",
+        "source": "腾讯音乐官方校招资料整理",
+        "sourceUrl": "https://join.tencentmusic.com/campus/post-details/?id=11672",
+        "sourceKey": "profile-design",
+        "validUntil": null,
+        "sourceEvidence": {
+          "provider": "TME_CAMPUS",
+          "retrievedAt": "2026-10-28T11:43:41Z",
+          "publishedDate": "2025-02-25",
+          "employmentType": "公开招聘资料整理的通用画像",
+          "cities": [],
+          "reviewAfter": "2026-11-04T11:43:41Z",
+          "contentHash": "a4cba0bc8025ee70564e3c4f1f03040631c47374aa69df8bae11e2dcba3b06d3"
+        }
+      }
+    },
+    {
+      "id": "public-tme-marketing",
+      "value": {
+        "title": "市场与品牌传播",
+        "categoryId": "public-tme-business",
+        "directionId": "",
+        "company": "",
+        "responsibilities": "参与市场活动、传播内容或品牌项目的策划执行。",
+        "rawJd": "公开信息整理摘要，非完整 JD。参与市场活动、传播内容或品牌项目的策划执行。 能力要点：视觉设计基础、英语能力。具体要求、可选技术范围、招聘对象及投递状态请查看企业官网。",
+        "requirements": [
+          {
+            "id": "visual_design",
+            "key": "visual_design",
+            "label": "视觉设计基础",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "视觉",
+            "learningAdvice": ""
+          },
+          {
+            "id": "english",
+            "key": "english",
+            "label": "英语能力",
+            "group": "BONUS",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "英文",
+            "learningAdvice": ""
+          }
+        ],
+        "conditions": {
+          "city": "",
+          "education": "",
+          "grade": ""
+        },
+        "status": "PUBLISHED",
+        "source": "腾讯音乐官方校招资料整理",
+        "sourceUrl": "https://join.tencentmusic.com/campus/post-details/?id=14401",
+        "sourceKey": "profile-marketing",
+        "validUntil": null,
+        "sourceEvidence": {
+          "provider": "TME_CAMPUS",
+          "retrievedAt": "2026-10-28T11:43:41Z",
+          "publishedDate": "2026-03-18",
+          "employmentType": "公开招聘资料整理的通用画像",
+          "cities": [],
+          "reviewAfter": "2026-11-04T11:43:41Z",
+          "contentHash": "22a31c9e53f570f79a9be5d2f1b3a6a1c0e9c71e518e747ec21dd7ab87d3d8b4"
+        }
+      }
+    },
+    {
+      "id": "public-tme-hr",
+      "value": {
+        "title": "人力资源",
+        "categoryId": "public-tme-business",
+        "directionId": "",
+        "company": "",
+        "responsibilities": "协助人力资源相关项目，处理资料、沟通与执行工作。",
+        "rawJd": "公开信息整理摘要，非完整 JD。协助人力资源相关项目，处理资料、沟通与执行工作。 能力要点：人力资源专业基础、沟通表达、内容写作、策划能力、需求理解与分析、运营理解。具体要求、可选技术范围、招聘对象及投递状态请查看企业官网。",
+        "requirements": [
+          {
+            "id": "human_resources",
+            "key": "human_resources",
+            "label": "人力资源专业基础",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "人力资源",
+            "learningAdvice": ""
+          },
+          {
+            "id": "communication",
+            "key": "communication",
+            "label": "沟通表达",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "沟通",
+            "learningAdvice": ""
+          },
+          {
+            "id": "writing",
+            "key": "writing",
+            "label": "内容写作",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "文案",
+            "learningAdvice": ""
+          },
+          {
+            "id": "planning",
+            "key": "planning",
+            "label": "策划能力",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "策划",
+            "learningAdvice": ""
+          },
+          {
+            "id": "requirements_analysis",
+            "key": "requirements_analysis",
+            "label": "需求理解与分析",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "需求",
+            "learningAdvice": ""
+          },
+          {
+            "id": "operations",
+            "key": "operations",
+            "label": "运营理解",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "运营",
+            "learningAdvice": ""
+          }
+        ],
+        "conditions": {
+          "city": "",
+          "education": "",
+          "grade": ""
+        },
+        "status": "PUBLISHED",
+        "source": "腾讯音乐官方校招资料整理",
+        "sourceUrl": "https://join.tencentmusic.com/campus/post-details/?id=12206",
+        "sourceKey": "profile-hr",
+        "validUntil": null,
+        "sourceEvidence": {
+          "provider": "TME_CAMPUS",
+          "retrievedAt": "2026-10-28T11:43:41Z",
+          "publishedDate": "2026-03-12",
+          "employmentType": "公开招聘资料整理的通用画像",
+          "cities": [],
+          "reviewAfter": "2026-11-04T11:43:41Z",
+          "contentHash": "b8a7e73456e46c91549bcd565dcbcbbfac02b6b73e522954c5c154a2bc8f931f"
+        }
+      }
+    }
+  ],
+  "recruitments": [
+    {
+      "id": "public-tme-job-12186",
+      "value": {
+        "title": "软件开发-后台开发方向",
+        "categoryId": "public-tme-engineering",
+        "directionId": "public-tme-backend",
+        "company": "腾讯音乐娱乐集团",
+        "responsibilities": "参与服务端接口与业务系统开发，关注程序质量和系统基础。",
+        "rawJd": "公开信息整理摘要，非完整 JD。参与服务端接口与业务系统开发，关注程序质量和系统基础。 能力要点：编程语言基础（按官网范围核对）、网络协议基础、数据结构基础、算法基础、数据库基础、Python 编程。具体要求、可选技术范围、招聘对象及投递状态请查看企业官网。",
+        "requirements": [
+          {
+            "id": "programming_language",
+            "key": "programming_language",
+            "label": "编程语言基础（按官网范围核对）",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "C++",
+            "learningAdvice": ""
+          },
+          {
+            "id": "networking",
+            "key": "networking",
+            "label": "网络协议基础",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "网络协议",
+            "learningAdvice": ""
+          },
+          {
+            "id": "data_structures",
+            "key": "data_structures",
+            "label": "数据结构基础",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "数据结构",
+            "learningAdvice": ""
+          },
+          {
+            "id": "algorithms",
+            "key": "algorithms",
+            "label": "算法基础",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "算法",
+            "learningAdvice": ""
+          },
+          {
+            "id": "databases",
+            "key": "databases",
+            "label": "数据库基础",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "数据库",
+            "learningAdvice": ""
+          },
+          {
+            "id": "python",
+            "key": "python",
+            "label": "Python 编程",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "python",
+            "learningAdvice": ""
+          }
+        ],
+        "conditions": {
+          "city": "深圳市、北京市、广州市",
+          "education": "本科及以上学历",
+          "grade": ""
+        },
+        "status": "ACTIVE",
+        "source": "腾讯音乐官方校园招聘",
+        "sourceUrl": "https://join.tencentmusic.com/campus/post-details/?id=12186",
+        "sourceKey": "12186",
+        "validUntil": null,
+        "sourceEvidence": {
+          "provider": "TME_CAMPUS",
+          "retrievedAt": "2026-10-28T11:43:41Z",
+          "publishedDate": "2025-02-25",
+          "employmentType": "实习生",
+          "cities": [
+            "深圳市",
+            "北京市",
+            "广州市"
+          ],
+          "reviewAfter": "2026-11-04T11:43:41Z",
+          "contentHash": "821279c3dd8d8df5d979125031868c60f1957b2dee313445e9e295c38988d742"
+        }
+      }
+    },
+    {
+      "id": "public-tme-job-13091",
+      "value": {
+        "title": "软件开发-后台开发方向",
+        "categoryId": "public-tme-engineering",
+        "directionId": "public-tme-backend",
+        "company": "腾讯音乐娱乐集团",
+        "responsibilities": "参与服务端接口与业务系统开发，关注程序质量和系统基础。",
+        "rawJd": "公开信息整理摘要，非完整 JD。参与服务端接口与业务系统开发，关注程序质量和系统基础。 能力要点：编程语言基础（按官网范围核对）、网络协议基础、数据结构基础、算法基础、数据库基础、Python 编程。具体要求、可选技术范围、招聘对象及投递状态请查看企业官网。",
+        "requirements": [
+          {
+            "id": "programming_language",
+            "key": "programming_language",
+            "label": "编程语言基础（按官网范围核对）",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "C++",
+            "learningAdvice": ""
+          },
+          {
+            "id": "networking",
+            "key": "networking",
+            "label": "网络协议基础",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "网络协议",
+            "learningAdvice": ""
+          },
+          {
+            "id": "data_structures",
+            "key": "data_structures",
+            "label": "数据结构基础",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "数据结构",
+            "learningAdvice": ""
+          },
+          {
+            "id": "algorithms",
+            "key": "algorithms",
+            "label": "算法基础",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "算法",
+            "learningAdvice": ""
+          },
+          {
+            "id": "databases",
+            "key": "databases",
+            "label": "数据库基础",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "数据库",
+            "learningAdvice": ""
+          },
+          {
+            "id": "python",
+            "key": "python",
+            "label": "Python 编程",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "python",
+            "learningAdvice": ""
+          }
+        ],
+        "conditions": {
+          "city": "深圳市、北京市、上海市、广州市",
+          "education": "本科及以上学历",
+          "grade": ""
+        },
+        "status": "ACTIVE",
+        "source": "腾讯音乐官方校园招聘",
+        "sourceUrl": "https://join.tencentmusic.com/campus/post-details/?id=13091",
+        "sourceKey": "13091",
+        "validUntil": null,
+        "sourceEvidence": {
+          "provider": "TME_CAMPUS",
+          "retrievedAt": "2026-10-28T11:43:41Z",
+          "publishedDate": "2024-08-05",
+          "employmentType": "应届生",
+          "cities": [
+            "深圳市",
+            "北京市",
+            "上海市",
+            "广州市"
+          ],
+          "reviewAfter": "2026-11-04T11:43:41Z",
+          "contentHash": "dc18fab62194a87e1a96b84b7715bced8af87e7994a5e94a4f10deda35e10b35"
+        }
+      }
+    },
+    {
+      "id": "public-tme-job-12190",
+      "value": {
+        "title": "软件开发-前端开发方向",
+        "categoryId": "public-tme-engineering",
+        "directionId": "public-tme-frontend",
+        "company": "腾讯音乐娱乐集团",
+        "responsibilities": "参与网页与移动端界面的功能实现、体验改进和工程建设。",
+        "rawJd": "公开信息整理摘要，非完整 JD。参与网页与移动端界面的功能实现、体验改进和工程建设。 能力要点：Web 前端技术基础、网络协议基础。具体要求、可选技术范围、招聘对象及投递状态请查看企业官网。",
+        "requirements": [
+          {
+            "id": "web_basics",
+            "key": "web_basics",
+            "label": "Web 前端技术基础",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "JS/TS/HTML/CSS/Node.js",
+            "learningAdvice": ""
+          },
+          {
+            "id": "networking",
+            "key": "networking",
+            "label": "网络协议基础",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "网络协议",
+            "learningAdvice": ""
+          }
+        ],
+        "conditions": {
+          "city": "深圳市、广州市",
+          "education": "本科及以上学历",
+          "grade": ""
+        },
+        "status": "ACTIVE",
+        "source": "腾讯音乐官方校园招聘",
+        "sourceUrl": "https://join.tencentmusic.com/campus/post-details/?id=12190",
+        "sourceKey": "12190",
+        "validUntil": null,
+        "sourceEvidence": {
+          "provider": "TME_CAMPUS",
+          "retrievedAt": "2026-10-28T11:43:41Z",
+          "publishedDate": "2025-02-25",
+          "employmentType": "实习生",
+          "cities": [
+            "深圳市",
+            "广州市"
+          ],
+          "reviewAfter": "2026-11-04T11:43:41Z",
+          "contentHash": "6ebe121551e38f6ef09452bde57a9acea6738cdbf4d554e84f13cc586e697241"
+        }
+      }
+    },
+    {
+      "id": "public-tme-job-13097",
+      "value": {
+        "title": "软件开发-前端开发方向",
+        "categoryId": "public-tme-engineering",
+        "directionId": "public-tme-frontend",
+        "company": "腾讯音乐娱乐集团",
+        "responsibilities": "参与网页与移动端界面的功能实现、体验改进和工程建设。",
+        "rawJd": "公开信息整理摘要，非完整 JD。参与网页与移动端界面的功能实现、体验改进和工程建设。 能力要点：Web 前端技术基础、网络协议基础。具体要求、可选技术范围、招聘对象及投递状态请查看企业官网。",
+        "requirements": [
+          {
+            "id": "web_basics",
+            "key": "web_basics",
+            "label": "Web 前端技术基础",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "JS/TS/HTML/CSS/Node.js",
+            "learningAdvice": ""
+          },
+          {
+            "id": "networking",
+            "key": "networking",
+            "label": "网络协议基础",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "网络协议",
+            "learningAdvice": ""
+          }
+        ],
+        "conditions": {
+          "city": "深圳市、北京市、广州市",
+          "education": "本科及以上学历",
+          "grade": ""
+        },
+        "status": "ACTIVE",
+        "source": "腾讯音乐官方校园招聘",
+        "sourceUrl": "https://join.tencentmusic.com/campus/post-details/?id=13097",
+        "sourceKey": "13097",
+        "validUntil": null,
+        "sourceEvidence": {
+          "provider": "TME_CAMPUS",
+          "retrievedAt": "2026-10-28T11:43:41Z",
+          "publishedDate": "2024-08-05",
+          "employmentType": "应届生",
+          "cities": [
+            "深圳市",
+            "北京市",
+            "广州市"
+          ],
+          "reviewAfter": "2026-11-04T11:43:41Z",
+          "contentHash": "6ebe121551e38f6ef09452bde57a9acea6738cdbf4d554e84f13cc586e697241"
+        }
+      }
+    },
+    {
+      "id": "public-tme-job-11658",
+      "value": {
+        "title": "软件开发-移动客户端(iOS/Android)开发方向",
+        "categoryId": "public-tme-engineering",
+        "directionId": "public-tme-mobile",
+        "company": "腾讯音乐娱乐集团",
+        "responsibilities": "参与移动端功能研发与性能体验改进。",
+        "rawJd": "公开信息整理摘要，非完整 JD。参与移动端功能研发与性能体验改进。 能力要点：数据结构基础、算法基础、编程语言基础（按官网范围核对）。具体要求、可选技术范围、招聘对象及投递状态请查看企业官网。",
+        "requirements": [
+          {
+            "id": "data_structures",
+            "key": "data_structures",
+            "label": "数据结构基础",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "数据结构",
+            "learningAdvice": ""
+          },
+          {
+            "id": "algorithms",
+            "key": "algorithms",
+            "label": "算法基础",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "算法",
+            "learningAdvice": ""
+          },
+          {
+            "id": "programming_language",
+            "key": "programming_language",
+            "label": "编程语言基础（按官网范围核对）",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "编程语言",
+            "learningAdvice": ""
+          }
+        ],
+        "conditions": {
+          "city": "深圳市、北京市、广州市",
+          "education": "本科及以上学历",
+          "grade": ""
+        },
+        "status": "ACTIVE",
+        "source": "腾讯音乐官方校园招聘",
+        "sourceUrl": "https://join.tencentmusic.com/campus/post-details/?id=11658",
+        "sourceKey": "11658",
+        "validUntil": null,
+        "sourceEvidence": {
+          "provider": "TME_CAMPUS",
+          "retrievedAt": "2026-10-28T11:43:41Z",
+          "publishedDate": "2025-02-25",
+          "employmentType": "实习生",
+          "cities": [
+            "深圳市",
+            "北京市",
+            "广州市"
+          ],
+          "reviewAfter": "2026-11-04T11:43:41Z",
+          "contentHash": "1cde15b0fc193b94db557b6ca332c555fd68a7892af5d89657578b1c519cd8ba"
+        }
+      }
+    },
+    {
+      "id": "public-tme-job-13092",
+      "value": {
+        "title": "软件开发-移动客户端(iOS/Android)开发方向",
+        "categoryId": "public-tme-engineering",
+        "directionId": "public-tme-mobile",
+        "company": "腾讯音乐娱乐集团",
+        "responsibilities": "参与移动端功能研发与性能体验改进。",
+        "rawJd": "公开信息整理摘要，非完整 JD。参与移动端功能研发与性能体验改进。 能力要点：数据结构基础、算法基础、编程语言基础（按官网范围核对）。具体要求、可选技术范围、招聘对象及投递状态请查看企业官网。",
+        "requirements": [
+          {
+            "id": "data_structures",
+            "key": "data_structures",
+            "label": "数据结构基础",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "数据结构",
+            "learningAdvice": ""
+          },
+          {
+            "id": "algorithms",
+            "key": "algorithms",
+            "label": "算法基础",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "算法",
+            "learningAdvice": ""
+          },
+          {
+            "id": "programming_language",
+            "key": "programming_language",
+            "label": "编程语言基础（按官网范围核对）",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "编程语言",
+            "learningAdvice": ""
+          }
+        ],
+        "conditions": {
+          "city": "深圳市、北京市、上海市、广州市",
+          "education": "本科及以上学历",
+          "grade": ""
+        },
+        "status": "ACTIVE",
+        "source": "腾讯音乐官方校园招聘",
+        "sourceUrl": "https://join.tencentmusic.com/campus/post-details/?id=13092",
+        "sourceKey": "13092",
+        "validUntil": null,
+        "sourceEvidence": {
+          "provider": "TME_CAMPUS",
+          "retrievedAt": "2026-10-28T11:43:41Z",
+          "publishedDate": "2024-08-05",
+          "employmentType": "应届生",
+          "cities": [
+            "深圳市",
+            "北京市",
+            "上海市",
+            "广州市"
+          ],
+          "reviewAfter": "2026-11-04T11:43:41Z",
+          "contentHash": "4f447542220a6d1608c5f1acc928079d39e9a3f55d8a962aa5dfbd7a5d7ee526"
+        }
+      }
+    },
+    {
+      "id": "public-tme-job-14069",
+      "value": {
+        "title": "QQ音乐客户端开发实习生",
+        "categoryId": "public-tme-engineering",
+        "directionId": "public-tme-mobile",
+        "company": "腾讯音乐娱乐集团",
+        "responsibilities": "参与移动端功能研发与性能体验改进。",
+        "rawJd": "公开信息整理摘要，非完整 JD。参与移动端功能研发与性能体验改进。 能力要点：编程语言基础（按官网范围核对）。具体要求、可选技术范围、招聘对象及投递状态请查看企业官网。",
+        "requirements": [
+          {
+            "id": "programming_language",
+            "key": "programming_language",
+            "label": "编程语言基础（按官网范围核对）",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "编程语言",
+            "learningAdvice": ""
+          }
+        ],
+        "conditions": {
+          "city": "深圳市",
+          "education": "本科及以上学历",
+          "grade": ""
+        },
+        "status": "ACTIVE",
+        "source": "腾讯音乐官方校园招聘",
+        "sourceUrl": "https://join.tencentmusic.com/campus/post-details/?id=14069",
+        "sourceKey": "14069",
+        "validUntil": null,
+        "sourceEvidence": {
+          "provider": "TME_CAMPUS",
+          "retrievedAt": "2026-10-28T11:43:41Z",
+          "publishedDate": "一周前",
+          "employmentType": "日常实习生",
+          "cities": [
+            "深圳市"
+          ],
+          "reviewAfter": "2026-11-04T11:43:41Z",
+          "contentHash": "9a762f7191587456b55a038b7de24c16f583eefdee9f305c69291fe0bf4c31e8"
+        }
+      }
+    },
+    {
+      "id": "public-tme-job-11661",
+      "value": {
+        "title": "软件开发-测试开发",
+        "categoryId": "public-tme-engineering",
+        "directionId": "public-tme-testing",
+        "company": "腾讯音乐娱乐集团",
+        "responsibilities": "通过测试设计与技术工具检查软件质量，协助定位问题。",
+        "rawJd": "公开信息整理摘要，非完整 JD。通过测试设计与技术工具检查软件质量，协助定位问题。 能力要点：软件测试基础、团队协作。具体要求、可选技术范围、招聘对象及投递状态请查看企业官网。",
+        "requirements": [
+          {
+            "id": "testing",
+            "key": "testing",
+            "label": "软件测试基础",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "测试",
+            "learningAdvice": ""
+          },
+          {
+            "id": "collaboration",
+            "key": "collaboration",
+            "label": "团队协作",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "团队",
+            "learningAdvice": ""
+          }
+        ],
+        "conditions": {
+          "city": "深圳市、广州市",
+          "education": "本科及以上学历",
+          "grade": ""
+        },
+        "status": "ACTIVE",
+        "source": "腾讯音乐官方校园招聘",
+        "sourceUrl": "https://join.tencentmusic.com/campus/post-details/?id=11661",
+        "sourceKey": "11661",
+        "validUntil": null,
+        "sourceEvidence": {
+          "provider": "TME_CAMPUS",
+          "retrievedAt": "2026-10-28T11:43:41Z",
+          "publishedDate": "2025-02-25",
+          "employmentType": "实习生",
+          "cities": [
+            "深圳市",
+            "广州市"
+          ],
+          "reviewAfter": "2026-11-04T11:43:41Z",
+          "contentHash": "d97a83b68584fe3922504fb52322e93f7e4dbd9f3853d308b752a40b4205378a"
+        }
+      }
+    },
+    {
+      "id": "public-tme-job-11729",
+      "value": {
+        "title": "软件开发-测试开发",
+        "categoryId": "public-tme-engineering",
+        "directionId": "public-tme-testing",
+        "company": "腾讯音乐娱乐集团",
+        "responsibilities": "通过测试设计与技术工具检查软件质量，协助定位问题。",
+        "rawJd": "公开信息整理摘要，非完整 JD。通过测试设计与技术工具检查软件质量，协助定位问题。 能力要点：编程语言基础（按官网范围核对）、软件测试基础、团队协作。具体要求、可选技术范围、招聘对象及投递状态请查看企业官网。",
+        "requirements": [
+          {
+            "id": "programming_language",
+            "key": "programming_language",
+            "label": "编程语言基础（按官网范围核对）",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "C++",
+            "learningAdvice": ""
+          },
+          {
+            "id": "testing",
+            "key": "testing",
+            "label": "软件测试基础",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "测试",
+            "learningAdvice": ""
+          },
+          {
+            "id": "collaboration",
+            "key": "collaboration",
+            "label": "团队协作",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "团队",
+            "learningAdvice": ""
+          }
+        ],
+        "conditions": {
+          "city": "深圳市、上海市、广州市",
+          "education": "本科及以上学历",
+          "grade": ""
+        },
+        "status": "ACTIVE",
+        "source": "腾讯音乐官方校园招聘",
+        "sourceUrl": "https://join.tencentmusic.com/campus/post-details/?id=11729",
+        "sourceKey": "11729",
+        "validUntil": null,
+        "sourceEvidence": {
+          "provider": "TME_CAMPUS",
+          "retrievedAt": "2026-10-28T11:43:41Z",
+          "publishedDate": "2025-08-06",
+          "employmentType": "应届生",
+          "cities": [
+            "深圳市",
+            "上海市",
+            "广州市"
+          ],
+          "reviewAfter": "2026-11-04T11:43:41Z",
+          "contentHash": "2d44c7eb9317736ab13d7eeaa2bbc01b31910e1363305c98425ec213259b5f31"
+        }
+      }
+    },
+    {
+      "id": "public-tme-job-13096",
+      "value": {
+        "title": "系统测试",
+        "categoryId": "public-tme-engineering",
+        "directionId": "public-tme-testing",
+        "company": "腾讯音乐娱乐集团",
+        "responsibilities": "通过测试设计与技术工具检查软件质量，协助定位问题。",
+        "rawJd": "公开信息整理摘要，非完整 JD。通过测试设计与技术工具检查软件质量，协助定位问题。 能力要点：软件测试基础、SQL 数据处理、编程语言基础（按官网范围核对）、Linux 基础、数据库基础、网络协议基础。具体要求、可选技术范围、招聘对象及投递状态请查看企业官网。",
+        "requirements": [
+          {
+            "id": "testing",
+            "key": "testing",
+            "label": "软件测试基础",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "测试",
+            "learningAdvice": ""
+          },
+          {
+            "id": "sql",
+            "key": "sql",
+            "label": "SQL 数据处理",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "sql",
+            "learningAdvice": ""
+          },
+          {
+            "id": "programming_language",
+            "key": "programming_language",
+            "label": "编程语言基础（按官网范围核对）",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "java",
+            "learningAdvice": ""
+          },
+          {
+            "id": "linux",
+            "key": "linux",
+            "label": "Linux 基础",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "Linux",
+            "learningAdvice": ""
+          },
+          {
+            "id": "databases",
+            "key": "databases",
+            "label": "数据库基础",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "数据库",
+            "learningAdvice": ""
+          },
+          {
+            "id": "networking",
+            "key": "networking",
+            "label": "网络协议基础",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "TCP/IP",
+            "learningAdvice": ""
+          }
+        ],
+        "conditions": {
+          "city": "深圳市、广州市",
+          "education": "本科及以上学历",
+          "grade": ""
+        },
+        "status": "ACTIVE",
+        "source": "腾讯音乐官方校园招聘",
+        "sourceUrl": "https://join.tencentmusic.com/campus/post-details/?id=13096",
+        "sourceKey": "13096",
+        "validUntil": null,
+        "sourceEvidence": {
+          "provider": "TME_CAMPUS",
+          "retrievedAt": "2026-10-28T11:43:41Z",
+          "publishedDate": "2025-02-25",
+          "employmentType": "实习生",
+          "cities": [
+            "深圳市",
+            "广州市"
+          ],
+          "reviewAfter": "2026-11-04T11:43:41Z",
+          "contentHash": "8c8d3bf5e42132fb3ebf081ef7509997c4238439e2837289a5b620603754420e"
+        }
+      }
+    },
+    {
+      "id": "public-tme-job-11665",
+      "value": {
+        "title": "数据分析",
+        "categoryId": "public-tme-data",
+        "directionId": "public-tme-data-analysis",
+        "company": "腾讯音乐娱乐集团",
+        "responsibilities": "整理和分析业务数据，向业务团队说明数据结果。",
+        "rawJd": "公开信息整理摘要，非完整 JD。整理和分析业务数据，向业务团队说明数据结果。 能力要点：统计分析基础、逻辑分析能力、编程语言基础（按官网范围核对）。具体要求、可选技术范围、招聘对象及投递状态请查看企业官网。",
+        "requirements": [
+          {
+            "id": "statistics",
+            "key": "statistics",
+            "label": "统计分析基础",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "统计",
+            "learningAdvice": ""
+          },
+          {
+            "id": "logical_reasoning",
+            "key": "logical_reasoning",
+            "label": "逻辑分析能力",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "逻辑",
+            "learningAdvice": ""
+          },
+          {
+            "id": "programming_language",
+            "key": "programming_language",
+            "label": "编程语言基础（按官网范围核对）",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "Python",
+            "learningAdvice": ""
+          }
+        ],
+        "conditions": {
+          "city": "深圳市、广州市",
+          "education": "本科及以上学历",
+          "grade": ""
+        },
+        "status": "ACTIVE",
+        "source": "腾讯音乐官方校园招聘",
+        "sourceUrl": "https://join.tencentmusic.com/campus/post-details/?id=11665",
+        "sourceKey": "11665",
+        "validUntil": null,
+        "sourceEvidence": {
+          "provider": "TME_CAMPUS",
+          "retrievedAt": "2026-10-28T11:43:41Z",
+          "publishedDate": "2025-02-25",
+          "employmentType": "实习生",
+          "cities": [
+            "深圳市",
+            "广州市"
+          ],
+          "reviewAfter": "2026-11-04T11:43:41Z",
+          "contentHash": "c406092c42313c442e49c259df722f246aa403a1dca6f42e582704f82c4fe660"
+        }
+      }
+    },
+    {
+      "id": "public-tme-job-11722",
+      "value": {
+        "title": "数据分析",
+        "categoryId": "public-tme-data",
+        "directionId": "public-tme-data-analysis",
+        "company": "腾讯音乐娱乐集团",
+        "responsibilities": "整理和分析业务数据，向业务团队说明数据结果。",
+        "rawJd": "公开信息整理摘要，非完整 JD。整理和分析业务数据，向业务团队说明数据结果。 能力要点：统计分析基础、逻辑分析能力、编程语言基础（按官网范围核对）。具体要求、可选技术范围、招聘对象及投递状态请查看企业官网。",
+        "requirements": [
+          {
+            "id": "statistics",
+            "key": "statistics",
+            "label": "统计分析基础",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "统计",
+            "learningAdvice": ""
+          },
+          {
+            "id": "logical_reasoning",
+            "key": "logical_reasoning",
+            "label": "逻辑分析能力",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "逻辑",
+            "learningAdvice": ""
+          },
+          {
+            "id": "programming_language",
+            "key": "programming_language",
+            "label": "编程语言基础（按官网范围核对）",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "Python",
+            "learningAdvice": ""
+          }
+        ],
+        "conditions": {
+          "city": "深圳市、上海市",
+          "education": "本科及以上学历",
+          "grade": ""
+        },
+        "status": "ACTIVE",
+        "source": "腾讯音乐官方校园招聘",
+        "sourceUrl": "https://join.tencentmusic.com/campus/post-details/?id=11722",
+        "sourceKey": "11722",
+        "validUntil": null,
+        "sourceEvidence": {
+          "provider": "TME_CAMPUS",
+          "retrievedAt": "2026-10-28T11:43:41Z",
+          "publishedDate": "2025-06-24",
+          "employmentType": "应届生",
+          "cities": [
+            "深圳市",
+            "上海市"
+          ],
+          "reviewAfter": "2026-11-04T11:43:41Z",
+          "contentHash": "55e33131832855a097f3f102f500974b0f697ea7587e2ec83805f94ebc8823d4"
+        }
+      }
+    },
+    {
+      "id": "public-tme-job-14988",
+      "value": {
+        "title": "酷狗音乐数据分析日常实习生",
+        "categoryId": "public-tme-data",
+        "directionId": "public-tme-data-analysis",
+        "company": "腾讯音乐娱乐集团",
+        "responsibilities": "整理和分析业务数据，向业务团队说明数据结果。",
+        "rawJd": "公开信息整理摘要，非完整 JD。整理和分析业务数据，向业务团队说明数据结果。 能力要点：逻辑分析能力、数据分析能力、SQL 数据处理、沟通表达、需求理解与分析、统计分析基础。具体要求、可选技术范围、招聘对象及投递状态请查看企业官网。",
+        "requirements": [
+          {
+            "id": "logical_reasoning",
+            "key": "logical_reasoning",
+            "label": "逻辑分析能力",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "逻辑",
+            "learningAdvice": ""
+          },
+          {
+            "id": "data_analysis",
+            "key": "data_analysis",
+            "label": "数据分析能力",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "数据分析",
+            "learningAdvice": ""
+          },
+          {
+            "id": "sql",
+            "key": "sql",
+            "label": "SQL 数据处理",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "SQL",
+            "learningAdvice": ""
+          },
+          {
+            "id": "communication",
+            "key": "communication",
+            "label": "沟通表达",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "沟通",
+            "learningAdvice": ""
+          },
+          {
+            "id": "requirements_analysis",
+            "key": "requirements_analysis",
+            "label": "需求理解与分析",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "需求",
+            "learningAdvice": ""
+          },
+          {
+            "id": "statistics",
+            "key": "statistics",
+            "label": "统计分析基础",
+            "group": "BONUS",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "统计",
+            "learningAdvice": ""
+          }
+        ],
+        "conditions": {
+          "city": "广州市",
+          "education": "本科",
+          "grade": ""
+        },
+        "status": "ACTIVE",
+        "source": "腾讯音乐官方校园招聘",
+        "sourceUrl": "https://join.tencentmusic.com/campus/post-details/?id=14988",
+        "sourceKey": "14988",
+        "validUntil": null,
+        "sourceEvidence": {
+          "provider": "TME_CAMPUS",
+          "retrievedAt": "2026-10-28T11:43:41Z",
+          "publishedDate": "2026-07-08",
+          "employmentType": "日常实习生",
+          "cities": [
+            "广州市"
+          ],
+          "reviewAfter": "2026-11-04T11:43:41Z",
+          "contentHash": "e14e4dfe0b15c30396cfe3f817461c8b39643133ffdf9e9942207f19dc80478e"
+        }
+      }
+    },
+    {
+      "id": "public-tme-job-14175",
+      "value": {
+        "title": "数据工程",
+        "categoryId": "public-tme-data",
+        "directionId": "public-tme-data-engineering",
+        "company": "腾讯音乐娱乐集团",
+        "responsibilities": "参与数据处理与数据平台建设，关注数据使用效率和质量。",
+        "rawJd": "公开信息整理摘要，非完整 JD。参与数据处理与数据平台建设，关注数据使用效率和质量。 能力要点：编程语言基础（按官网范围核对）。具体要求、可选技术范围、招聘对象及投递状态请查看企业官网。",
+        "requirements": [
+          {
+            "id": "programming_language",
+            "key": "programming_language",
+            "label": "编程语言基础（按官网范围核对）",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "Java",
+            "learningAdvice": ""
+          }
+        ],
+        "conditions": {
+          "city": "深圳市",
+          "education": "本科及以上学历",
+          "grade": ""
+        },
+        "status": "ACTIVE",
+        "source": "腾讯音乐官方校园招聘",
+        "sourceUrl": "https://join.tencentmusic.com/campus/post-details/?id=14175",
+        "sourceKey": "14175",
+        "validUntil": null,
+        "sourceEvidence": {
+          "provider": "TME_CAMPUS",
+          "retrievedAt": "2026-10-28T11:43:41Z",
+          "publishedDate": "2025-02-25",
+          "employmentType": "实习生",
+          "cities": [
+            "深圳市"
+          ],
+          "reviewAfter": "2026-11-04T11:43:41Z",
+          "contentHash": "5c6aeb27630e648dbf60f71bfbb74b43b60cdca3cb93f54a1ecaf2c24aa8d68c"
+        }
+      }
+    },
+    {
+      "id": "public-tme-job-11723",
+      "value": {
+        "title": "数据工程",
+        "categoryId": "public-tme-data",
+        "directionId": "public-tme-data-engineering",
+        "company": "腾讯音乐娱乐集团",
+        "responsibilities": "参与数据处理与数据平台建设，关注数据使用效率和质量。",
+        "rawJd": "公开信息整理摘要，非完整 JD。参与数据处理与数据平台建设，关注数据使用效率和质量。 能力要点：编程语言基础（按官网范围核对）。具体要求、可选技术范围、招聘对象及投递状态请查看企业官网。",
+        "requirements": [
+          {
+            "id": "programming_language",
+            "key": "programming_language",
+            "label": "编程语言基础（按官网范围核对）",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "Java",
+            "learningAdvice": ""
+          }
+        ],
+        "conditions": {
+          "city": "深圳市、广州市",
+          "education": "本科及以上学历",
+          "grade": ""
+        },
+        "status": "ACTIVE",
+        "source": "腾讯音乐官方校园招聘",
+        "sourceUrl": "https://join.tencentmusic.com/campus/post-details/?id=11723",
+        "sourceKey": "11723",
+        "validUntil": null,
+        "sourceEvidence": {
+          "provider": "TME_CAMPUS",
+          "retrievedAt": "2026-10-28T11:43:41Z",
+          "publishedDate": "2025-08-06",
+          "employmentType": "应届生",
+          "cities": [
+            "深圳市",
+            "广州市"
+          ],
+          "reviewAfter": "2026-11-04T11:43:41Z",
+          "contentHash": "5c6aeb27630e648dbf60f71bfbb74b43b60cdca3cb93f54a1ecaf2c24aa8d68c"
+        }
+      }
+    },
+    {
+      "id": "public-tme-job-11670",
+      "value": {
+        "title": "技术研究-机器学习方向",
+        "categoryId": "public-tme-data",
+        "directionId": "public-tme-machine-learning",
+        "company": "腾讯音乐娱乐集团",
+        "responsibilities": "研究和应用机器学习方法，结合业务问题开展实验评估。",
+        "rawJd": "公开信息整理摘要，非完整 JD。研究和应用机器学习方法，结合业务问题开展实验评估。 能力要点：统计分析基础、算法基础、机器学习基础、C++ 编程、Python 编程、编程语言基础（按官网范围核对）。具体要求、可选技术范围、招聘对象及投递状态请查看企业官网。",
+        "requirements": [
+          {
+            "id": "statistics",
+            "key": "statistics",
+            "label": "统计分析基础",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "统计",
+            "learningAdvice": ""
+          },
+          {
+            "id": "algorithms",
+            "key": "algorithms",
+            "label": "算法基础",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "算法",
+            "learningAdvice": ""
+          },
+          {
+            "id": "machine_learning",
+            "key": "machine_learning",
+            "label": "机器学习基础",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "机器学习",
+            "learningAdvice": ""
+          },
+          {
+            "id": "cpp",
+            "key": "cpp",
+            "label": "C++ 编程",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "C++",
+            "learningAdvice": ""
+          },
+          {
+            "id": "python",
+            "key": "python",
+            "label": "Python 编程",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "Python",
+            "learningAdvice": ""
+          },
+          {
+            "id": "programming_language",
+            "key": "programming_language",
+            "label": "编程语言基础（按官网范围核对）",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "Java",
+            "learningAdvice": ""
+          }
+        ],
+        "conditions": {
+          "city": "深圳市、北京市、广州市",
+          "education": "硕士",
+          "grade": ""
+        },
+        "status": "ACTIVE",
+        "source": "腾讯音乐官方校园招聘",
+        "sourceUrl": "https://join.tencentmusic.com/campus/post-details/?id=11670",
+        "sourceKey": "11670",
+        "validUntil": null,
+        "sourceEvidence": {
+          "provider": "TME_CAMPUS",
+          "retrievedAt": "2026-10-28T11:43:41Z",
+          "publishedDate": "2025-02-25",
+          "employmentType": "实习生",
+          "cities": [
+            "深圳市",
+            "北京市",
+            "广州市"
+          ],
+          "reviewAfter": "2026-11-04T11:43:41Z",
+          "contentHash": "2ef60bc92c425859f7dbc82c093ebd32a5254de7a44b5f65a45c52805d52ba87"
+        }
+      }
+    },
+    {
+      "id": "public-tme-job-11726",
+      "value": {
+        "title": "技术研究-机器学习方向",
+        "categoryId": "public-tme-data",
+        "directionId": "public-tme-machine-learning",
+        "company": "腾讯音乐娱乐集团",
+        "responsibilities": "研究和应用机器学习方法，结合业务问题开展实验评估。",
+        "rawJd": "公开信息整理摘要，非完整 JD。研究和应用机器学习方法，结合业务问题开展实验评估。 能力要点：统计分析基础、算法基础、机器学习基础、C++ 编程、Python 编程、编程语言基础（按官网范围核对）。具体要求、可选技术范围、招聘对象及投递状态请查看企业官网。",
+        "requirements": [
+          {
+            "id": "statistics",
+            "key": "statistics",
+            "label": "统计分析基础",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "统计",
+            "learningAdvice": ""
+          },
+          {
+            "id": "algorithms",
+            "key": "algorithms",
+            "label": "算法基础",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "算法",
+            "learningAdvice": ""
+          },
+          {
+            "id": "machine_learning",
+            "key": "machine_learning",
+            "label": "机器学习基础",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "机器学习",
+            "learningAdvice": ""
+          },
+          {
+            "id": "cpp",
+            "key": "cpp",
+            "label": "C++ 编程",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "C++",
+            "learningAdvice": ""
+          },
+          {
+            "id": "python",
+            "key": "python",
+            "label": "Python 编程",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "Python",
+            "learningAdvice": ""
+          },
+          {
+            "id": "programming_language",
+            "key": "programming_language",
+            "label": "编程语言基础（按官网范围核对）",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "Java",
+            "learningAdvice": ""
+          }
+        ],
+        "conditions": {
+          "city": "深圳市、北京市、上海市、广州市",
+          "education": "硕士",
+          "grade": ""
+        },
+        "status": "ACTIVE",
+        "source": "腾讯音乐官方校园招聘",
+        "sourceUrl": "https://join.tencentmusic.com/campus/post-details/?id=11726",
+        "sourceKey": "11726",
+        "validUntil": null,
+        "sourceEvidence": {
+          "provider": "TME_CAMPUS",
+          "retrievedAt": "2026-10-28T11:43:41Z",
+          "publishedDate": "2025-08-06",
+          "employmentType": "应届生",
+          "cities": [
+            "深圳市",
+            "北京市",
+            "上海市",
+            "广州市"
+          ],
+          "reviewAfter": "2026-11-04T11:43:41Z",
+          "contentHash": "2ef60bc92c425859f7dbc82c093ebd32a5254de7a44b5f65a45c52805d52ba87"
+        }
+      }
+    },
+    {
+      "id": "public-tme-job-14488",
+      "value": {
+        "title": "产品策划",
+        "categoryId": "public-tme-business",
+        "directionId": "public-tme-product",
+        "company": "腾讯音乐娱乐集团",
+        "responsibilities": "围绕用户需求协助规划产品功能，跟进设计和实现。",
+        "rawJd": "公开信息整理摘要，非完整 JD。围绕用户需求协助规划产品功能，跟进设计和实现。 能力要点：逻辑分析能力、沟通表达、团队协作。具体要求、可选技术范围、招聘对象及投递状态请查看企业官网。",
+        "requirements": [
+          {
+            "id": "logical_reasoning",
+            "key": "logical_reasoning",
+            "label": "逻辑分析能力",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "逻辑",
+            "learningAdvice": ""
+          },
+          {
+            "id": "communication",
+            "key": "communication",
+            "label": "沟通表达",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "沟通",
+            "learningAdvice": ""
+          },
+          {
+            "id": "collaboration",
+            "key": "collaboration",
+            "label": "团队协作",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "合作",
+            "learningAdvice": ""
+          }
+        ],
+        "conditions": {
+          "city": "深圳市、北京市、广州市",
+          "education": "本科及以上学历",
+          "grade": ""
+        },
+        "status": "ACTIVE",
+        "source": "腾讯音乐官方校园招聘",
+        "sourceUrl": "https://join.tencentmusic.com/campus/post-details/?id=14488",
+        "sourceKey": "14488",
+        "validUntil": null,
+        "sourceEvidence": {
+          "provider": "TME_CAMPUS",
+          "retrievedAt": "2026-10-28T11:43:41Z",
+          "publishedDate": "2026-03-12",
+          "employmentType": "实习生",
+          "cities": [
+            "深圳市",
+            "北京市",
+            "广州市"
+          ],
+          "reviewAfter": "2026-11-04T11:43:41Z",
+          "contentHash": "4ae85a122fde1a921772d1874879d14698ddacfa560cad59f0e3acf4175f61ca"
+        }
+      }
+    },
+    {
+      "id": "public-tme-job-13086",
+      "value": {
+        "title": "产品策划",
+        "categoryId": "public-tme-business",
+        "directionId": "public-tme-product",
+        "company": "腾讯音乐娱乐集团",
+        "responsibilities": "围绕用户需求协助规划产品功能，跟进设计和实现。",
+        "rawJd": "公开信息整理摘要，非完整 JD。围绕用户需求协助规划产品功能，跟进设计和实现。 能力要点：逻辑分析能力、沟通表达、团队协作。具体要求、可选技术范围、招聘对象及投递状态请查看企业官网。",
+        "requirements": [
+          {
+            "id": "logical_reasoning",
+            "key": "logical_reasoning",
+            "label": "逻辑分析能力",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "逻辑",
+            "learningAdvice": ""
+          },
+          {
+            "id": "communication",
+            "key": "communication",
+            "label": "沟通表达",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "沟通",
+            "learningAdvice": ""
+          },
+          {
+            "id": "collaboration",
+            "key": "collaboration",
+            "label": "团队协作",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "合作",
+            "learningAdvice": ""
+          }
+        ],
+        "conditions": {
+          "city": "深圳市、北京市、上海市、广州市",
+          "education": "本科及以上学历",
+          "grade": ""
+        },
+        "status": "ACTIVE",
+        "source": "腾讯音乐官方校园招聘",
+        "sourceUrl": "https://join.tencentmusic.com/campus/post-details/?id=13086",
+        "sourceKey": "13086",
+        "validUntil": null,
+        "sourceEvidence": {
+          "provider": "TME_CAMPUS",
+          "retrievedAt": "2026-10-28T11:43:41Z",
+          "publishedDate": "2026-03-09",
+          "employmentType": "应届生",
+          "cities": [
+            "深圳市",
+            "北京市",
+            "上海市",
+            "广州市"
+          ],
+          "reviewAfter": "2026-11-04T11:43:41Z",
+          "contentHash": "ecd756f53a5f3a1acf27ce2530c4dc00b0e7fa04236ef94a857f9889e34a280d"
+        }
+      }
+    },
+    {
+      "id": "public-tme-job-14624",
+      "value": {
+        "title": "全民K歌产品策划项目实习生",
+        "categoryId": "public-tme-business",
+        "directionId": "public-tme-product",
+        "company": "腾讯音乐娱乐集团",
+        "responsibilities": "围绕用户需求协助规划产品功能，跟进设计和实现。",
+        "rawJd": "公开信息整理摘要，非完整 JD。围绕用户需求协助规划产品功能，跟进设计和实现。 能力要点：策划能力、视觉设计基础。具体要求、可选技术范围、招聘对象及投递状态请查看企业官网。",
+        "requirements": [
+          {
+            "id": "planning",
+            "key": "planning",
+            "label": "策划能力",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "策划",
+            "learningAdvice": ""
+          },
+          {
+            "id": "visual_design",
+            "key": "visual_design",
+            "label": "视觉设计基础",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "视觉",
+            "learningAdvice": ""
+          }
+        ],
+        "conditions": {
+          "city": "深圳市",
+          "education": "",
+          "grade": ""
+        },
+        "status": "ACTIVE",
+        "source": "腾讯音乐官方校园招聘",
+        "sourceUrl": "https://join.tencentmusic.com/campus/post-details/?id=14624",
+        "sourceKey": "14624",
+        "validUntil": null,
+        "sourceEvidence": {
+          "provider": "TME_CAMPUS",
+          "retrievedAt": "2026-10-28T11:43:41Z",
+          "publishedDate": "一周前",
+          "employmentType": "日常实习生",
+          "cities": [
+            "深圳市"
+          ],
+          "reviewAfter": "2026-11-04T11:43:41Z",
+          "contentHash": "b390b3bc1064c1f011a7b59c28a9ed78693d2034572a12983bb263a46e690c52"
+        }
+      }
+    },
+    {
+      "id": "public-tme-job-14489",
+      "value": {
+        "title": "产品运营",
+        "categoryId": "public-tme-business",
+        "directionId": "public-tme-operations",
+        "company": "腾讯音乐娱乐集团",
+        "responsibilities": "参与产品运营活动与用户反馈分析，跟踪运营效果。",
+        "rawJd": "公开信息整理摘要，非完整 JD。参与产品运营活动与用户反馈分析，跟踪运营效果。 能力要点：逻辑分析能力、沟通表达、团队协作。具体要求、可选技术范围、招聘对象及投递状态请查看企业官网。",
+        "requirements": [
+          {
+            "id": "logical_reasoning",
+            "key": "logical_reasoning",
+            "label": "逻辑分析能力",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "逻辑",
+            "learningAdvice": ""
+          },
+          {
+            "id": "communication",
+            "key": "communication",
+            "label": "沟通表达",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "沟通",
+            "learningAdvice": ""
+          },
+          {
+            "id": "collaboration",
+            "key": "collaboration",
+            "label": "团队协作",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "合作",
+            "learningAdvice": ""
+          }
+        ],
+        "conditions": {
+          "city": "深圳市、北京市、广州市",
+          "education": "本科及以上学历",
+          "grade": ""
+        },
+        "status": "ACTIVE",
+        "source": "腾讯音乐官方校园招聘",
+        "sourceUrl": "https://join.tencentmusic.com/campus/post-details/?id=14489",
+        "sourceKey": "14489",
+        "validUntil": null,
+        "sourceEvidence": {
+          "provider": "TME_CAMPUS",
+          "retrievedAt": "2026-10-28T11:43:41Z",
+          "publishedDate": "2025-07-22",
+          "employmentType": "实习生",
+          "cities": [
+            "深圳市",
+            "北京市",
+            "广州市"
+          ],
+          "reviewAfter": "2026-11-04T11:43:41Z",
+          "contentHash": "82087dd2dcd0ca8fa73bb98f24a7bef698c7dd53d9f3a490c5340cfb12187b3a"
+        }
+      }
+    },
+    {
+      "id": "public-tme-job-13087",
+      "value": {
+        "title": "产品运营",
+        "categoryId": "public-tme-business",
+        "directionId": "public-tme-operations",
+        "company": "腾讯音乐娱乐集团",
+        "responsibilities": "参与产品运营活动与用户反馈分析，跟踪运营效果。",
+        "rawJd": "公开信息整理摘要，非完整 JD。参与产品运营活动与用户反馈分析，跟踪运营效果。 能力要点：逻辑分析能力、沟通表达、团队协作。具体要求、可选技术范围、招聘对象及投递状态请查看企业官网。",
+        "requirements": [
+          {
+            "id": "logical_reasoning",
+            "key": "logical_reasoning",
+            "label": "逻辑分析能力",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "逻辑",
+            "learningAdvice": ""
+          },
+          {
+            "id": "communication",
+            "key": "communication",
+            "label": "沟通表达",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "沟通",
+            "learningAdvice": ""
+          },
+          {
+            "id": "collaboration",
+            "key": "collaboration",
+            "label": "团队协作",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "合作",
+            "learningAdvice": ""
+          }
+        ],
+        "conditions": {
+          "city": "深圳市、上海市、广州市",
+          "education": "本科及以上学历",
+          "grade": ""
+        },
+        "status": "ACTIVE",
+        "source": "腾讯音乐官方校园招聘",
+        "sourceUrl": "https://join.tencentmusic.com/campus/post-details/?id=13087",
+        "sourceKey": "13087",
+        "validUntil": null,
+        "sourceEvidence": {
+          "provider": "TME_CAMPUS",
+          "retrievedAt": "2026-10-28T11:43:41Z",
+          "publishedDate": "2025-02-24",
+          "employmentType": "应届生",
+          "cities": [
+            "深圳市",
+            "上海市",
+            "广州市"
+          ],
+          "reviewAfter": "2026-11-04T11:43:41Z",
+          "contentHash": "d8f7516de222c7235892fb24af83588c12f883c088afd639a7cf6d52b86cb3d5"
+        }
+      }
+    },
+    {
+      "id": "public-tme-job-14998",
+      "value": {
+        "title": "QQ音乐增长产品运营实习生",
+        "categoryId": "public-tme-business",
+        "directionId": "public-tme-operations",
+        "company": "腾讯音乐娱乐集团",
+        "responsibilities": "参与产品运营活动与用户反馈分析，跟踪运营效果。",
+        "rawJd": "公开信息整理摘要，非完整 JD。参与产品运营活动与用户反馈分析，跟踪运营效果。 能力要点：内容写作、沟通表达、策划能力、运营理解。具体要求、可选技术范围、招聘对象及投递状态请查看企业官网。",
+        "requirements": [
+          {
+            "id": "writing",
+            "key": "writing",
+            "label": "内容写作",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "文案",
+            "learningAdvice": ""
+          },
+          {
+            "id": "communication",
+            "key": "communication",
+            "label": "沟通表达",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "沟通",
+            "learningAdvice": ""
+          },
+          {
+            "id": "planning",
+            "key": "planning",
+            "label": "策划能力",
+            "group": "BONUS",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "策划",
+            "learningAdvice": ""
+          },
+          {
+            "id": "operations",
+            "key": "operations",
+            "label": "运营理解",
+            "group": "BONUS",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "运营",
+            "learningAdvice": ""
+          }
+        ],
+        "conditions": {
+          "city": "深圳市",
+          "education": "",
+          "grade": ""
+        },
+        "status": "ACTIVE",
+        "source": "腾讯音乐官方校园招聘",
+        "sourceUrl": "https://join.tencentmusic.com/campus/post-details/?id=14998",
+        "sourceKey": "14998",
+        "validUntil": null,
+        "sourceEvidence": {
+          "provider": "TME_CAMPUS",
+          "retrievedAt": "2026-10-28T11:43:41Z",
+          "publishedDate": "今天",
+          "employmentType": "日常实习生",
+          "cities": [
+            "深圳市"
+          ],
+          "reviewAfter": "2026-11-04T11:43:41Z",
+          "contentHash": "ebe1aa403c7f7f4b2782a6d48ee7aa3649d161daaaee532b58488214fce4b3e1"
+        }
+      }
+    },
+    {
+      "id": "public-tme-job-11672",
+      "value": {
+        "title": "视觉设计",
+        "categoryId": "public-tme-business",
+        "directionId": "public-tme-design",
+        "company": "腾讯音乐娱乐集团",
+        "responsibilities": "参与视觉表达或交互体验设计，通过设计方案沟通产品体验。",
+        "rawJd": "公开信息整理摘要，非完整 JD。参与视觉表达或交互体验设计，通过设计方案沟通产品体验。 能力要点：视觉设计基础、图像设计工具使用、沟通表达、团队协作。具体要求、可选技术范围、招聘对象及投递状态请查看企业官网。",
+        "requirements": [
+          {
+            "id": "visual_design",
+            "key": "visual_design",
+            "label": "视觉设计基础",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "美术",
+            "learningAdvice": ""
+          },
+          {
+            "id": "photoshop",
+            "key": "photoshop",
+            "label": "图像设计工具使用",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "ps",
+            "learningAdvice": ""
+          },
+          {
+            "id": "communication",
+            "key": "communication",
+            "label": "沟通表达",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "沟通",
+            "learningAdvice": ""
+          },
+          {
+            "id": "collaboration",
+            "key": "collaboration",
+            "label": "团队协作",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "合作",
+            "learningAdvice": ""
+          }
+        ],
+        "conditions": {
+          "city": "深圳市、北京市、广州市",
+          "education": "",
+          "grade": ""
+        },
+        "status": "ACTIVE",
+        "source": "腾讯音乐官方校园招聘",
+        "sourceUrl": "https://join.tencentmusic.com/campus/post-details/?id=11672",
+        "sourceKey": "11672",
+        "validUntil": null,
+        "sourceEvidence": {
+          "provider": "TME_CAMPUS",
+          "retrievedAt": "2026-10-28T11:43:41Z",
+          "publishedDate": "2025-02-25",
+          "employmentType": "实习生",
+          "cities": [
+            "深圳市",
+            "北京市",
+            "广州市"
+          ],
+          "reviewAfter": "2026-11-04T11:43:41Z",
+          "contentHash": "a4cba0bc8025ee70564e3c4f1f03040631c47374aa69df8bae11e2dcba3b06d3"
+        }
+      }
+    },
+    {
+      "id": "public-tme-job-11734",
+      "value": {
+        "title": "视觉设计",
+        "categoryId": "public-tme-business",
+        "directionId": "public-tme-design",
+        "company": "腾讯音乐娱乐集团",
+        "responsibilities": "参与视觉表达或交互体验设计，通过设计方案沟通产品体验。",
+        "rawJd": "公开信息整理摘要，非完整 JD。参与视觉表达或交互体验设计，通过设计方案沟通产品体验。 能力要点：视觉设计基础、图像设计工具使用、沟通表达、团队协作。具体要求、可选技术范围、招聘对象及投递状态请查看企业官网。",
+        "requirements": [
+          {
+            "id": "visual_design",
+            "key": "visual_design",
+            "label": "视觉设计基础",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "美术",
+            "learningAdvice": ""
+          },
+          {
+            "id": "photoshop",
+            "key": "photoshop",
+            "label": "图像设计工具使用",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "ps",
+            "learningAdvice": ""
+          },
+          {
+            "id": "communication",
+            "key": "communication",
+            "label": "沟通表达",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "沟通",
+            "learningAdvice": ""
+          },
+          {
+            "id": "collaboration",
+            "key": "collaboration",
+            "label": "团队协作",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "合作",
+            "learningAdvice": ""
+          }
+        ],
+        "conditions": {
+          "city": "深圳市、上海市、广州市",
+          "education": "",
+          "grade": ""
+        },
+        "status": "ACTIVE",
+        "source": "腾讯音乐官方校园招聘",
+        "sourceUrl": "https://join.tencentmusic.com/campus/post-details/?id=11734",
+        "sourceKey": "11734",
+        "validUntil": null,
+        "sourceEvidence": {
+          "provider": "TME_CAMPUS",
+          "retrievedAt": "2026-10-28T11:43:41Z",
+          "publishedDate": "2026-04-11",
+          "employmentType": "应届生",
+          "cities": [
+            "深圳市",
+            "上海市",
+            "广州市"
+          ],
+          "reviewAfter": "2026-11-04T11:43:41Z",
+          "contentHash": "9cbd9cb660316bf9150f88daceaa508f4015442302eedd4a08e61a1e4cb4a802"
+        }
+      }
+    },
+    {
+      "id": "public-tme-job-11671",
+      "value": {
+        "title": "交互设计",
+        "categoryId": "public-tme-business",
+        "directionId": "public-tme-design",
+        "company": "腾讯音乐娱乐集团",
+        "responsibilities": "参与视觉表达或交互体验设计，通过设计方案沟通产品体验。",
+        "rawJd": "公开信息整理摘要，非完整 JD。参与视觉表达或交互体验设计，通过设计方案沟通产品体验。 能力要点：交互设计基础、视觉设计基础、逻辑分析能力、沟通表达。具体要求、可选技术范围、招聘对象及投递状态请查看企业官网。",
+        "requirements": [
+          {
+            "id": "interaction_design",
+            "key": "interaction_design",
+            "label": "交互设计基础",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "交互",
+            "learningAdvice": ""
+          },
+          {
+            "id": "visual_design",
+            "key": "visual_design",
+            "label": "视觉设计基础",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "视觉",
+            "learningAdvice": ""
+          },
+          {
+            "id": "logical_reasoning",
+            "key": "logical_reasoning",
+            "label": "逻辑分析能力",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "逻辑",
+            "learningAdvice": ""
+          },
+          {
+            "id": "communication",
+            "key": "communication",
+            "label": "沟通表达",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "沟通",
+            "learningAdvice": ""
+          }
+        ],
+        "conditions": {
+          "city": "深圳市、北京市、广州市",
+          "education": "本科及以上学历",
+          "grade": ""
+        },
+        "status": "ACTIVE",
+        "source": "腾讯音乐官方校园招聘",
+        "sourceUrl": "https://join.tencentmusic.com/campus/post-details/?id=11671",
+        "sourceKey": "11671",
+        "validUntil": null,
+        "sourceEvidence": {
+          "provider": "TME_CAMPUS",
+          "retrievedAt": "2026-10-28T11:43:41Z",
+          "publishedDate": "2025-03-18",
+          "employmentType": "实习生",
+          "cities": [
+            "深圳市",
+            "北京市",
+            "广州市"
+          ],
+          "reviewAfter": "2026-11-04T11:43:41Z",
+          "contentHash": "706c812557acef21e6ddb6e612889b79b057b5eb299fdafd3dd6145c79587529"
+        }
+      }
+    },
+    {
+      "id": "public-tme-job-14401",
+      "value": {
+        "title": "市场营销",
+        "categoryId": "public-tme-business",
+        "directionId": "public-tme-marketing",
+        "company": "腾讯音乐娱乐集团",
+        "responsibilities": "参与市场活动、传播内容或品牌项目的策划执行。",
+        "rawJd": "公开信息整理摘要，非完整 JD。参与市场活动、传播内容或品牌项目的策划执行。 能力要点：视觉设计基础、英语能力。具体要求、可选技术范围、招聘对象及投递状态请查看企业官网。",
+        "requirements": [
+          {
+            "id": "visual_design",
+            "key": "visual_design",
+            "label": "视觉设计基础",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "视觉",
+            "learningAdvice": ""
+          },
+          {
+            "id": "english",
+            "key": "english",
+            "label": "英语能力",
+            "group": "BONUS",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "英文",
+            "learningAdvice": ""
+          }
+        ],
+        "conditions": {
+          "city": "深圳市",
+          "education": "",
+          "grade": ""
+        },
+        "status": "ACTIVE",
+        "source": "腾讯音乐官方校园招聘",
+        "sourceUrl": "https://join.tencentmusic.com/campus/post-details/?id=14401",
+        "sourceKey": "14401",
+        "validUntil": null,
+        "sourceEvidence": {
+          "provider": "TME_CAMPUS",
+          "retrievedAt": "2026-10-28T11:43:41Z",
+          "publishedDate": "2026-03-18",
+          "employmentType": "实习生",
+          "cities": [
+            "深圳市"
+          ],
+          "reviewAfter": "2026-11-04T11:43:41Z",
+          "contentHash": "22a31c9e53f570f79a9be5d2f1b3a6a1c0e9c71e518e747ec21dd7ab87d3d8b4"
+        }
+      }
+    },
+    {
+      "id": "public-tme-job-15042",
+      "value": {
+        "title": "品牌传播",
+        "categoryId": "public-tme-business",
+        "directionId": "public-tme-marketing",
+        "company": "腾讯音乐娱乐集团",
+        "responsibilities": "参与市场活动、传播内容或品牌项目的策划执行。",
+        "rawJd": "公开信息整理摘要，非完整 JD。参与市场活动、传播内容或品牌项目的策划执行。 能力要点：策划能力、沟通表达、团队协作。具体要求、可选技术范围、招聘对象及投递状态请查看企业官网。",
+        "requirements": [
+          {
+            "id": "planning",
+            "key": "planning",
+            "label": "策划能力",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "策划",
+            "learningAdvice": ""
+          },
+          {
+            "id": "communication",
+            "key": "communication",
+            "label": "沟通表达",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "沟通",
+            "learningAdvice": ""
+          },
+          {
+            "id": "collaboration",
+            "key": "collaboration",
+            "label": "团队协作",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "协作",
+            "learningAdvice": ""
+          }
+        ],
+        "conditions": {
+          "city": "北京市",
+          "education": "",
+          "grade": ""
+        },
+        "status": "ACTIVE",
+        "source": "腾讯音乐官方校园招聘",
+        "sourceUrl": "https://join.tencentmusic.com/campus/post-details/?id=15042",
+        "sourceKey": "15042",
+        "validUntil": null,
+        "sourceEvidence": {
+          "provider": "TME_CAMPUS",
+          "retrievedAt": "2026-10-28T11:43:41Z",
+          "publishedDate": "2026-08-14",
+          "employmentType": "应届生",
+          "cities": [
+            "北京市"
+          ],
+          "reviewAfter": "2026-11-04T11:43:41Z",
+          "contentHash": "9985db31f2e82bf654e4bf58e2c8e626ac27424496748b07b205da5fcdc5d17e"
+        }
+      }
+    },
+    {
+      "id": "public-tme-job-12206",
+      "value": {
+        "title": "人力资源类",
+        "categoryId": "public-tme-business",
+        "directionId": "public-tme-hr",
+        "company": "腾讯音乐娱乐集团",
+        "responsibilities": "协助人力资源相关项目，处理资料、沟通与执行工作。",
+        "rawJd": "公开信息整理摘要，非完整 JD。协助人力资源相关项目，处理资料、沟通与执行工作。 能力要点：人力资源专业基础、沟通表达、内容写作、策划能力、需求理解与分析、运营理解。具体要求、可选技术范围、招聘对象及投递状态请查看企业官网。",
+        "requirements": [
+          {
+            "id": "human_resources",
+            "key": "human_resources",
+            "label": "人力资源专业基础",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "人力资源",
+            "learningAdvice": ""
+          },
+          {
+            "id": "communication",
+            "key": "communication",
+            "label": "沟通表达",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "沟通",
+            "learningAdvice": ""
+          },
+          {
+            "id": "writing",
+            "key": "writing",
+            "label": "内容写作",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "文案",
+            "learningAdvice": ""
+          },
+          {
+            "id": "planning",
+            "key": "planning",
+            "label": "策划能力",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "策划",
+            "learningAdvice": ""
+          },
+          {
+            "id": "requirements_analysis",
+            "key": "requirements_analysis",
+            "label": "需求理解与分析",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "需求",
+            "learningAdvice": ""
+          },
+          {
+            "id": "operations",
+            "key": "operations",
+            "label": "运营理解",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "运营",
+            "learningAdvice": ""
+          }
+        ],
+        "conditions": {
+          "city": "深圳市",
+          "education": "本科及以上学历",
+          "grade": ""
+        },
+        "status": "ACTIVE",
+        "source": "腾讯音乐官方校园招聘",
+        "sourceUrl": "https://join.tencentmusic.com/campus/post-details/?id=12206",
+        "sourceKey": "12206",
+        "validUntil": null,
+        "sourceEvidence": {
+          "provider": "TME_CAMPUS",
+          "retrievedAt": "2026-10-28T11:43:41Z",
+          "publishedDate": "2026-03-12",
+          "employmentType": "实习生",
+          "cities": [
+            "深圳市"
+          ],
+          "reviewAfter": "2026-11-04T11:43:41Z",
+          "contentHash": "b8a7e73456e46c91549bcd565dcbcbbfac02b6b73e522954c5c154a2bc8f931f"
+        }
+      }
+    },
+    {
+      "id": "public-tme-job-15036",
+      "value": {
+        "title": "人力资源-专业型",
+        "categoryId": "public-tme-business",
+        "directionId": "public-tme-hr",
+        "company": "腾讯音乐娱乐集团",
+        "responsibilities": "协助人力资源相关项目，处理资料、沟通与执行工作。",
+        "rawJd": "公开信息整理摘要，非完整 JD。协助人力资源相关项目，处理资料、沟通与执行工作。 能力要点：人力资源专业基础、沟通表达。具体要求、可选技术范围、招聘对象及投递状态请查看企业官网。",
+        "requirements": [
+          {
+            "id": "human_resources",
+            "key": "human_resources",
+            "label": "人力资源专业基础",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "人力资源",
+            "learningAdvice": ""
+          },
+          {
+            "id": "communication",
+            "key": "communication",
+            "label": "沟通表达",
+            "group": "CORE",
+            "weight": 1,
+            "requiredLevel": null,
+            "sourceQuote": "沟通",
+            "learningAdvice": ""
+          }
+        ],
+        "conditions": {
+          "city": "深圳市",
+          "education": "本科及以上学历",
+          "grade": ""
+        },
+        "status": "ACTIVE",
+        "source": "腾讯音乐官方校园招聘",
+        "sourceUrl": "https://join.tencentmusic.com/campus/post-details/?id=15036",
+        "sourceKey": "15036",
+        "validUntil": null,
+        "sourceEvidence": {
+          "provider": "TME_CAMPUS",
+          "retrievedAt": "2026-10-28T11:43:41Z",
+          "publishedDate": "2026-08-14",
+          "employmentType": "应届生",
+          "cities": [
+            "深圳市"
+          ],
+          "reviewAfter": "2026-11-04T11:43:41Z",
+          "contentHash": "6d7f68001aca16dea59dfd0666314596903ccd53aec1536bb6e295722b2f8114"
+        }
+      }
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 # A 接续与删除编排交接
 
-更新：2026年10月14日。A 的 P3/P4 编排和公开入口已经实现；本文件列出 B/C/D/E 需要实现和审核的接入义务，不代表它们的业务实现或联调已完成。
+更新：2026年10月28日。A 的 P3/P4 编排和公开入口已经实现；本文件列出 B/C/D/E 需要实现和审核的接入义务，不代表它们的业务实现或联调已完成。按成员执行的清单见 [接入任务](./integration-tasks.md)。
 
 ## 1 依赖方向与安全默认
 
@@ -23,6 +23,10 @@ B/C 接续 SPI 各须恰有一个真实 Bean；不存在或重复时 A 返回 50
 5. 普通保存、迁移/生成结果登记、文件结果发布和异步任务最终写入都接入。DELETING、DISABLED、DELETED 不可继续发布；临时产物应由本模块清理。
 
 跨文件/AI 服务调用不持长数据库事务；落库或发布最终结果前重新检查 guard。准备删除时必须阻止迟到结果重新出现。
+
+游客业务写入与异步结果发布使用 `AccountWriteGuard.requireActiveGuestForWrite(String persistedOwnerGuestId)`：在已有业务事务内锁定游客行，要求 ACTIVE、未绑定且未过期，提交前再次检查。游客绑定、退出撤销会等待此前已获锁的写入结束；绑定/撤销之后的写入被拒绝。ID 必须来自已授权资源或持久任务，方法本身不替代 `requireOwner`。涉及两种身份时统一按“USER 账号 → GUEST → 本模块资源”取锁，不能持有游客行锁后反向获取账号锁。过期、绑定、撤销为 403 `GUEST_NOT_WRITABLE`，不存在为 404。
+
+认领后的迁移是独立的服务端编排操作：来源游客已经 BOUND，不能再使用普通 `requireActiveGuestForWrite`，也不能用当前 USER 的 `requireOwner` 去授权读取来源 GUEST。B/C 应依据 A 从已校验、已绑定任务生成的 transfer/target context 识别来源与目标，在目标 USER 的可写 guard 保护下处理本模块资源，并校验对应来源、修订和持久幂等结果。HTTP 接口不得接受客户端拼出的迁移 context、sourceGuestId 或 targetUserId 作为授权；这些 context 只经 A 的公开 Java 编排调用传入。该路径不使旧游客凭据重新有效。
 
 ## 3 B：ProfileContinuationParticipant
 

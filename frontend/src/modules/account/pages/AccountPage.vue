@@ -8,6 +8,8 @@ import { resolveAccountRedirect } from '../routeAccessPolicy'
 import { isWorkflowId } from '../workflowReferences'
 import { getContinuationCapabilities } from '../api/client'
 import type { ContinuationCapabilities } from '../api/types'
+import { resumePendingContinuation } from '../continuation'
+import { readPendingContinuation, usePendingContinuation } from '../pendingContinuation'
 
 const session = useAccountSession()
 const { status, user, error, notice, busy, isAuthenticated, guestAvailable } = session
@@ -24,6 +26,11 @@ const formNotice = ref('')
 const formElement = ref<HTMLFormElement | null>(null)
 const continuationCapabilities = ref<ContinuationCapabilities | null>(null)
 const capabilityError = ref('')
+const pendingContinuation = usePendingContinuation()
+const { pending } = pendingContinuation
+const resuming = ref(false)
+const pendingError = ref('')
+let pendingTimer: ReturnType<typeof setInterval> | undefined
 const isRegister = computed(() => mode.value === 'register')
 const validIntentId = computed(() => isWorkflowId(route.query.intentId) ? route.query.intentId : null)
 const formDisabled = computed(() => Boolean(busy.value) || status.value === 'LOADING' || status.value === 'ERROR')
@@ -107,8 +114,22 @@ async function continueToRequestedPage(): Promise<void> {
     await router.replace({ name: 'AccountContinuationPage', query: { intentId: route.query.intentId } })
     return
   }
+  // Login restores identity only. The user confirms a fresh, server-validated intent separately.
+  const waiting = readPendingContinuation()
+  if (waiting?.ownerUserId === user.value?.userId) return
   const destination = resolveAccountRedirect(router, route.query.redirect, session)
   if (destination) await router.replace(destination)
+}
+
+async function confirmPending(): Promise<void> {
+  if (resuming.value || busy.value) return
+  resuming.value = true
+  pendingError.value = ''
+  try {
+    const result = await resumePendingContinuation()
+    await router.replace(result.location)
+  } catch (cause) { pendingError.value = readableError(cause) }
+  finally { resuming.value = false }
 }
 
 async function signOut(): Promise<void> {
@@ -119,13 +140,15 @@ async function signOut(): Promise<void> {
 }
 
 onMounted(() => {
+  pendingContinuation.refresh()
+  pendingTimer = setInterval(() => pendingContinuation.refresh(), 15_000)
   void session.initialize()
   void getContinuationCapabilities().then((value) => {
     if (!value || [value.ready, value.profileReady, value.targetReady].some((item) => typeof item !== 'boolean')) throw new Error('Invalid capabilities')
     continuationCapabilities.value = value
   }).catch(() => { capabilityError.value = '暂时无法查询资料接续能力，请稍后重试。' })
 })
-onBeforeUnmount(() => { password.value = ''; confirmPassword.value = '' })
+onBeforeUnmount(() => { password.value = ''; confirmPassword.value = ''; clearInterval(pendingTimer) })
 </script>
 
 <template>
@@ -136,6 +159,17 @@ onBeforeUnmount(() => { password.value = ''; confirmPassword.value = '' })
 
     <div class="account-grid">
       <div class="module-card account-card" :aria-busy="Boolean(busy) || status === 'LOADING'">
+        <div v-if="pending && status !== 'LOADING' && status !== 'ERROR'" class="pending-continuation" aria-labelledby="pending-heading">
+          <h2 id="pending-heading">恢复上次的经历与岗位选择</h2>
+          <p class="muted">登录失效时已在当前标签页暂存必要引用，有效期为 30 分钟。登录原账号后，需要再次核对资料归属与版本。</p>
+          <p v-if="!isAuthenticated" class="muted">请登录原账号。切换账号或主动退出会清除这些暂存引用。</p>
+          <div class="account-actions">
+            <button v-if="isAuthenticated && pending.ownerUserId === user?.userId" type="button" class="primary-button" :disabled="resuming || Boolean(busy)" @click="confirmPending">{{ resuming ? '正在重新核对…' : '重新核对并恢复接续入口' }}</button>
+            <button type="button" class="secondary-button" :disabled="resuming" @click="pendingContinuation.discard()">放弃本次接续</button>
+          </div>
+          <p class="field-help">此操作只恢复接续入口。生成或保存简历仍需要你单独确认。</p>
+        </div>
+        <p v-if="pendingError" class="error-message" role="alert">{{ pendingError }}</p>
         <div v-if="status === 'LOADING'" class="state-panel" role="status" aria-live="polite">
           <h2>正在确认登录状态…</h2><p class="muted">请稍候。</p>
         </div>
@@ -211,6 +245,7 @@ onBeforeUnmount(() => { password.value = ''; confirmPassword.value = '' })
 <style scoped>
 .account-grid { display: grid; grid-template-columns: minmax(0, 520px) minmax(220px, 1fr); gap: 24px; align-items: start; }
 .account-card { padding: 32px; } .journey-card { background: #eef6f3; border-color: #dceae4; }
+.pending-continuation { border-bottom: 1px solid #dceae4; padding-bottom: 22px; margin-bottom: 24px; }
 .journey-card ol { padding-left: 24px; margin: 24px 0; } .journey-card li { padding: 0 0 20px 8px; line-height: 1.6; }
 .mode-switch { display: flex; gap: 8px; padding: 5px; background: #f0f5f4; border-radius: 8px; margin-bottom: 26px; }
 .mode-switch button { flex: 1; padding: 11px; border: 0; background: transparent; color: #536f70; border-radius: 5px; }

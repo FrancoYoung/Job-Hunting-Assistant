@@ -2,6 +2,7 @@ import { computed, readonly, ref } from 'vue'
 import { ApiError, configureRequestSecurity, type CsrfToken, type RequestErrorEvent } from '@/shared/api/http'
 import { createGuestSession, getAccountCsrf, getAccountIdentity, loginAccount, logoutAccount, registerAccount } from './api/client'
 import type { AccountCredentials, AccountOperation, AuthenticationResult, CurrentActor, CurrentUser, SessionStatus } from './api/types'
+import { clearPendingContinuation, reconcilePendingContinuation, rememberExpiredOwner } from './pendingContinuation'
 
 const status = ref<SessionStatus>('LOADING')
 const user = ref<CurrentUser | null>(null)
@@ -62,6 +63,8 @@ function validUser(value: unknown): value is CurrentUser {
 }
 
 function discardIdentity(nextStatus: SessionStatus, cause?: ApiError): void {
+  if (nextStatus === 'EXPIRED') rememberExpiredOwner(user.value?.userId ?? null)
+  if (nextStatus === 'DISABLED') clearPendingContinuation()
   epoch.value += 1
   user.value = null
   guestAvailable.value = false
@@ -75,6 +78,9 @@ function discardIdentity(nextStatus: SessionStatus, cause?: ApiError): void {
 function handleRequestError(event: RequestErrorEvent): void {
   // An old response cannot sign out an account established after that request began.
   if (event.context !== epoch.value) return
+  // Explicit logout owns the identity transition. An older business request must not
+  // cancel logout or recreate reauthentication references while its request is pending.
+  if (busy.value === 'LOGOUT' && !['/api/account/csrf', '/api/account/logout'].includes(event.url)) return
   if (event.error.code === 'CSRF_INVALID') {
     resetCsrf()
     notice.value = '安全令牌已失效，请再次点击完成原操作。'
@@ -114,6 +120,8 @@ async function initialize(options: { force?: boolean } = {}): Promise<void> {
         throw new ApiError(200, 'INVALID_RESPONSE', '身份响应不符合约定，请重试。')
       }
       const nextUser = identity.kind === 'USER' ? identity.user : null
+      reconcilePendingContinuation(nextUser?.userId ?? null, remoteIdentityChanged)
+      remoteIdentityChanged = false
       const nextStatus = nextUser ? 'AUTHENTICATED' : identity.kind === 'GUEST' ? 'GUEST' : 'ANONYMOUS'
       if (user.value?.userId !== nextUser?.userId || user.value?.role !== nextUser?.role ||
         guestAvailable.value !== identity.guestAvailable) epoch.value += 1
@@ -162,6 +170,7 @@ async function authenticate(operation: 'LOGIN' | 'REGISTER', credentials: Accoun
     }
     epoch.value += 1
     user.value = result.authenticated ? result.user : null
+    if (result.authenticated) reconcilePendingContinuation(result.user.userId)
     status.value = result.authenticated ? 'AUTHENTICATED' : guestAvailable.value ? 'GUEST' : 'ANONYMOUS'
     error.value = null
     initialized = true
@@ -212,6 +221,7 @@ async function ensureGuest(): Promise<void> {
 
 async function logout(): Promise<void> {
   if (busy.value) throw new ApiError(0, 'OPERATION_PENDING', '正在处理账号操作，请稍候。')
+  clearPendingContinuation()
   busy.value = 'LOGOUT'
   notice.value = ''
   const requestEpoch = epoch.value
@@ -238,10 +248,13 @@ async function logout(): Promise<void> {
 // Broadcast only invalidation. Another tab must query the server rather than trust a user in a message.
 let channel: BroadcastChannel | null = null
 let remoteRefreshPending = false
+let remoteIdentityChanged = false
 if (typeof window !== 'undefined' && typeof BroadcastChannel !== 'undefined') {
   channel = new BroadcastChannel('job-assistant-account')
   channel.onmessage = (event: MessageEvent) => {
     if (event.data !== 'IDENTITY_CHANGED') return
+    remoteIdentityChanged = true
+    rememberExpiredOwner(null)
     discardIdentity('LOADING')
     initialized = false
     if (busy.value || initialization) remoteRefreshPending = true

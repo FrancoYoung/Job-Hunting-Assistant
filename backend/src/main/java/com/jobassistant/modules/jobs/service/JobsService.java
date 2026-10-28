@@ -6,6 +6,7 @@ import com.jobassistant.modules.jobs.api.JobTarget;
 import com.jobassistant.modules.jobs.domain.*;
 import com.jobassistant.modules.jobs.domain.JobModels.*;
 import com.jobassistant.modules.profile.api.ProfileApi;
+import com.jobassistant.shared.error.ModuleNotReadyException;
 import java.util.*;
 
 @Service
@@ -42,6 +43,7 @@ public class JobsService implements JobsApi {
             Kind kind = switch (sourceType) { case "CATALOG" -> Kind.PROFILE; case "RECRUITMENT" -> Kind.RECRUITMENT; default -> throw JobsException.invalid("目标来源不合法"); };
             var value = catalog.publicOne(kind, sourceId); target = value.value(); actual = value.revision();
             if ("EXPIRED".equals(target.status())) throw JobsException.invalid("该招聘职位已过期，请选择有效职位");
+            if ("RECHECK".equals(target.status())) throw JobsException.invalid("该职位资料已超过复核周期，请更新官方来源核验后再选择；这不代表企业已停止招聘");
         }
         if (revision != actual) throw JobsException.conflict();
         String id = UUID.nameUUIDFromBytes((owner + "|" + sourceType + "|" + sourceId + "|" + revision).getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
@@ -80,4 +82,19 @@ public class JobsService implements JobsApi {
         return Map.of("assessment", assessment, "stale", stale);
     }
     public String profileRevision() { return profiles.getConfirmedSnapshot(access.owner()).revision(); }
+    public record ProfileReadiness(String status) {}
+    /** A read-only preflight: guests must not trigger currentUser()'s authentication error. */
+    public ProfileReadiness profileReadiness() {
+        if (!access.signedIn()) return new ProfileReadiness("LOGIN_REQUIRED");
+        try {
+            var profile = profiles.getConfirmedSnapshot(access.owner());
+            if (profile == null || profile.facts() == null || profile.revision() == null || profile.revision().isBlank())
+                return new ProfileReadiness("UNAVAILABLE");
+            return new ProfileReadiness(profile.facts().stream().anyMatch(f -> f != null && f.confirmed()) ? "READY" : "EMPTY");
+        } catch (ModuleNotReadyException e) {
+            return new ProfileReadiness("NOT_READY");
+        } catch (RuntimeException e) {
+            return new ProfileReadiness("UNAVAILABLE");
+        }
+    }
 }
