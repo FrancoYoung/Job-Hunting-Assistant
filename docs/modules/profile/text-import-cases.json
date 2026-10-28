@@ -1,0 +1,38 @@
+[
+  {
+    "name": "空标记不会跨行读取",
+    "text": "姓名：\r\n邮箱：student@example.invalid\r\n电话：\r\n教育背景\r\n示例大学 软件工程本科",
+    "basics": {"name":"","phone":"","email":"student@example.invalid","city":"","confirmed":false},
+    "modules": ["EDUCATION"], "originals": ["示例大学 软件工程本科"], "warnings": 1
+  },
+  {
+    "name": "多份姓名和邮箱冲突留空",
+    "text": "姓名：虚构甲\n姓名：虚构乙\n邮箱：first@example.invalid\n电子邮箱：second@example.invalid\n课程项目\n课程选课系统\n负责前端页面。",
+    "basics": {"name":"","phone":"","email":"","city":"","confirmed":false},
+    "modules": ["PROJECT"], "originals": ["课程选课系统\n负责前端页面。"], "warnings": 3
+  },
+  {
+    "name": "相同标记去重且只提取明确城市",
+    "text": "姓名：虚构同学\n邮箱：student@example.invalid\nEmail: student@example.invalid\n现居城市：示例城市\n课程项目\n课程选课系统",
+    "basics": {"name":"虚构同学","phone":"","email":"student@example.invalid","city":"示例城市","confirmed":false},
+    "modules": ["PROJECT"], "originals": ["课程选课系统"], "warnings": 1
+  },
+  {
+    "name": "未标记内容不推断",
+    "text": "虚构同学\n示例城市\n负责前端页面。",
+    "basics": {"name":"","phone":"","email":"","city":"","confirmed":false},
+    "modules": [], "originals": [], "warnings": 2
+  },
+  {
+    "name": "回车分行和重复项目标题",
+    "text": "姓名：虚构同学\r课程项目\r选课系统\r负责前端页面。\r课程项目：\r课程图书系统\r整理需求。",
+    "basics": {"name":"虚构同学","phone":"","email":"","city":"","confirmed":false},
+    "modules": ["PROJECT","PROJECT"], "originals": ["选课系统\n负责前端页面。","课程图书系统\n整理需求。"], "warnings": 1
+  },
+  {
+    "name": "格式含糊不截断成事实",
+    "text": "姓名：邮箱：student@example.invalid\n邮箱：无效地址\n电话：请发邮件\n教育经历\n示例大学",
+    "basics": {"name":"","phone":"","email":"","city":"","confirmed":false},
+    "modules": ["EDUCATION"], "originals": ["示例大学"], "warnings": 4
+  }
+]
