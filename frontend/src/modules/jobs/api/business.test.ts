@@ -5,6 +5,43 @@ const response = (data: unknown, status = 200) => new Response(JSON.stringify({ 
 beforeEach(() => configureRequestSecurity({ getCsrfToken: async () => ({ headerName: 'X-CSRF-TOKEN', token: 'account-token' }), getContext: () => 1, onError: () => {} }))
 afterEach(() => { vi.unstubAllGlobals(); configureRequestSecurity(null) })
 describe('C 业务接口契约', () => {
+  it('官方采集使用管理员入口、所选来源和共享 CSRF 防护，运行结果按原样返回', async () => {
+    const fetch = vi.fn().mockImplementation(async () => response({ id: 'batch', value: { status: 'RUNNING' } })); vi.stubGlobal('fetch', fetch)
+    const run = await api.collectCampus(['NETEASE_INTERNS', 'LENOVO_CAMPUS'])
+    expect(run.value.status).toBe('RUNNING')
+    expect(fetch.mock.calls[0][0]).toBe('/api/jobs/admin/public-collection/runs')
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ sources: ['NETEASE_INTERNS', 'LENOVO_CAMPUS'] })
+    expect(new Headers(fetch.mock.calls[0][1].headers).get('X-CSRF-TOKEN')).toBe('account-token')
+    await api.campusSources(); await api.campusRuns()
+    expect(fetch.mock.calls.slice(1).map(call => call[0])).toEqual(['/api/jobs/admin/public-collection/sources', '/api/jobs/admin/public-collection/runs'])
+  })
+  it('推荐保留全部当前筛选条件', async () => {
+    const fetch = vi.fn().mockImplementation(async () => response([])); vi.stubGlobal('fetch', fetch)
+    const filters = { keyword: 'Java & 数据', categoryId: 'backend', city: '上海', directionId: 'java' }
+    await api.recommend('profiles', 'v2', filters)
+    expect(fetch.mock.calls[0][0]).toBe('/api/jobs/recommendations')
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ expectedProfileRevision: 'v2', ...filters })
+    await api.recommend('recruitments', 'v2', filters)
+    expect(fetch.mock.calls[1][0]).toBe('/api/jobs/recruitment-recommendations')
+    expect(JSON.parse(fetch.mock.calls[1][1].body)).toEqual({ expectedProfileRevision: 'v2', ...filters })
+  })
+  it('JD 匹配先核对档案，再选定目标并计算', async () => {
+    const fetch = vi.fn()
+      .mockResolvedValueOnce(response({ revision: 'facts-v3' }))
+      .mockResolvedValueOnce(response({ id: 'snapshot-jd', revision: 1 }))
+      .mockResolvedValueOnce(response({ value: { result: { score: 80 } } }))
+    vi.stubGlobal('fetch', fetch)
+    const result = await api.analyzeTarget('JD', 'jd-1', 4)
+    expect(fetch.mock.calls.map(call => call[0])).toEqual(['/api/jobs/profile-revision', '/api/jobs/target-snapshots', '/api/jobs/matches'])
+    expect(JSON.parse(fetch.mock.calls[1][1].body)).toEqual({ sourceType: 'JD', sourceId: 'jd-1', sourceRevision: 4 })
+    expect(JSON.parse(fetch.mock.calls[2][1].body)).toEqual({ snapshotId: 'snapshot-jd', expectedProfileRevision: 'facts-v3' })
+    expect(result.assessment.value.result.score).toBe(80)
+  })
+  it('档案不可用时不创建多余目标或显示匹配成功', async () => {
+    const fetch = vi.fn().mockResolvedValue(response(null, 503)); vi.stubGlobal('fetch', fetch)
+    await expect(api.analyzeTarget('JD', 'jd-1', 4)).rejects.toMatchObject({ status: 503 })
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
   it('筛选参数编码，默认不读取管理员列表', async () => {
     const fetch = vi.fn().mockResolvedValue(response({ items: [], total: 0, page: 1, size: 20 }))
     vi.stubGlobal('fetch', fetch)

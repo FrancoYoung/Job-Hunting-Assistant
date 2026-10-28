@@ -10,8 +10,15 @@ import org.springframework.stereotype.Component;
 public class JobsAccess {
     private final AccountApi accounts;
     public JobsAccess(AccountApi accounts) { this.accounts = accounts; }
+    public boolean signedIn() {
+        var actor = accounts.currentActor();
+        return actor != null && "USER".equals(actor.kind());
+    }
     public CurrentUser user() {
-        var user = accounts.currentUser();
+        var actor = accounts.currentActor();
+        if (actor != null && "GUEST".equals(actor.kind()))
+            throw new JobsException(403, "JOBS_LOGIN_REQUIRED", "请先登录；游客可以浏览岗位，私有 JD 和目标需要登录后保存");
+        var user = actor != null ? actor.user() : null;
         if (user == null || user.userId() == null || user.userId().isBlank())
             throw new JobsException(401, "UNAUTHENTICATED", "请登录后继续");
         return user;

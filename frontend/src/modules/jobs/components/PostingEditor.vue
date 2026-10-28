@@ -2,9 +2,10 @@
 import { ref, watch } from 'vue'
 import type { Category, Posting, Resource } from '../api/business'
 const props = defineProps<{ value: Posting; mode: 'profiles' | 'recruitments' | 'jd'; categories?: Resource<Category>[]; directions?: Resource<Posting>[]; busy: boolean }>()
-const emit = defineEmits<{ save: [value: Posting]; cancel: [] }>()
+const emit = defineEmits<{ save: [value: Posting]; cancel: []; change: [dirty: boolean] }>()
 const draft = ref<Posting>(JSON.parse(JSON.stringify(props.value)))
 watch(() => props.value, value => { draft.value = JSON.parse(JSON.stringify(value)) })
+watch(draft, value => emit('change', JSON.stringify(value) !== JSON.stringify(props.value)), { deep: true })
 function addRequirement() { draft.value.requirements.push({ id: crypto.randomUUID(), key: '', label: '', group: 'CORE', weight: 1, requiredLevel: null, sourceQuote: '', learningAdvice: '' }) }
 function submit() {
   const value: Posting = JSON.parse(JSON.stringify(draft.value))
@@ -23,7 +24,7 @@ function submit() {
       <label>有效期至<input type="date" :value="draft.validUntil?.slice(0, 10)" @input="draft.validUntil = ($event.target as HTMLInputElement).value ? ($event.target as HTMLInputElement).value + 'T23:59:59Z' : null"></label>
       <label>来源名称<input v-model="draft.source" maxlength="100"></label><label>来源网址<input type="url" v-model="draft.sourceUrl" maxlength="2000"></label>
     </template>
-    <label v-if="mode !== 'jd'">状态<select v-model="draft.status"><option value="DRAFT">草稿</option><option :value="mode === 'profiles' ? 'PUBLISHED' : 'ACTIVE'">发布</option><option value="ARCHIVED">归档</option></select></label>
+    <label v-if="mode !== 'jd'">状态<select v-model="draft.status"><option value="DRAFT">草稿</option><option :value="mode === 'profiles' ? 'PUBLISHED' : 'ACTIVE'">发布</option><option v-if="draft.status === 'RECHECK'" value="RECHECK">待重新核验</option><option value="ARCHIVED">归档</option></select></label>
     <label>主要职责<textarea v-model="draft.responsibilities" rows="3" maxlength="8000"></textarea></label>
     <div class="conditions"><label>城市要求<input v-model="draft.conditions.city" placeholder="未说明则留空"></label><label>学历要求<input v-model="draft.conditions.education" placeholder="未说明则留空"></label><label>年级要求<input v-model="draft.conditions.grade" placeholder="未说明则留空"></label></div>
     <label>JD 原文<textarea v-model="draft.rawJd" :readonly="mode === 'jd'" rows="5" maxlength="15000"></textarea></label>
