@@ -1,0 +1,133 @@
+package com.jobassistant.modules.aitools;
+
+import com.jobassistant.modules.aitools.api.CopilotModels.*;
+import com.jobassistant.modules.aitools.service.*;
+import com.jobassistant.modules.account.api.*;
+import com.jobassistant.modules.profile.api.*;
+import com.jobassistant.modules.resume.api.*;
+import org.junit.jupiter.api.*;
+import tools.jackson.databind.ObjectMapper;
+import java.util.*;
+import static org.assertj.core.api.Assertions.*;
+import static org.mockito.Mockito.*;
+import static org.mockito.ArgumentMatchers.*;
+
+/** Provider fixtures exercise orchestration; these are not live DeepSeek quality claims. */
+class CopilotWorkflowTest {
+    ObjectMapper mapper = new ObjectMapper();
+    DeepSeekClient ai = mock(DeepSeekClient.class);
+    ResumeApi resumes = mock(ResumeApi.class);
+    ProfileApi profiles = mock(ProfileApi.class);
+    AccountApi accounts = mock(AccountApi.class);
+    ChatService chat = new ChatService(ai, new FactCheckService(ai, mapper), mapper, resumes, profiles, accounts, mock(com.jobassistant.modules.jobs.api.JobsApi.class));
+    static ResumeSnapshot base() { return new ResumeSnapshot("r1", "v1", "rev1", "zh-CN", "", "", "p1",
+        List.of(new ResumeSnapshot.Section("s1", "项目", "负责前端页面开发。", List.of("f1")))); }
+    static ProfileSnapshot facts() { return new ProfileSnapshot("p", "p1", List.of(new ProfileSnapshot.Fact("f1", "project", "负责前端页面开发。", true))); }
+    static Start input() { return new Start(null, null, base(), facts(), true, true); }
+    String edit(String text) { return "{\"requirements\":[\"润色职责\"],\"conflicts\":[],\"edits\":[{\"sectionId\":\"s1\",\"content\":\"" + text + "\",\"factIds\":[\"f1\"],\"reason\":\"表达精简\"}]}"; }
+    String audit(String status, String quote) { return "{\"checks\":[{\"sectionId\":\"s1\",\"status\":\"" + status + "\",\"reason\":\"依据原文核对\",\"evidence\":[{\"factId\":\"f1\",\"quote\":\"" + quote + "\"}]}]}"; }
+    void replies(String... values) { doAnswer(new org.mockito.stubbing.Answer<tools.jackson.databind.JsonNode>() {
+        int index; public tools.jackson.databind.JsonNode answer(org.mockito.invocation.InvocationOnMock call) { return mapper.readTree(values[index++]); }
+    }).when(ai).complete(anyList()); }
+    Conversation discussed() {
+        var s = chat.start("alice", input());
+        return chat.message("alice", s.id(), new Message("m1", "润色但不增加事实"));
+    }
+    @Test void successfulLoopKeepsBaseAndIsIdempotentAndOwnerScoped() {
+        replies("{\"reply\":\"可以仅调整表达。\"}", edit("承担前端页面开发工作。"), audit("SUPPORTED", "负责前端页面开发。"));
+        var s = discussed();
+        assertThat(s.base()).isEqualTo(base());
+        assertThat(chat.message("alice", s.id(), new Message("m1", "润色但不增加事实")).messages()).hasSize(2);
+        var ended = chat.finish("alice", s.id());
+        assertThat(ended.result().status()).isEqualTo("READY");
+        assertThat(ended.result().proposal().baseRevision()).isEqualTo("rev1");
+        assertThat(ended.result().proposal().candidate().sections().getFirst().content()).isEqualTo("承担前端页面开发工作。");
+        assertThat(ended.base()).isEqualTo(base());
+        assertThat(chat.finish("alice", s.id()).taskId()).isEqualTo(ended.taskId());
+        assertThat(chat.proposal("alice", ended.taskId())).isEqualTo(ended.result().proposal());
+        assertThatThrownBy(() -> chat.get("bob", s.id())).isInstanceOf(CopilotException.class);
+        assertThatThrownBy(() -> chat.proposal("bob", ended.taskId())).isInstanceOf(CopilotException.class);
+        assertThatThrownBy(() -> chat.delete("bob", s.id())).isInstanceOf(CopilotException.class);
+        verify(ai, times(3)).complete(anyList()); verifyNoInteractions(resumes, profiles, accounts);
+    }
+    @Test void evenApprovingModelCannotSneakInVueOrNumbers() {
+        replies("{\"reply\":\"不能增加未确认事实。\"}", edit("使用 Vue 开发，效率提高 30%。"), audit("SUPPORTED", "负责前端页面开发。"));
+        var s = discussed(); var result = chat.finish("alice", s.id()).result();
+        assertThat(result.status()).isEqualTo("BLOCKED"); assertThat(result.proposal().candidate()).isNull();
+        assertThat(String.join("", result.proposal().conflicts())).contains("vue", "30%");
+    }
+    @Test void semanticConflictAndForgedQuoteAreBlocked() {
+        replies("{\"reply\":\"需核对单位。\"}", edit("担任某科技公司项目经理。"), audit("UNSUPPORTED", "担任项目经理"));
+        var s = discussed(); var result = chat.finish("alice", s.id()).result();
+        assertThat(result.status()).isEqualTo("BLOCKED");
+        assertThat(String.join("", result.proposal().conflicts())).contains("引用证据");
+    }
+    @Test void failureRetainsTurnsAndTaskIdAndRetryDoesNotDuplicate() {
+        replies("{\"reply\":\"可以润色。\"}"); var s = discussed();
+        doThrow(new CopilotException(504, "AI_TIMEOUT", "超时")).when(ai).complete(anyList());
+        assertThatThrownBy(() -> chat.finish("alice", s.id())).isInstanceOf(CopilotException.class);
+        var failed = chat.get("alice", s.id());
+        assertThat(failed.state()).isEqualTo("END_FAILED"); assertThat(failed.messages()).hasSize(2); assertThat(failed.result()).isNull();
+        replies(edit("承担前端页面开发工作。"), audit("SUPPORTED", "负责前端页面开发。"));
+        assertThat(chat.finish("alice", s.id()).taskId()).isEqualTo(failed.taskId());
+    }
+    @Test void malformedOrHallucinatedSectionsCannotBecomeCandidates() {
+        replies("{\"reply\":\"可以润色。\"}", "{\"requirements\":[\"润色\"],\"conflicts\":[],\"edits\":[{\"sectionId\":\"unknown\",\"content\":\"内容\",\"factIds\":[\"f1\"],\"reason\":\"原因\"}]}");
+        var s = discussed(); assertThatThrownBy(() -> chat.finish("alice", s.id())).isInstanceOf(CopilotException.class);
+        assertThat(chat.get("alice", s.id()).result()).isNull();
+    }
+    @Test void moduleContextUsesTrustedAccountAndRejectsStaleRevision() {
+        when(accounts.currentUser()).thenReturn(new CurrentUser("u1", "a", "USER"));
+        when(resumes.getSnapshot("r1", "v1")).thenReturn(base()); when(profiles.getConfirmedSnapshot("u1")).thenReturn(facts());
+        replies("{\"reply\":\"可以润色。\"}");
+        var s = chat.start("session", new Start("r1", "v1", null, null, false, true));
+        chat.message("session", s.id(), new Message("m1", "润色"));
+        when(resumes.getSnapshot("r1", "v1")).thenReturn(new ResumeSnapshot("r1", "v1", "rev2", "zh-CN", "", "", "p1", base().sections()));
+        assertThatThrownBy(() -> chat.finish("session", s.id())).isInstanceOfSatisfying(CopilotException.class, e -> assertThat(e.code()).isEqualTo("STALE_CONTEXT"));
+        verify(ai, times(1)).complete(anyList());
+    }
+    @Test void duplicateFactIdsAndMissingConsentAreRejectedBeforeModelCall() {
+        assertThatThrownBy(() -> chat.start("a", new Start(null, null, base(), facts(), true, false))).isInstanceOf(CopilotException.class);
+        var duplicated = new ProfileSnapshot("p", "p1", List.of(facts().facts().getFirst(), facts().facts().getFirst()));
+        assertThatThrownBy(() -> chat.start("a", new Start(null, null, base(), duplicated, true, true))).isInstanceOf(CopilotException.class);
+        verifyNoInteractions(ai);
+    }
+    @Test void independentConversationsNeverMixMessages() {
+        replies("{\"reply\":\"a回复\"}", "{\"reply\":\"b回复\"}");
+        var a = chat.start("a", input()); var b = chat.start("a", input());
+        chat.message("a", a.id(), new Message("a", "只在会话甲的秘密"));
+        chat.message("a", b.id(), new Message("b", "只在会话乙的需求"));
+        var captor = org.mockito.ArgumentCaptor.forClass(List.class); verify(ai, times(2)).complete(captor.capture());
+        assertThat(captor.getAllValues().get(1).toString()).doesNotContain("秘密", "a回复");
+    }
+    @Test void contradictoryRequirementsBlockEvenOtherwiseSupportedEdits() {
+        replies("{\"reply\":\"请澄清长度要求。\"}", edit("承担前端页面开发工作。").replace("\"conflicts\":[]", "\"conflicts\":[\"同时要求保留全文和删除全部项目内容，需澄清\"]"), audit("SUPPORTED", "负责前端页面开发。"));
+        var s = discussed(); var result = chat.finish("alice", s.id()).result();
+        assertThat(result.status()).isEqualTo("BLOCKED"); assertThat(result.proposal().candidate()).isNull();
+    }
+    @Test void endingStateCanBeReadAndConcurrentEndCannotCreateAnotherTask() throws Exception {
+        replies("{\"reply\":\"可以润色。\"}"); var s = discussed();
+        var entered = new java.util.concurrent.CountDownLatch(1); var release = new java.util.concurrent.CountDownLatch(1);
+        var calls = new java.util.concurrent.atomic.AtomicInteger();
+        doAnswer(call -> {
+            if (calls.getAndIncrement() == 0) { entered.countDown(); release.await(5, java.util.concurrent.TimeUnit.SECONDS); return mapper.readTree(edit("承担前端页面开发工作。")); }
+            return mapper.readTree(audit("SUPPORTED", "负责前端页面开发。"));
+        }).when(ai).complete(anyList());
+        var future = java.util.concurrent.CompletableFuture.supplyAsync(() -> chat.finish("alice", s.id()));
+        try {
+            assertThat(entered.await(3, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+            var running = chat.get("alice", s.id()); assertThat(running.state()).isEqualTo("ENDING");
+            assertThatThrownBy(() -> chat.finish("alice", s.id())).isInstanceOfSatisfying(CopilotException.class, e -> assertThat(e.status()).isEqualTo(409));
+            assertThatThrownBy(() -> chat.delete("alice", s.id())).isInstanceOf(CopilotException.class);
+            release.countDown();
+            assertThat(future.get(5, java.util.concurrent.TimeUnit.SECONDS).taskId()).isEqualTo(running.taskId());
+            assertThat(calls.get()).isEqualTo(2);
+        } finally { release.countDown(); }
+    }
+    @Test void publicAccountApiCannotReadLocalManualCandidate() {
+        replies("{\"reply\":\"可以润色。\"}", edit("承担前端页面开发工作。"), audit("SUPPORTED", "负责前端页面开发。"));
+        var s = discussed(); var taskId = chat.finish("alice", s.id()).taskId();
+        when(accounts.currentUser()).thenReturn(new CurrentUser("u1", "a", "USER"));
+        assertThatThrownBy(() -> chat.accountProposal(taskId)).isInstanceOfSatisfying(CopilotException.class, e -> assertThat(e.status()).isEqualTo(404));
+    }
+}

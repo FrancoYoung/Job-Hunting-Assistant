@@ -1,0 +1,129 @@
+package com.jobassistant.modules.aitools;
+
+import com.jobassistant.modules.aitools.api.ScoreModels;
+import com.jobassistant.modules.aitools.api.CopilotModels.*;
+import com.jobassistant.modules.aitools.service.*;
+import com.jobassistant.modules.account.api.*;
+import com.jobassistant.modules.profile.api.*;
+import com.jobassistant.modules.resume.api.*;
+import com.jobassistant.modules.jobs.api.*;
+import org.junit.jupiter.api.*;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import java.util.*;
+import static org.assertj.core.api.Assertions.*;
+import static org.mockito.Mockito.*;
+import static org.mockito.ArgumentMatchers.*;
+
+/** Explicit provider fixtures, not production fallback scores or live DeepSeek claims. */
+class ScoringServiceTest {
+    final ObjectMapper mapper = new ObjectMapper();
+    final DeepSeekClient ai = mock(DeepSeekClient.class);
+    final ResumeApi resumes = mock(ResumeApi.class); final ProfileApi profiles = mock(ProfileApi.class);
+    final AccountApi accounts = mock(AccountApi.class); final JobsApi jobs = mock(JobsApi.class);
+    final ChatService chat = new ChatService(ai, new FactCheckService(ai, mapper), mapper, resumes, profiles, accounts, jobs);
+    final ScoringService scoring = new ScoringService(chat, ai, jobs, mapper);
+    @BeforeEach void model() { when(ai.model()).thenReturn("deepseek-flash"); }
+    String start() { return chat.start("alice", CopilotWorkflowTest.input()).id(); }
+    static Map<String, Object> quote() { return Map.of("sectionId", "s1", "quote", "负责前端页面开发。", "factIds", List.of("f1")); }
+    static Map<String, Object> fixture(List<String> statuses) {
+        var dimensions = new ArrayList<Map<String, Object>>();
+        var codes = List.of("clarity", "structure", "evidence", "specificity");
+        for (int i = 0; i < codes.size(); i++) dimensions.add(Map.of("code", codes.get(i), "level", 4 - i, "reason", "仅依据提供内容审阅", "evidence", List.of(quote())));
+        var requirements = new ArrayList<Map<String, Object>>();
+        for (int i = 0; i < statuses.size(); i++) requirements.add(Map.of("id", "r" + (i + 1), "status", statuses.get(i), "reason", "依据简历片段及关联事实判断", "evidence", List.of(quote())));
+        return Map.of("overall", 999, "dimensions", dimensions, "requirements", requirements,
+            "suggestions", List.of(Map.of("dimension", "clarity", "sectionId", "s1", "issue", "职责描述可更简洁", "action", "仅精简已有职责表达，不添加技能或数字", "kind", "REPHRASE", "factIds", List.of("f1"))));
+    }
+    void output(List<String> statuses) { doReturn(mapper.valueToTree(fixture(statuses))).when(ai).complete(anyList()); }
+    ScoreModels.Request request(String id, JobTarget target) { return new ScoreModels.Request(id, target, true); }
+    @Test void generalScoreUsesVersionedWeightsAndNoFakeMatchingScore() {
+        output(List.of()); String id = start(); var report = scoring.score("alice", id, request("q1", null));
+        assertThat(report.overall()).isEqualTo(61); assertThat(report.dimensions()).hasSize(4);
+        assertThat(report.targetStatus()).isEqualTo("NO_TARGET"); assertThat(report.target()).isNull();
+        assertThat(report.baseVersionId()).isEqualTo("v1"); assertThat(report.baseRevision()).isEqualTo("rev1");
+        assertThat(report.profileRevision()).isEqualTo("p1"); assertThat(report.contextHash()).hasSize(64);
+        assertThat(report.dimensions().stream().mapToInt(ScoreModels.Dimension::weight).sum()).isEqualTo(100);
+        assertThat(scoring.score("alice", id, request("q1", null)).id()).isEqualTo(report.id());
+        assertThat(scoring.list("alice", id)).hasSize(1); verify(ai, times(1)).complete(anyList());
+    }
+    @Test void targetCoverageIsComputedFromCoreEvidenceWithDeterministicPartialCredit() {
+        output(List.of("FULL", "PARTIAL", "MISSING")); String id = start();
+        var target = new JobTarget("t1", "t-rev1", "前端实习", "JD", List.of("前端页面开发", "前端界面维护", "独立项目管理"), List.of("其他加分项"));
+        var report = scoring.score("alice", id, request("q1", target));
+        assertThat(report.dimensions()).hasSize(5); assertThat(report.dimensions().getLast().score()).isEqualTo(50);
+        assertThat(report.overall()).isEqualTo(59); assertThat(report.target().revision()).isEqualTo("t-rev1");
+        assertThat(report.targetStatus()).isEqualTo("EVALUATED");
+        assertThatThrownBy(() -> scoring.score("alice", id, request("q1", null))).isInstanceOf(CopilotException.class);
+    }
+    @Test void targetWithoutCoreRequirementsDoesNotInventDenominatorOrMatchScore() {
+        output(List.of()); String id = start();
+        var report = scoring.score("alice", id, request("q1", new JobTarget("t", "1", "岗位", "JD", List.of(), List.of())));
+        assertThat(report.targetStatus()).isEqualTo("NO_CORE_REQUIREMENTS"); assertThat(report.dimensions()).hasSize(4); assertThat(report.overall()).isEqualTo(61);
+    }
+    @Test void unsupportedNamedSkillCannotReceiveFullCoverageEvenIfModelSaysFull() {
+        output(List.of("FULL")); String id = start();
+        var report = scoring.score("alice", id, request("q1", new JobTarget("t", "1", "开发", "JD", List.of("熟练 Vue"), List.of())));
+        assertThat(report.requirements().getFirst().status()).isEqualTo("UNVERIFIED"); assertThat(report.dimensions().getLast().score()).isZero();
+    }
+    @Test void invalidModelLevelQuoteOrSuggestionNeverBecomesAReport() {
+        String id = start(); String raw = mapper.writeValueAsString(fixture(List.of()));
+        for (String invalid : List.of(raw.replace("\"level\":4", "\"level\":5"), raw.replace("负责前端页面开发。", "并不存在的原文"), raw.replace("\"sectionId\":\"s1\"", "\"sectionId\":\"unknown\""))) {
+            doReturn(mapper.readTree(invalid)).when(ai).complete(anyList());
+            assertThatThrownBy(() -> scoring.score("alice", id, request(UUID.randomUUID().toString(), null))).isInstanceOfSatisfying(CopilotException.class, e -> assertThat(e.code()).isEqualTo("AI_INVALID_RESPONSE"));
+        }
+        assertThat(scoring.list("alice", id)).isEmpty();
+    }
+    @Test void failureCanRetrySameRequestAndCannotAccessOtherSessions() {
+        String id = start(); doThrow(new CopilotException(504, "AI_TIMEOUT", "超时")).when(ai).complete(anyList());
+        assertThatThrownBy(() -> scoring.score("alice", id, request("q1", null))).isInstanceOf(CopilotException.class);
+        assertThat(scoring.list("alice", id)).isEmpty(); output(List.of());
+        var report = scoring.score("alice", id, request("q1", null));
+        assertThatThrownBy(() -> scoring.get("bob", report.id())).isInstanceOf(CopilotException.class);
+        assertThatThrownBy(() -> scoring.optimize("bob", report.id(), "s1", new ScoreModels.Handoff("h1"))).isInstanceOf(CopilotException.class);
+        chat.delete("alice", id);
+        assertThatThrownBy(() -> scoring.get("alice", report.id())).isInstanceOf(CopilotException.class);
+    }
+    @Test void selectedSuggestionCreatesIndependentDiscussionAndStillRunsFactGuard() {
+        output(List.of()); String id = start(); var report = scoring.score("alice", id, request("q1", null));
+        var fork = scoring.optimize("alice", report.id(), "s1", new ScoreModels.Handoff("h1"));
+        assertThat(fork.id()).isNotEqualTo(id); assertThat(fork.base()).isEqualTo(CopilotWorkflowTest.base());
+        assertThat(fork.messages()).hasSize(1); assertThat(fork.messages().getFirst().role()).isEqualTo("user");
+        assertThat(fork.messages().getFirst().content()).contains("职责描述可更简洁", "不是事实依据", "不添加未经证实");
+        assertThat(fork.scoreOrigin().scoreId()).isEqualTo(report.id()); assertThat(fork.result()).isNull();
+        assertThat(chat.get("alice", id).messages()).isEmpty();
+        assertThat(scoring.optimize("alice", report.id(), "s1", new ScoreModels.Handoff("h1")).id()).isEqualTo(fork.id());
+        var counter = new java.util.concurrent.atomic.AtomicInteger();
+        doAnswer(call -> mapper.readTree(counter.getAndIncrement() == 0 ?
+            "{\"requirements\":[\"优化职责表达\"],\"conflicts\":[],\"edits\":[{\"sectionId\":\"s1\",\"content\":\"使用 Vue 提升效率 30%。\",\"factIds\":[\"f1\"],\"reason\":\"优化\"}]}" :
+            "{\"checks\":[{\"sectionId\":\"s1\",\"status\":\"SUPPORTED\",\"reason\":\"核对\",\"evidence\":[{\"factId\":\"f1\",\"quote\":\"负责前端页面开发。\"}]}]}"))
+            .when(ai).complete(anyList());
+        var ended = chat.finish("alice", fork.id());
+        assertThat(ended.result().status()).isEqualTo("BLOCKED"); assertThat(ended.result().proposal().candidate()).isNull();
+    }
+    @Test void changedModuleTargetOrResumeInvalidatesScoreAndHandoff() {
+        var base = new ResumeSnapshot("r1", "v1", "rev1", "zh-CN", "t1", "tr1", "p1", CopilotWorkflowTest.base().sections());
+        when(accounts.currentUser()).thenReturn(new CurrentUser("u1", "a", "USER"));
+        when(resumes.getSnapshot("r1", "v1")).thenReturn(base); when(profiles.getConfirmedSnapshot("u1")).thenReturn(CopilotWorkflowTest.facts());
+        when(jobs.getTarget("t1")).thenReturn(new JobTarget("t1", "tr1", "前端", "JD", List.of("前端页面开发"), List.of()));
+        output(List.of("FULL")); String id = chat.start("alice", new Start("r1", "v1", null, null, false, true)).id();
+        var report = scoring.score("alice", id, request("q1", null));
+        var fork = scoring.optimize("alice", report.id(), "s1", new ScoreModels.Handoff("h1"));
+        when(jobs.getTarget("t1")).thenReturn(new JobTarget("t1", "tr2", "前端", "JD", List.of("前端页面开发"), List.of()));
+        assertThatThrownBy(() -> scoring.get("alice", report.id())).isInstanceOfSatisfying(CopilotException.class, e -> assertThat(e.code()).isEqualTo("STALE_SCORE"));
+        assertThatThrownBy(() -> scoring.optimize("alice", report.id(), "s1", new ScoreModels.Handoff("h1"))).isInstanceOf(CopilotException.class);
+        assertThatThrownBy(() -> chat.finish("alice", fork.id())).isInstanceOfSatisfying(CopilotException.class, e -> assertThat(e.code()).isEqualTo("STALE_SCORE"));
+        assertThatThrownBy(() -> scoring.score("alice", id, request("q2", new JobTarget("x", "1", "覆盖", "JD", List.of(), List.of())))).isInstanceOf(CopilotException.class);
+    }
+    @Test void concurrentScoringUsesOneProviderCallAndKeepsConversationUntouched() throws Exception {
+        String id = start(); var entered = new java.util.concurrent.CountDownLatch(1); var release = new java.util.concurrent.CountDownLatch(1);
+        doAnswer(call -> { entered.countDown(); release.await(4, java.util.concurrent.TimeUnit.SECONDS); return mapper.valueToTree(fixture(List.of())); }).when(ai).complete(anyList());
+        var future = java.util.concurrent.CompletableFuture.supplyAsync(() -> scoring.score("alice", id, request("q1", null)));
+        try {
+            assertThat(entered.await(3, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+            assertThatThrownBy(() -> scoring.score("alice", id, request("q1", null))).isInstanceOfSatisfying(CopilotException.class, e -> assertThat(e.code()).isEqualTo("SCORE_RUNNING"));
+            release.countDown(); assertThat(future.get(5, java.util.concurrent.TimeUnit.SECONDS).overall()).isEqualTo(61);
+            assertThat(chat.get("alice", id).messages()).isEmpty(); verify(ai, times(1)).complete(anyList());
+        } finally { release.countDown(); }
+    }
+}

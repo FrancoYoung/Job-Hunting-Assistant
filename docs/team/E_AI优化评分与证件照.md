@@ -41,6 +41,10 @@
 
 ## 验收标准
 
+2026-10-27 本地基础版进展：对话、结束提取需求、独立事实审查、候选预览和导出已在 E 实现，详见 [对话闭环说明](../modules/ai-tools/copilot.md)。DeepSeek 密钥默认留空，测试夹具不等同于真实 AI 效果验收；手动事实来源和真实模块来源严格区分。下列全量验收项仍需真实账号与 A/B/D 联调、持久化及样例验收，未因基础版完成而全部勾选。
+
+同日本地评分进展：已实现固定等级/权重的四维质量分、综合分、可选核心岗位证据覆盖、版本与目标绑定，以及单项建议带入独立对话并继续事实校验。规则与跨模块影响见 [评分说明](../modules/ai-tools/scoring.md)。真实账号、正式数据接口及实网 DeepSeek 效果仍待联调，因此 E-08/E-09 不在此直接宣称全量验收完成。
+
 - [ ] E-01 未登录不能进入 AI 对话；各用户会话、任务、评分和照片相互隔离，无法通过替换 ID 越权访问。
 - [ ] E-02 对话期间仅讨论，正式简历保持不变；用户结束后只分析本轮记录，不把其他会话内容混入。
 - [ ] E-03 多项需求可提取成清单并生成候选；相互矛盾或无法执行的要求明确标记，不能擅自选择改变事实的解释。
@@ -95,17 +99,76 @@
 |---|---|
 | `backend/src/main/java/com/jobassistant/modules/aitools/api/AiToolsApi.java` | 本模块公开 Java 接口，业务实现尚未完成 |
 | `backend/src/main/java/com/jobassistant/modules/aitools/api/ChangeProposal.java` | 跨模块数据契约，字段变更需通知调用方 |
+| `backend/src/main/java/com/jobassistant/modules/aitools/api/CopilotModels.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/aitools/api/PhotoAsset.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/aitools/api/ScoreModels.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/aitools/domain/CopilotState.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/aitools/repository/CopilotStore.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/aitools/repository/MemoryCopilotStore.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/aitools/repository/MysqlCopilotStore.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/aitools/service/AiToolsAccountAccess.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/aitools/service/AiToolsService.java` | 修改候选的公开查询接口，当前调用明确返回未实现错误 |
 | `backend/src/main/java/com/jobassistant/modules/aitools/service/ChatService.java` | 本轮会话与结束后的修改需求提取，预留业务实现位置 |
+| `backend/src/main/java/com/jobassistant/modules/aitools/service/CopilotException.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/aitools/service/DeepSeekClient.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/aitools/service/FactCheckService.java` | 生成文本与确认事实的一致性校验，预留业务实现位置 |
+| `backend/src/main/java/com/jobassistant/modules/aitools/service/HivisionPhotoClient.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/aitools/service/PhotoException.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/aitools/service/PhotoService.java` | 照片处理任务、原件与生成结果管理，预留业务实现位置 |
 | `backend/src/main/java/com/jobassistant/modules/aitools/service/ScoringService.java` | 绑定简历修订与岗位目标的评分，预留业务实现位置 |
 | `backend/src/main/java/com/jobassistant/modules/aitools/web/AiToolsController.java` | AI 优化与工具 HTTP 控制器，当前仅公开开发状态 |
+| `backend/src/main/java/com/jobassistant/modules/aitools/web/CopilotCacheFilter.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/aitools/web/CopilotController.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/aitools/web/CopilotExceptionHandler.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/aitools/web/PhotoController.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/aitools/web/PhotoExceptionHandler.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/resources/db/migration/aitools/README.md` | 本模块 SQL 迁移位置及命名规则 |
+| `backend/src/main/resources/db/migration/aitools/V202610281430005__persist_copilot_documents.sql` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/test/java/com/jobassistant/modules/aitools/AccountTestLogin.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/test/java/com/jobassistant/modules/aitools/AiToolsAccountAccessTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/test/java/com/jobassistant/modules/aitools/AiToolsHttpTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/test/java/com/jobassistant/modules/aitools/AiToolsModuleTest.java` | 本模块测试入口，保证骨架不会返回虚假业务成功 |
+| `backend/src/test/java/com/jobassistant/modules/aitools/CopilotHttpTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/test/java/com/jobassistant/modules/aitools/CopilotPersistenceTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/test/java/com/jobassistant/modules/aitools/CopilotRestrictedProfileTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/test/java/com/jobassistant/modules/aitools/CopilotStateTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/test/java/com/jobassistant/modules/aitools/CopilotWorkflowTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/test/java/com/jobassistant/modules/aitools/DeepSeekClientTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/test/java/com/jobassistant/modules/aitools/HivisionPhotoClientTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/test/java/com/jobassistant/modules/aitools/PhotoHttpTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/test/java/com/jobassistant/modules/aitools/PhotoRestrictedProfileTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/test/java/com/jobassistant/modules/aitools/PhotoServiceTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/test/java/com/jobassistant/modules/aitools/ScoringHttpTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/test/java/com/jobassistant/modules/aitools/ScoringServiceTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `docs/modules/ai-tools/README.md` | 本模块接口、示例及开发说明 |
+| `docs/modules/ai-tools/copilot.env.example` | 项目文档 |
+| `docs/modules/ai-tools/copilot.md` | 项目文档 |
+| `docs/modules/ai-tools/github-sync-20261028.md` | 项目文档 |
+| `docs/modules/ai-tools/mysql-local-verification.md` | 项目文档 |
+| `docs/modules/ai-tools/persistence.md` | 项目文档 |
+| `docs/modules/ai-tools/photo-runtime/.gitignore` | 项目文档 |
+| `docs/modules/ai-tools/photo-runtime/SOURCES.md` | 项目文档 |
+| `docs/modules/ai-tools/photo-runtime/outfit.py` | 项目文档 |
+| `docs/modules/ai-tools/photo-runtime/photo_engine.py` | 项目文档 |
+| `docs/modules/ai-tools/photo-runtime/requirements.lock.txt` | 项目文档 |
+| `docs/modules/ai-tools/photo-runtime/setup-outfit.ps1` | 项目文档 |
+| `docs/modules/ai-tools/photo-runtime/setup-photo.ps1` | 项目文档 |
+| `docs/modules/ai-tools/photo-runtime/start-photo.ps1` | 项目文档 |
+| `docs/modules/ai-tools/photo-runtime/stop-photo.ps1` | 项目文档 |
+| `docs/modules/ai-tools/photo-runtime/test_outfit.py` | 项目文档 |
+| `docs/modules/ai-tools/photo-runtime/verify-outfit.py` | 项目文档 |
+| `docs/modules/ai-tools/photo-runtime/verify-photo.py` | 项目文档 |
+| `docs/modules/ai-tools/scoring.md` | 项目文档 |
+| `docs/modules/ai-tools/verify-mysql.py` | 项目文档 |
 | `docs/team/E_AI优化评分与证件照.md` | 本成员分工、验收与文件清单 |
+| `frontend/src/modules/ai-tools/api/accountRequest.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/ai-tools/api/client.ts` | 本模块 HTTP 调用入口，业务接口由负责人补充 |
+| `frontend/src/modules/ai-tools/api/copilot.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/ai-tools/api/copilot.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/ai-tools/api/photo.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/ai-tools/api/photo.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/ai-tools/api/score.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/ai-tools/api/score.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/ai-tools/api/types.ts` | 与后端公开契约对应的类型，修改需协调调用方 |
 | `frontend/src/modules/ai-tools/components/ResumeCopilotPanel.vue` | E 维护的对话面板公开组件，D 仅接入 |
 | `frontend/src/modules/ai-tools/components/ResumeScorePanel.vue` | E 维护的评分面板公开组件，D 仅接入 |

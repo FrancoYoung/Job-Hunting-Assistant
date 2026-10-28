@@ -12,6 +12,7 @@ import java.util.List;
 public class AiToolsController {
     @GetMapping("/status")
     public ApiResponse<ModuleStatus> status() {
-        return ApiResponse.ok(new ModuleStatus("ai-tools", "E", "SCAFFOLD", List.of("AiToolsService", "ChatService", "FactCheckService", "ScoringService", "PhotoService")));
+        // Keep the shared scaffold status contract; concrete local capabilities report through their own session endpoint.
+        return ApiResponse.ok(new ModuleStatus("ai-tools", "E", "SCAFFOLD", List.of("LocalCopilot", "DeepSeekConfigurationRequired", "FactCheck", "LocalPhotos", "ResumeScoring")));
     }
 }

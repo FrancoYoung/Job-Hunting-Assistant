@@ -1,0 +1,23 @@
+package com.jobassistant.modules.aitools.api;
+
+import com.jobassistant.modules.resume.api.ResumeSnapshot;
+import com.jobassistant.modules.profile.api.ProfileSnapshot;
+import java.time.Instant;
+import java.util.List;
+
+/** E-owned local integration contracts. Formal resume writes always belong to D. */
+public final class CopilotModels {
+    private CopilotModels() { }
+    public record Start(String resumeId, String versionId, ResumeSnapshot localResume,
+                        ProfileSnapshot localFacts, Boolean localConfirmed, Boolean externalProcessingConsent) { }
+    public record Message(String requestId, String content) { }
+    public record Turn(String role, String content) { }
+    public record ConversationSummary(String id, String state, String source, Instant createdAt, Instant expiresAt, String title) { }
+    public record Evidence(String factId, String quote) { }
+    public record Check(String sectionId, String status, List<String> factIds, String reason, List<Evidence> evidence) { }
+    public record Result(String status, String source, List<String> requirements,
+                         List<Check> checks, ChangeProposal proposal) { }
+    public record Conversation(String id, String state, String source, Instant expiresAt,
+                               ResumeSnapshot base, List<Turn> messages, String taskId,
+                               Result result, String errorCode, String errorMessage, ScoreModels.Origin scoreOrigin) { }
+}

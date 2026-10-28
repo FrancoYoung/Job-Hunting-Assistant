@@ -1,1 +1,185 @@
-<template><section class="module-card"><h2>AI 对话修改</h2><p class="muted">由 E 开发对话与修改候选，D 接入预览并保存。当前未接入模型。</p><button disabled class="primary-button">待实现</button></section></template>
+<script setup lang="ts">
+import { computed, onMounted, ref, nextTick, watch } from 'vue'
+import { useAccountSession } from '@/modules/account'
+import ResumeScorePanel from './ResumeScorePanel.vue'
+import { ApiError } from '@/shared/api/http'
+import { openCopilotSession, startCopilot, getConversation, listConversations, sendCopilotMessage, endCopilot, deleteConversation,
+  type CopilotInfo, type CopilotConversation, type CopilotStart, type CopilotResult, type ConversationSummary } from '../api/copilot'
+const props = defineProps<{ resumeId?: string; versionId?: string }>()
+const emit = defineEmits<{ proposal: [value: CopilotResult] }>()
+const info = ref<CopilotInfo | null>(null), current = ref<CopilotConversation | null>(null)
+const history = ref<ConversationSummary[]>([])
+const busy = ref(false), error = ref(''), message = ref('')
+const scoringRequests = ref(0), discussion = ref<HTMLElement | null>(null)
+const source = ref<'local' | 'module'>(props.resumeId ? 'module' : 'local')
+const resumeId = ref(props.resumeId ?? ''), versionId = ref(props.versionId ?? '')
+const title = ref('项目经历'), content = ref(''), facts = ref('')
+const confirmed = ref(false), consent = ref(false)
+const storageKey = 'ai-tools.copilot.conversation'
+const account = useAccountSession()
+watch(account.epoch, () => {
+  current.value = null; message.value = ''; content.value = ''; facts.value = ''; consent.value = false; confirmed.value = false
+  pendingMessage = null; error.value = ''; sessionStorage.removeItem(storageKey)
+  history.value = []
+})
+let pendingMessage: { id: string; text: string } | null = null
+const processing = computed(() => busy.value || scoringRequests.value > 0 || ['CHATTING', 'ENDING'].includes(current.value?.state ?? ''))
+const canSend = computed(() => current.value?.state === 'OPEN' && !processing.value)
+const result = computed(() => current.value?.result)
+const statusLabel = computed(() => ({ OPEN: '讨论中', CHATTING: '正在回复', ENDING: '正在提取需求与校验', END_FAILED: '生成失败，可重试', ENDED: '本轮已结束' })[current.value?.state ?? 'OPEN'])
+async function run(action: () => Promise<void>) {
+  busy.value = true; error.value = ''
+  try { await action() } catch (e) {
+    error.value = e instanceof Error ? e.message : '请求失败，请重试。'
+    if (e instanceof ApiError && e.status === 404) { current.value = null; sessionStorage.removeItem(storageKey) }
+  } finally { busy.value = false }
+}
+async function restore() {
+  await run(async () => {
+    info.value = await openCopilotSession()
+    history.value = await listConversations()
+    const id = current.value?.id ?? sessionStorage.getItem(storageKey)
+    if (id) current.value = await getConversation(id)
+  })
+}
+onMounted(restore)
+async function selectConversation(id: string) {
+  await run(async () => {
+    current.value = await getConversation(id); pendingMessage = null; message.value = ''
+    sessionStorage.setItem(storageKey, id)
+  })
+}
+function newConversation() {
+  current.value = null; pendingMessage = null; message.value = ''; error.value = ''
+  sessionStorage.removeItem(storageKey)
+}
+async function start() {
+  await run(async () => {
+    const input: CopilotStart = { localConfirmed: confirmed.value, externalProcessingConsent: consent.value }
+    if (source.value === 'module') { input.resumeId = resumeId.value.trim(); input.versionId = versionId.value.trim() }
+    else {
+      const rows = facts.value.split('\n').map(value => value.trim()).filter(Boolean)
+      if (!content.value.trim() || !title.value.trim() || !rows.length || !confirmed.value) throw new Error('请填写当前简历、事实资料并确认已核对。')
+      const revision = crypto.randomUUID()
+      const factIds = rows.map((_, i) => `f${i + 1}`)
+      input.localFacts = { profileId: 'local-input', revision, facts: rows.map((originalText, i) => ({ factId: factIds[i]!, module: 'local', originalText, confirmed: true })) }
+      input.localResume = { resumeId: `local-${crypto.randomUUID()}`, versionId: `local-${crypto.randomUUID()}`, revision,
+        language: 'zh-CN', targetId: '', targetRevision: '', profileRevision: revision,
+        sections: [{ sectionId: 's1', title: title.value.trim(), content: content.value.trim(), factIds }] }
+    }
+    if (!consent.value) throw new Error('请先确认允许发送本轮资料至 DeepSeek。')
+    current.value = await startCopilot(input)
+    sessionStorage.setItem(storageKey, current.value.id)
+    history.value = await listConversations()
+  })
+}
+async function send() {
+  if (!current.value || !message.value.trim() || !canSend.value) return
+  if (!pendingMessage || pendingMessage.text !== message.value.trim()) pendingMessage = { id: crypto.randomUUID(), text: message.value.trim() }
+  const pending = pendingMessage
+  await run(async () => {
+    current.value = await sendCopilotMessage(current.value!.id, pending.id, pending.text)
+    pendingMessage = null; message.value = ''
+  })
+}
+async function end() {
+  if (!current.value) return
+  await run(async () => {
+    current.value = await endCopilot(current.value!.id)
+    if (current.value.result) emit('proposal', current.value.result)
+    history.value = await listConversations()
+  })
+}
+async function clear() {
+  if (!current.value) return
+  await run(async () => {
+    await deleteConversation(current.value!.id); current.value = null; pendingMessage = null
+    sessionStorage.removeItem(storageKey); message.value = ''
+    history.value = await listConversations()
+  })
+}
+async function acceptSuggestion(conversation: CopilotConversation) {
+  current.value = conversation; message.value = ''; pendingMessage = null; error.value = ''
+  sessionStorage.setItem(storageKey, conversation.id)
+  history.value = await listConversations()
+  await nextTick(); discussion.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
+function example() {
+  title.value = '课程项目（虚构联调样例）'; content.value = '在课程项目中负责前端页面开发和接口联调。'
+  facts.value = '在课程项目中负责前端页面开发。\n参与课程项目的接口联调。'
+  confirmed.value = false
+}
+function download() {
+  if (!result.value || result.value.status !== 'READY' || !result.value.proposal.candidate) return
+  const url = URL.createObjectURL(new Blob([JSON.stringify(result.value, null, 2)], { type: 'application/json' }))
+  const a = document.createElement('a'); a.href = url; a.download = `resume-proposal-${result.value.proposal.taskId}.json`; a.click(); URL.revokeObjectURL(url)
+}
+</script>
+
+<template>
+  <section class="copilot">
+    <header><div><p class="eyebrow">RESUME COPILOT · 基础版</p><h2>先讨论，再生成修改候选</h2></div><RouterLink to="/ai-tools/photo">证件照工具 →</RouterLink></header>
+    <p class="notice">登录账号内隔离 · <template v-if="info?.storageMode === 'MYSQL'">对话、评分与修改候选保存到 MySQL，保留 {{ info.retentionDays }} 天，重启后可从历史记录继续查看。</template><template v-else>当前为内存联调存储，记录保留 2 小时，重启后失效。</template>候选需交给简历工作台确认保存。</p>
+    <p v-if="info && !info.configured" class="notice warning">DeepSeek API 密钥尚未配置。可以准备资料、开启会话；发送消息和生成候选会明确提示未配置。</p>
+    <p v-else-if="info" class="provider">模型：{{ info.model }} · 服务端调用 DeepSeek</p>
+    <p v-if="error" role="alert" class="error">{{ error }}</p>
+    <details class="history">
+      <summary>历史记录（{{ history.length }}）</summary>
+      <div class="actions"><button class="secondary" :disabled="processing" @click="restore">刷新历史记录</button><button class="secondary" :disabled="processing" @click="newConversation">新建会话</button></div>
+      <p v-if="!history.length" class="muted">当前账号暂无未过期的记录。</p>
+      <ul><li v-for="item in history" :key="item.id"><button class="secondary" :disabled="processing" @click="selectConversation(item.id)">{{ item.title }} · {{ new Date(item.createdAt).toLocaleString('zh-CN') }} · {{ ({ ENDED: '已结束', END_FAILED: '可重试', OPEN: '讨论中', CHATTING: '正在回复', ENDING: '正在生成候选' } as Record<string, string>)[item.state] ?? item.state }}{{ current?.id === item.id ? '（当前）' : '' }}</button></li></ul>
+    </details>
+    <div v-if="!current" class="setup">
+      <h3>1. 准备当前简历与事实依据</h3>
+      <label>资料来源<select v-model="source" :disabled="busy"><option value="local">手动提供本地资料</option><option value="module">按 ID 从简历工作台读取</option></select></label>
+      <template v-if="source === 'local'">
+        <p class="muted">手动资料由你自行核对，不代表已通过 B 的事实库确认。基础页面支持一个段落，接口支持多个段落。</p>
+        <label>段落标题<input v-model="title" maxlength="100" :disabled="busy"></label>
+        <label>当前简历内容<textarea v-model="content" rows="5" maxlength="6000" :disabled="busy" placeholder="粘贴需要优化的当前简历段落"></textarea></label>
+        <label>事实依据（每行一条）<textarea v-model="facts" rows="5" maxlength="20000" :disabled="busy" placeholder="仅填写你能确认的技能、职责、时间和成果，不补造数字"></textarea></label>
+        <label class="check"><input v-model="confirmed" type="checkbox" :disabled="busy">我已核对上述本地事实资料</label>
+        <button type="button" class="secondary" :disabled="busy" @click="example">填入虚构联调样例</button>
+      </template>
+      <template v-else>
+        <p class="muted">依赖 A 的可信身份、B 的事实库和 D 的版本接口。接口未完成时会明确失败，不替换为示例数据。</p>
+        <label>简历 ID<input v-model="resumeId" :disabled="busy"></label><label>版本 ID<input v-model="versionId" :disabled="busy"></label>
+      </template>
+      <label class="check"><input v-model="consent" type="checkbox" :disabled="busy">允许将本轮简历、事实资料和消息发送至 DeepSeek 处理</label>
+      <button class="primary" :disabled="busy || !consent || (source === 'local' && !confirmed)" @click="start">{{ busy ? '正在开启…' : '开启本轮讨论' }}</button>
+    </div>
+    <template v-else>
+      <div class="session-bar"><span>{{ statusLabel }} · {{ current.source === 'LOCAL_USER_SUPPLIED' ? '手动核对资料' : '模块快照' }}</span><div><button class="secondary" :disabled="busy" @click="restore">刷新状态</button><button class="secondary" :disabled="processing" @click="clear">删除本轮记录</button></div></div>
+      <details><summary>本轮基准简历 · {{ current.base.revision }}</summary><article v-for="section in current.base.sections" :key="section.sectionId"><h4>{{ section.title }}</h4><p class="text">{{ section.content }}</p></article></details>
+      <ResumeScorePanel :key="current.id" :conversation="current" :configured="info?.configured" :disabled="busy || ['CHATTING', 'ENDING'].includes(current.state)" @busy="scoringRequests = Math.max(0, scoringRequests + ($event ? 1 : -1))" @optimize="acceptSuggestion" />
+      <h3 ref="discussion">2. 讨论修改需求</h3>
+      <p v-if="current.scoreOrigin" class="notice">已带入评分建议（{{ current.scoreOrigin.sectionId }}）。下面第一条消息是你选中的优化需求；可以继续讨论，也可结束生成候选，仍会进行事实校验。</p>
+      <div class="messages" aria-live="polite">
+        <p v-if="!current.messages.length" class="muted">例如：让项目描述更简洁，突出已有职责，不添加技术栈或成果数字。</p>
+        <article v-for="(turn, index) in current.messages" :key="index" :class="['turn', turn.role]"><strong>{{ turn.role === 'user' ? '你' : 'DeepSeek' }}</strong><p class="text">{{ turn.content }}</p></article>
+      </div>
+      <form @submit.prevent="send"><label>本轮消息<textarea v-model="message" rows="3" maxlength="2000" :disabled="!canSend" placeholder="描述你的修改需求；新增事实请先去经历库确认"></textarea></label><div class="actions"><button class="primary" :disabled="!canSend || !message.trim()">{{ busy ? '处理中…' : '发送消息' }}</button><button type="button" class="secondary" :disabled="processing || !current.messages.length || !['OPEN', 'END_FAILED'].includes(current.state)" @click="end">{{ current.state === 'END_FAILED' ? '重试生成候选' : '结束讨论并生成候选' }}</button></div></form>
+      <p v-if="current.errorMessage" class="error">{{ current.errorMessage }}</p>
+      <section v-if="result" class="result">
+        <h3>3. {{ result.status === 'READY' ? '候选已通过本轮一致性检查' : '候选被拦截，请先解决冲突' }}</h3>
+        <p>本轮需求</p><ul><li v-for="item in result.requirements" :key="item">{{ item }}</li></ul>
+        <p>修改清单</p><ul><li v-for="item in result.proposal.changes" :key="item">{{ item }}</li></ul>
+        <ul class="checks"><li v-for="check in result.checks" :key="check.sectionId">{{ check.sectionId }} · {{ check.status === 'SUPPORTED' ? '一致' : '未通过' }}：{{ check.reason }}<small>事实引用：{{ check.factIds.join('、') || '无有效引用' }}</small><blockquote v-for="(evidence, index) in check.evidence" :key="index">{{ evidence.factId }}：“{{ evidence.quote }}”</blockquote></li></ul>
+        <ul v-if="result.proposal.conflicts.length" class="error"><li v-for="item in result.proposal.conflicts" :key="item">{{ item }}</li></ul>
+        <div v-if="result.proposal.candidate" class="comparisons"><article v-for="section in result.proposal.candidate.sections" :key="section.sectionId"><h4>{{ section.title }}</h4><div class="comparison"><div><strong>修改前</strong><p class="text">{{ current.base.sections.find(item => item.sectionId === section.sectionId)?.content }}</p></div><div><strong>候选内容</strong><p class="text">{{ section.content }}</p></div></div></article></div>
+        <button v-if="result.status === 'READY'" class="primary" @click="download">下载候选 JSON，交给工作台确认</button>
+        <p class="muted">任务 {{ result.proposal.taskId }} · 基准版本 {{ result.proposal.baseVersionId }}。尚未保存为正式简历；一致性校验不能证明现实经历真实发生。</p>
+      </section>
+    </template>
+  </section>
+</template>
+
+<style scoped>
+.copilot { max-width: 1000px; margin: 24px auto; padding: 28px; border: 1px solid #dbe6df; border-radius: 20px; background: #fff; color: #213f32; }
+header, .session-bar, .actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.eyebrow { font-size: 11px; letter-spacing: 1.8px; color: #597d6a; } h2 { margin: 6px 0 12px; font-size: 26px; } h3 { margin-top: 28px; } h4 { margin-bottom: 8px; }
+.notice { background: #f0f6f2; padding: 14px; border-radius: 10px; font-size: 14px; line-height: 1.7; }.warning { background: #fff6e4; color: #795a20; }.muted, small, .provider { color: #66786e; font-size: 13px; line-height: 1.7; }
+label { display: block; margin: 15px 0; font-size: 14px; }input:not([type=checkbox]), textarea, select { box-sizing: border-box; display: block; width: 100%; margin-top: 8px; border: 1px solid #cbd9d0; border-radius: 8px; padding: 11px; font: inherit; color: #243d30; background: #fff; }textarea { resize: vertical; line-height: 1.7; }.check { display: flex; align-items: flex-start; gap: 8px; line-height: 1.7; }.check input { margin-top: 5px; }
+button { padding: 10px 16px; border-radius: 8px; cursor: pointer; font: inherit; font-size: 14px; }button:disabled { opacity: .5; cursor: not-allowed; }.primary { color: #fff; background: #276749; border: 1px solid #276749; }.secondary { color: #365b45; background: #fff; border: 1px solid #cbd9d0; }.session-bar { padding: 14px 0; border-bottom: 1px solid #e1e9e3; }.session-bar button { margin-left: 8px; }details { margin: 18px 0; }summary { cursor: pointer; overflow-wrap: anywhere; }
+.messages { max-height: 560px; overflow: auto; }.turn { padding: 14px 18px; border-radius: 10px; background: #f3f6f4; margin: 12px 0; }.turn.user { background: #e9f4ed; margin-left: 36px; }.text { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.8; }.text:last-child { margin-bottom: 0; }.error { color: #a12f36; overflow-wrap: anywhere; line-height: 1.7; }.result { border-top: 1px solid #dae7de; margin-top: 28px; }.checks { padding: 14px 24px; background: #f3f6f4; line-height: 1.8; }small { display: block; }.comparison { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }.comparison > div { padding: 16px; background: #f5f7f5; border-radius: 10px; }.comparisons { margin: 20px 0; }a { color: #276749; }
+@media(max-width: 640px) { .copilot { margin: 12px; padding: 18px; }h2 { font-size: 22px; }.comparison { grid-template-columns: 1fr; }.turn.user { margin-left: 12px; } }
+</style>

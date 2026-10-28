@@ -8,6 +8,8 @@
 
 ## 对外契约
 
+2026-10-27 按用户授权调整工作台的 E 组件接入：`ResumeCopilotPanel` 内已组合评分与对话，不再额外渲染独立评分占位。单项评分建议可开启独立优化会话并返回候选，使用说明见 [E 评分接口](../ai-tools/scoring.md)。未传正式简历版本时显示本地手动联调入口；此接入不代表 D 的正式读取、编辑、保存和版本管理已完成。
+
 前端从 `@/modules/resume` 引用公开类型。后端从 `com.jobassistant.modules.resume.api` 引用 `ResumeApi` 与 `ResumeSnapshot`。禁止其他模块引用 service、web 或未来的 repository。
 
 数据字段已形成初始骨架，业务开发前与调用方确认必填、空值、权限和错误码。当前契约不能当成完整业务需求。
