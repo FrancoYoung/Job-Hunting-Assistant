@@ -24,6 +24,8 @@ B/C 接续 SPI 各须恰有一个真实 Bean；不存在或重复时 A 返回 50
 
 跨文件/AI 服务调用不持长数据库事务；落库或发布最终结果前重新检查 guard。准备删除时必须阻止迟到结果重新出现。
 
+游客业务写入与异步结果发布使用 `AccountWriteGuard.requireActiveGuestForWrite(String persistedOwnerGuestId)`：在已有业务事务内锁定游客行，要求 ACTIVE、未绑定且未过期，提交前再次检查。游客绑定、退出撤销会等待此前已获锁的写入结束；绑定/撤销之后的写入被拒绝。ID 必须来自已授权资源或持久任务，方法本身不替代 `requireOwner`。涉及两种身份时统一按“USER 账号 → GUEST → 本模块资源”取锁，不能持有游客行锁后反向获取账号锁。过期、绑定、撤销为 403 `GUEST_NOT_WRITABLE`，不存在为 404。
+
 ## 3 B：ProfileContinuationParticipant
 
 当前接口：

@@ -6,7 +6,7 @@
 
 版本及工具要求参考 [Spring Boot 官方要求](https://docs.spring.io/spring-boot/system-requirements.html) 和 [Vite 官方指南](https://vite.dev/guide/)，实际依赖以已提交的构建文件和锁文件为准。Maven Wrapper 来自 Spring Initializr 官方生成项目。
 
-`local` 模式不连接数据库，用于页面和状态接口联调；`mysql` 模式读取环境变量并启用数据库与 Flyway。不要把 local 模式视为完成了数据库功能。当前只有模块状态可调用，业务接口及 AI 服务尚待实现。
+`local` 模式不连接数据库，用于页面和状态接口联调；`mysql` 模式读取环境变量并启用数据库与 Flyway。不要把 local 模式视为完成了数据库功能。A 分支已实现认证、游客、管理及接续/删除编排；其他业务的实际接入以对应模块及 [A 交接说明](modules/account/orchestration-handoff.md) 为准，不能由框架状态推断业务已完成。
 
 ## 目录和成员
 
@@ -39,15 +39,15 @@ flowchart LR
 
 | 提供方 | 当前契约文件 | 消费目的 |
 |---|---|---|
-| A | CurrentUser.java 与 AccountApi.java | 可信用户身份，未来必须从认证上下文取得 |
+| A | CurrentUser.java、CurrentActor.java、AccountApi.java 与 api/orchestration | 从服务端认证上下文取得身份、资源归属检查、写入保护及流程编排 |
 | B | ProfileSnapshot.java 与 ProfileApi.java | 确认事实、事实 ID 与档案修订 |
 | C | JobTarget.java 与 JobsApi.java | 岗位要求和目标修订 |
 | D | ResumeSnapshot.java 与 ResumeApi.java | 简历版本、内容修订、事实及目标依据 |
 | E | ChangeProposal.java 与 AiToolsApi.java | 候选内容、基准修订、修改清单及冲突 |
 
-这些是初始编译契约，不代表完整业务 API。服务默认抛出 `ModuleNotReadyException`，不返回假档案或虚假评分。实现业务时补充参数校验、资源所有者校验、完整字段和测试。用户 ID 不得仅信任前端传值。
+除 A 已实现的契约外，初始编译契约不代表完整业务 API。未实现服务抛出 `ModuleNotReadyException`，不返回假档案或虚假评分。实现业务时补充参数校验、资源所有者校验、完整字段和测试。用户 ID 不得仅信任前端传值。
 
-后端统一响应为 `{ code, message, data }`，成功使用 `OK`；未实现业务使用 HTTP 501 与 `NOT_IMPLEMENTED`。匿名访问受限路径返回 401，禁止操作返回 403。当前只开放健康检查及五个模块状态路径，CSRF 防护保留；A 完成真实认证时还需实现令牌或会话策略与前端防护接入，不能直接开放所有接口。
+后端统一响应为 `{ code, message, data }`，成功使用 `OK`；未实现业务使用 HTTP 501 与 `NOT_IMPLEMENTED`，编排缺少参加者为 503 `DEPENDENCY_NOT_READY`。匿名访问受限路径返回 401，禁止操作返回 403。A 已接入服务端会话、CSRF 和角色边界；业务模块仍须检查资源所有者和事务内可写状态。未登记路径默认拒绝。
 
 ## 避免交叉修改的具体约定
 
@@ -64,7 +64,7 @@ flowchart LR
 
 五个 Flyway 目录均已注册。迁移文件按 `VYYYYMMDDHHmmssN__description.sql` 命名，N 为 A 到 E 对应的 1 到 5，保证成员间版本不重号；同一成员仍须避免同秒重号。全局时间顺序合并后再运行迁移，不开启乱序迁移来掩盖问题。
 
-表名前缀按模块固定，已应用迁移不得回改。当前没有业务表，首次业务开发时新增。上传文件不得进入 Git，原件与派生结果的删除应分别管理。删除账号由 A 编排各模块清理接口，不能由 A 直接执行其他模块表的 SQL。
+表名前缀按模块固定，已应用迁移不得回改。A 分支已有账号、游客、接续和删除任务表，其他成员仍按各自目录新增迁移。上传文件不得进入 Git，原件与派生结果的删除应分别管理。删除账号由 A 编排各模块清理接口，不能由 A 直接执行其他模块表的 SQL。
 
 ## 文件所有权与检查
 

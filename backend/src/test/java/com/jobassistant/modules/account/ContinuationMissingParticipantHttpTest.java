@@ -83,6 +83,23 @@ class ContinuationMissingParticipantHttpTest {
         mvc.perform(post("/api/account/flow-intents").cookie(cookie).contentType("application/json").content(json.writeValueAsString(context())))
             .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("CSRF_INVALID"));
     }
+    @Test void unclaimedGuestTargetUpdateIsRejectedBeforeResolvingMissingProviders() throws Exception {
+        String guestId=jdbc.queryForObject("SELECT id FROM account_guest",String.class),intentId=UUID.randomUUID().toString();
+        store.insertIntent(new Intent(intentId,"GUEST",guestId,null,"ResumeEditorPage","GENERATE_RESUME","draft-one","r1",
+            "target-one","r1","岗位示例",1,null,Instant.now().plusSeconds(1800),Instant.now()));
+        MvcResult registered=mvc.perform(write("/api/account/register",Map.of("username","unclaimed_http_owner","password","correct horse battery staple")).cookie(cookie))
+            .andExpect(status().isCreated()).andReturn();
+        csrf((MockHttpSession)registered.getRequest().getSession(false));
+        mvc.perform(patch("/api/account/flow-intents/"+intentId+"/target").session(session).cookie(cookie).header(csrfHeader,csrfToken)
+                .contentType("application/json").content(json.writeValueAsString(Map.of("targetId","target-two","targetRevision","r2","expectedVersion",1))))
+            .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("INTENT_NOT_CLAIMED"));
+        assertThat(store.intent(intentId,false).orElseThrow().userId()).isNull();
+        assertThat(store.intent(intentId,false).orElseThrow().targetId()).isEqualTo("target-one");
+        assertThat(store.intent(intentId,false).orElseThrow().contextVersion()).isEqualTo(1);
+        assertThat(store.target(intentId,2)).isEmpty();
+        assertThat(jdbc.queryForObject("SELECT status FROM account_guest",String.class)).isEqualTo("ACTIVE");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM account_transfer_job",Integer.class)).isZero();
+    }
     @Test void bothTargetRequestsRejectVersionCoercionBeforeAnyMutation() throws Exception {
         MvcResult registered=mvc.perform(write("/api/account/register",Map.of("username","strict_version_owner","password","correct horse battery staple")))
             .andExpect(status().isCreated()).andReturn();

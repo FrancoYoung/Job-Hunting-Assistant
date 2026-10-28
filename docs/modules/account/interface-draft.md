@@ -43,6 +43,8 @@
 
 当前 routeName 仅 `ResumeEditorPage`，action 仅 `GENERATE_RESUME`。客户端不传任意 returnTo。readyRoute 仅为 `{name:"ResumeEditorPage",query:{intentId}}`，且仅 READY 时返回；恢复不生成简历或重放写请求。
 
+更新目标要求 intent 已属于当前 USER。尚未认领的游客入口先返回 409 `INTENT_NOT_CLAIMED`，不调用 C 或修改来源；必须先完成 claim。C 校验完成后，A 在锁定 intent 的事务中再次核对所有者，不能使用旧的请求授权修改已归他人的入口。
+
 Capabilities 的 profileReady/targetReady 表示各自恰有一个 SPI Bean，ready 还要求 A 持久化和事务可用；它不证明真实业务正确。缺 B/C 时创建返回 503 DEPENDENCY_NOT_READY，不保存未经验证的 intent；认领前缺参加者不消耗游客凭据。已有 transfer/target 后遇参加者缺失可以记录 BLOCKED_DEPENDENCY 并返回 503，不登出用户。
 
 P3 为同步有界调用：默认每次参加者等待 15000 ms，4 个线程、32 个排队位置，超时/拥塞为 503。HTTP 操作可能包含多个依次进行的验证调用。A 的执行租约为 60 秒，不在远端调用期间持有数据库事务；超时重试使用原操作 ID，B/C 必须实现持久幂等。A 没有 P3 定时迁移 worker。B 返回 RUNNING 表示 B 自己仍在处理，不能显示资料已完成。
@@ -124,6 +126,8 @@ StepView：`module, phase, state, attemptCount, errorCode, retryAllowed, nextRet
 | 409 | USERNAME_TAKEN | 修改注册用户名 |
 | 409 | REVISION_CONFLICT / TASK_STATE_CHANGED | 重新读取预检/版本/状态 |
 | 409 | TRANSFER_CONFLICT / PROFILE_NOT_READY | 在 B 处理冲突或等待资料就绪 |
+| 409 | INTENT_NOT_CLAIMED | 先认领当前游客接续入口，再更换岗位 |
+| 403 | GUEST_NOT_WRITABLE | 游客已绑定、撤销或过期；停止旧游客任务写入，重新查询身份 |
 | 409 | ACCOUNT_STATE_CONFLICT / DELETION_NOT_RETRYABLE | 不受理当前删除/重试，先查询状态 |
 | 410 | FLOW_INTENT_EXPIRED | 重新从合法引用建立入口；已保存资料不删除 |
 | 413 | REQUEST_TOO_LARGE | 缩小注册/登录请求 |
@@ -138,5 +142,7 @@ CSRF 过滤器可能先于角色鉴权拒绝写请求；不能把所有 403 都�
 ## 6 前端与 Java 交接
 
 前端当前公开入口：useAccountSession、startContinuation、getContinuationContext、applyContinuationResolution、updateContinuationTarget，以及公共路由守卫。startContinuation 接收已保存 draft/target 引用和修订，返回 `{intent,location}`；它不填写问卷或生成简历。当前没有 ensureAuthenticated 导出。B 的冲突界面提交 opaque resolutionToken；C 的新目标选择提交当前 contextVersion；D 用户点击继续后仍校验实际事实和目标。
+
+新增 `resumePendingContinuation()`，仅由用户显式确认恢复操作调用。当 `startContinuation` 因原 USER 会话失效而未能创建 intent 时，同标签页只暂存必要引用 30 分钟。原账号登录不会自动发出创建请求；账号页提供明确按钮。换账号、主动退出或过期会清除暂存，恢复仍由服务端重验所有者/修订。浏览器禁止存储时不假称已保存，需重新选择经历与岗位。
 
 Java 公开 SPI、元数据类型、AccountWriteGuard、签名删除上下文及事务内 sourceGuestIds 归属闭包查询按 [orchestration-handoff.md](./orchestration-handoff.md) 接入。未完成的真实参加者不得注册为 ready 来制造可用状态；不能用样例或 fixture 代替真实联调。
