@@ -1,0 +1,40 @@
+{
+  "stage": "P6",
+  "phase": "storage-down",
+  "runId": "20261029T032451Z-d062dc42",
+  "startedAt": "2026-10-29T03:28:07.709865+00:00",
+  "scope": "Real A/C/D, MySQL, process/database lifecycle and XeLaTeX; B/E/model unavailable; synthetic data only",
+  "passed": true,
+  "checks": [
+    {
+      "id": "restart-stage-completed",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "real-java-backend-process",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "database-outage-save-fails-closed",
+      "kind": "http",
+      "expectedStatus": 503,
+      "expectedCode": "ACCOUNT_STORAGE_UNAVAILABLE",
+      "actualStatus": 503,
+      "actualCode": "ACCOUNT_STORAGE_UNAVAILABLE",
+      "passed": true
+    },
+    {
+      "id": "database-outage-read-fails-closed",
+      "kind": "http",
+      "expectedStatus": 503,
+      "expectedCode": "ACCOUNT_STORAGE_UNAVAILABLE",
+      "actualStatus": 503,
+      "actualCode": "ACCOUNT_STORAGE_UNAVAILABLE",
+      "passed": true
+    }
+  ],
+  "backendProcessId": 80161,
+  "finishedAt": "2026-10-29T03:28:09.750810+00:00"
+}

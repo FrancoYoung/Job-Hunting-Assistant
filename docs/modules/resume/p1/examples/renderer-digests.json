@@ -1,0 +1,10 @@
+{
+  "missing-glyph.json": "866f23af193dd2f1d65323c9c4472923840286c0031915886aea71caed789afc",
+  "mixed-long-links.json": "86ac9323605abb638d572c7485df09145368eeb0ddfd0522c3f6b4e91cef23b2",
+  "near-capacity.json": "0f934d7082246f21bab5ef09d0d4edbb032a1fef21db8dd41951f5a276aa6b01",
+  "near-overflow.json": "8ab1d0c5ef9670093bb28e1a926748bd2f706912e5e22655191093eafd08a7a3",
+  "overflow.json": "b333e4ff8553def337af6f5d479f4fde0a27c4c9fc829922c5602db66ceec586",
+  "special-characters.json": "39e9ec42eb8e467714123d97386dc018ef378ad65757fccf3e32112322ed43de",
+  "standard.json": "57136799f1547766d033689cd0194678c26ff77d71ba3b6469ae05f896b2e7e7",
+  "with-photo.json": "c33f45fb490a11d8bbc1a43754ec0b6967070f7ec95cabfed9a895e33de713b8"
+}

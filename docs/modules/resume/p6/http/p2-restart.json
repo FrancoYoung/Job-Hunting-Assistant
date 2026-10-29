@@ -1,0 +1,246 @@
+{
+  "stage": "P2",
+  "phase": "restart-check",
+  "runId": "20261029T032540Z-06ff964a",
+  "startedAt": "2026-10-29T03:27:43.201934+00:00",
+  "scope": "real loopback HTTP with real account/CSRF and fictional resume data",
+  "passed": true,
+  "checks": [
+    {
+      "id": "previous-run-completed",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "fresh-login-after-operator-restart-csrf-before",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "fresh-login-after-operator-restart-csrf-before-shape",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "fresh-login-after-operator-restart",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "fresh-login-after-operator-restart-identity",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "fresh-login-after-operator-restart-csrf-after",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "fresh-login-after-operator-restart-csrf-after-shape",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "read-after-operator-restart",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "read-after-operator-restart-shape",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "entire-saved-state-survives",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "title-version-revision-survive",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "versions-after-operator-restart",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "version-history-survives",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "historical-revision-after-restart-1",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "historical-content-survives-1",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "historical-revision-after-restart-2",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "historical-content-survives-2",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "only-expected-resume-remains",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "cleanup-restart-resume-before",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "cleanup-restart-resume-before-shape",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "cleanup-restart-resume",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "cleanup-restart-resume-repeat",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "cleanup-restart-resume-repeat-receipt",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "cleanup-restart-resume-absent",
+      "kind": "http",
+      "expectedStatus": 404,
+      "expectedCode": "RESOURCE_NOT_FOUND",
+      "actualStatus": 404,
+      "actualCode": "RESOURCE_NOT_FOUND",
+      "passed": true
+    },
+    {
+      "id": "owner-list-after-cleanup",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "owner-cleaned",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "other-login-after-restart-csrf-before",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "other-login-after-restart-csrf-before-shape",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "other-login-after-restart",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "other-login-after-restart-identity",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "other-login-after-restart-csrf-after",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "other-login-after-restart-csrf-after-shape",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "other-list-after-cleanup",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "other-cleaned",
+      "kind": "assertion",
+      "passed": true
+    }
+  ],
+  "restartEvidence": "Backend process restart is performed and evidenced by the operator.",
+  "finishedAt": "2026-10-29T03:27:43.296267+00:00"
+}

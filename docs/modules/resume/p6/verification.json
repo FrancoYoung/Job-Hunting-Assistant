@@ -1,0 +1,169 @@
+{
+  "stage": "P6",
+  "date": "2026-10-29",
+  "scope": "D resume module; Chinese-first A4 single-page; fictional acceptance data",
+  "status": "D_IMPLEMENTATION_AND_EXECUTABLE_ACCEPTANCE_COMPLETE_REAL_INTEGRATION_PENDING",
+  "executableAcceptancePassed": true,
+  "fullP6ExitPassed": false,
+  "branch": "codex/d-resume-p0",
+  "baseCommit": "ec6b1b04a84d888cd7f6dc540774d93ab80df5f9",
+  "commitOrPushPerformed": false,
+  "fixes": [
+    "Recover uncertain saves with the original operation before saving later input",
+    "Advance outbox scans beyond frozen owners without bypassing account write guards",
+    "Reject non-candidate tasks in candidate abandon"
+  ],
+  "checks": {
+    "backend": {
+      "tests": 469,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "realMysqlEnabled": true,
+      "realPdfEnabled": true,
+      "report": "build-verification.json"
+    },
+    "frontend": {
+      "files": 23,
+      "tests": 161,
+      "failed": 0,
+      "buildPassed": true,
+      "report": "build-verification.json"
+    },
+    "http": {
+      "checks": 713,
+      "httpEnvelopeChecks": 393,
+      "successfulSuites": 9,
+      "report": "http-verification.json",
+      "transientRecoveryFailureSeparatelyRetained": true
+    },
+    "browser": {
+      "checks": 16,
+      "passed": true,
+      "mockedBusinessResponses": false,
+      "transportFaultsInjected": true,
+      "pageErrors": 0,
+      "report": "browser-verification.json"
+    },
+    "layout": {
+      "checks": 2,
+      "passed": true,
+      "report": "layout-verification.json"
+    },
+    "pdf": {
+      "files": 12,
+      "allA4SinglePage": true,
+      "allEmbeddedUnicodeFonts": true,
+      "allRenderedAndVisuallyInspected": true,
+      "report": "pdf-verification.json"
+    },
+    "engineering": {
+      "passed": true,
+      "report": "handoff-verification.json"
+    }
+  },
+  "realIntegration": {
+    "aAuthenticationAndAdminPrivacyVerified": true,
+    "cPrivateJobSnapshotsVerified": true,
+    "cTargetCount": 2,
+    "cOldSnapshotStableAfterSourceUpdate": true,
+    "dManualWorkflowAndPdfVerified": true,
+    "backendProcessRestartVerified": true,
+    "backendPidBefore": 60397,
+    "backendPidAfter": 80161,
+    "mysqlStopStartVerified": true,
+    "backendPidUnchangedAcrossMysqlRecovery": true,
+    "profileBConfirmedFactsReady": false,
+    "eV1ProvidersReady": false,
+    "modelConfiguredInAcceptanceRuntime": false,
+    "realFirstGenerationVerified": false,
+    "realECandidateScorePhotoSuccessVerified": false,
+    "fullAccountDeletionVerified": false
+  },
+  "cleanup": {
+    "backend": {
+      "pid": 80161,
+      "stopped": true
+    },
+    "vite": {
+      "pid": 60930,
+      "stopped": true
+    },
+    "ports": {
+      "3307": "closed",
+      "18083": "closed",
+      "5175": "closed"
+    },
+    "temporaryJobDirectories": {
+      ".cache/resume-p1/runtime/jobs": 0,
+      ".cache/resume-p3/bridge": 0
+    },
+    "mysql": {
+      "stopped": true,
+      "serverUuid": "73320fd0-d2be-11f1-95d1-932d273bb2cd",
+      "dataFilesPreserved": true
+    },
+    "databaseCounts": {
+      "migrations": 12,
+      "active_documents": 0,
+      "versions": 0,
+      "revisions": 0,
+      "exports": 0,
+      "generation": 0,
+      "ai_requests": 0,
+      "outbox": 0,
+      "photos": 0,
+      "task_payloads": 0,
+      "document_tombstones": 33,
+      "operations": 140
+    },
+    "databaseUuid": "73320fd0-d2be-11f1-95d1-932d273bb2cd",
+    "retainedCRecords": {
+      "fictionalJds": 2,
+      "targetSnapshots": 2,
+      "ownerDisabled": true,
+      "reason": "No public item deletion HTTP and full account deletion participants missing; no direct C-table cleanup"
+    },
+    "fictionalAccountRecordsRetained": true,
+    "privateCredentialsAndStateOnlyInIgnoredCache": true,
+    "normalBackendTargetRestored": true
+  },
+  "remainingRequiredWork": [
+    "B complete confirmed-fact provider and real history mutation checks",
+    "E complete v1 fact validation, candidate/dialogue, score binding, stable notification and trusted photo-byte providers",
+    "Authorized configured model run and factual/target-specific quality acceptance",
+    "B/C/E signed account-deletion participants and complete deletion rehearsal",
+    "Target deployment OS isolation/resource limits and cross-member interface review"
+  ],
+  "deferredByScope": [
+    "Independent English resume generation and bilingual consistency",
+    "Multi-page output"
+  ],
+  "evidenceNotes": [
+    "Whole-repository unit/integration counts are not all D-only requirements.",
+    "D provider tests use explicit test doubles; real MySQL/PDF does not mean real B/E/model integration.",
+    "HTTP 393 counts structured envelope checks, not all network requests.",
+    "Browser dropped one real committed response and delayed another without replacing business payloads.",
+    "Initial database recovery login 503 is retained separately, excluded from successful checks; bounded authenticated readiness then passed on the same backend process.",
+    "All 12 PDFs are actual current-run XeLaTeX outputs from fictional data; three photo samples use synthetic fixtures, not real E portraits.",
+    "Final verifier import suppresses generated bytecode; one P6-created .pyc was removed from the prior-stage directory before handoff."
+  ],
+  "deliverables": {
+    "record": "../P6-真实联调与交付验收记录.md",
+    "matrix": "matrix.md",
+    "runbook": "runbook.md",
+    "dependencies": "dependencies.md",
+    "mergeNotes": "merge-notes.md",
+    "releaseVerifier": "verify-release.py",
+    "browserVerifier": "verify-browser.mjs",
+    "layoutVerifier": "verify-layout.py"
+  },
+  "evidenceSha256": {
+    "build-verification.json": "3c3aaa43219362367d93650bfff8dc78fcd1a1786766814fdc3b883a86a5f5c9",
+    "http-verification.json": "1f18bd4bf209d47c01216b91d1c608016aea5c18e45dd3594909d69860c3a65e",
+    "browser-verification.json": "8eaf551a774e60913fa74c23615396dc85e2b12a38d453ce24ac2c0fb48b1dba",
+    "layout-verification.json": "28f8ad2da86e5241776af65317f58569445b088d29fd8e20597c7cdd18768cc0",
+    "pdf-verification.json": "3ddee7c3a4d2daf380829505c8acec9c3110b73e2879a9398bef73c5dc419c73",
+    "handoff-verification.json": "2dd0cba9b27bc3c09e520fcfd1467997336ab514c64a07eec03665402ce43902"
+  }
+}

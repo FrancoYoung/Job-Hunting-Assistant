@@ -1,0 +1,78 @@
+{
+  "stage": "P6",
+  "passed": true,
+  "checks": 713,
+  "suites": [
+    {
+      "name": "p6-prepare",
+      "checks": 84,
+      "passed": true,
+      "report": "http/p6-prepare.json",
+      "httpEnvelopeChecks": 50
+    },
+    {
+      "name": "p6-restarted",
+      "checks": 60,
+      "passed": true,
+      "report": "http/p6-restarted.json",
+      "httpEnvelopeChecks": 34
+    },
+    {
+      "name": "p6-storage-down",
+      "checks": 4,
+      "passed": true,
+      "report": "http/p6-storage-down.json",
+      "httpEnvelopeChecks": 2
+    },
+    {
+      "name": "p6-recovered",
+      "checks": 63,
+      "passed": true,
+      "report": "http/p6-recovered.json",
+      "httpEnvelopeChecks": 26
+    },
+    {
+      "name": "p2-run",
+      "checks": 122,
+      "passed": true,
+      "report": "http/p2-run.json",
+      "httpEnvelopeChecks": 71
+    },
+    {
+      "name": "p2-restart",
+      "checks": 34,
+      "passed": true,
+      "report": "http/p2-restart.json",
+      "httpEnvelopeChecks": 16
+    },
+    {
+      "name": "p3-exports",
+      "checks": 206,
+      "passed": true,
+      "report": "http/p3-exports.json",
+      "httpEnvelopeChecks": 81
+    },
+    {
+      "name": "p4-unavailable",
+      "checks": 48,
+      "passed": true,
+      "report": "http/p4-unavailable.json",
+      "httpEnvelopeChecks": 35
+    },
+    {
+      "name": "p5-unavailable",
+      "checks": 92,
+      "passed": true,
+      "report": "http/p5-unavailable.json",
+      "httpEnvelopeChecks": 78
+    }
+  ],
+  "initialRecoveryProbe": {
+    "observed": "503 ACCOUNT_STORAGE_UNAVAILABLE while Hikari replaced closed connections",
+    "excludedFromPassedChecks": true,
+    "report": "http/p6-recovery-initial-transient.json",
+    "resolution": "bounded authenticated read readiness, then full recovered phase passed on same backend PID"
+  },
+  "httpEnvelopeChecks": 393,
+  "countScope": "Structured HTTP envelope checks only; successful PDF byte requests are checked separately and are not included in this count."
+}

@@ -1,0 +1,94 @@
+{
+  "ownerUserId": "fictional-student-01",
+  "resumeId": "fictional-manual-resume-01",
+  "versionId": "version-01",
+  "revision": "revision-03",
+  "document": {
+    "schemaVersion": "resume.v1",
+    "language": "zh-CN",
+    "header": {
+      "name": "林知远",
+      "headline": "手工填写简历｜尚未关联事实档案与岗位",
+      "contacts": [
+        {
+          "label": "邮箱",
+          "value": "lin.zhiyuan@example.com",
+          "url": "mailto:lin.zhiyuan@example.com"
+        },
+        {
+          "label": "项目",
+          "value": "example.com/portfolio",
+          "url": "https://example.com/portfolio"
+        }
+      ]
+    },
+    "sections": [
+      {
+        "sectionId": "education",
+        "title": "教育背景",
+        "entries": [
+          {
+            "entryId": "education-01",
+            "title": "江城工程大学（虚构）",
+            "subtitle": "软件工程 本科",
+            "period": "2023.09—2027.06（预计）",
+            "bullets": [
+              {
+                "text": "软件工程专业，2023年入学，预计2027年毕业。",
+                "factIds": [],
+                "verification": "MANUAL_UNVERIFIED"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "sectionId": "projects",
+        "title": "项目经历",
+        "entries": [
+          {
+            "entryId": "project-01",
+            "title": "校园图书预约系统（课程项目）",
+            "subtitle": "前端开发与接口联调",
+            "period": null,
+            "bullets": [
+              {
+                "text": "使用 Vue 3 完成预约表单，与 Spring Boot 接口联调，处理输入校验和错误提示。",
+                "factIds": [],
+                "verification": "MANUAL_UNVERIFIED"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "sectionId": "skills",
+        "title": "技术能力",
+        "entries": [
+          {
+            "entryId": "skills-01",
+            "title": "编程与测试",
+            "subtitle": null,
+            "period": null,
+            "bullets": [
+              {
+                "text": "学习过 Java、TypeScript、MySQL，能够编写基础单元测试。",
+                "factIds": [],
+                "verification": "MANUAL_UNVERIFIED"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "layout": {
+      "templateId": "classic-cn-a4-v1",
+      "fontSizePt": 10.5,
+      "marginMm": 16,
+      "lineHeight": 1.15,
+      "sectionGapPt": 6
+    },
+    "photo": null
+  },
+  "basis": null
+}

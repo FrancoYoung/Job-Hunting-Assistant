@@ -1,0 +1,28 @@
+{
+  "code": "OK",
+  "message": "虚构契约样例，不代表 B 已实现",
+  "data": {
+    "profileId": "fictional-profile-01",
+    "revision": "profile-r3",
+    "facts": [
+      {
+        "factId": "fact-education",
+        "module": "education",
+        "originalText": "林知远就读于虚构的江城工程大学软件工程专业，2023年入学，预计2027年毕业。",
+        "confirmed": true
+      },
+      {
+        "factId": "fact-project",
+        "module": "projects",
+        "originalText": "林知远在课程项目校园图书预约系统中负责 Vue 3 前端表单与 Spring Boot 接口联调，编写输入校验和错误提示。",
+        "confirmed": true
+      },
+      {
+        "factId": "fact-skills",
+        "module": "skills",
+        "originalText": "林知远学习过 Java、TypeScript、MySQL，能够编写基础单元测试。",
+        "confirmed": true
+      }
+    ]
+  }
+}

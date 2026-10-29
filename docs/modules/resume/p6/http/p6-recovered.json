@@ -1,0 +1,454 @@
+{
+  "stage": "P6",
+  "phase": "recovered",
+  "runId": "20261029T032451Z-d062dc42",
+  "startedAt": "2026-10-29T03:30:03.466892+00:00",
+  "scope": "Real A/C/D, MySQL, process/database lifecycle and XeLaTeX; B/E/model unavailable; synthetic data only",
+  "passed": true,
+  "checks": [
+    {
+      "id": "outage-stage-completed",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "real-java-backend-process",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "authenticated-storage-recovered-1",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "owner-login-csrf-before",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "owner-login-csrf-before-shape",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "owner-login",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "owner-login-identity",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "owner-login-csrf-after",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "owner-login-csrf-after-shape",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "other-login-csrf-before",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "other-login-csrf-before-shape",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "other-login",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "other-login-identity",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "other-login-csrf-after",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "other-login-csrf-after-shape",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "admin-csrf-before",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "admin-csrf-before-shape",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "admin-login",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "real-administrator-identity",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "admin-csrf-after",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "admin-csrf-after-shape",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "content-after-database-recovery",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "failed-write-did-not-change-content",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "old-pdf-after-database-recovery-status-type",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "old-pdf-after-database-recovery-valid-bounded-pdf",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "old-pdf-after-database-recovery-private-no-store",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "old-pdf-after-database-recovery-no-sniff",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "database-outage-did-not-rewrite-pdf",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "retry-write-after-database-recovery",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "retry-write-only-once",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "fault-retry-is-idempotent",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "versions-after-recovery",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "manual-retry-did-not-add-version",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "new-export-after-database-recovery",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "new-export-after-database-recovery-snapshot-identity",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "new-export-after-database-recovery-poll-1",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "new-export-after-database-recovery-poll-2",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "new-export-after-database-recovery-poll-3",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "new-export-after-database-recovery-final-identity",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "new-export-after-database-recovery-final-identity-pdf-digest",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "new-export-after-database-recovery-expected-final-state",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "new-pdf-after-database-recovery-status-type",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "new-pdf-after-database-recovery-valid-bounded-pdf",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "new-pdf-after-database-recovery-private-no-store",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "new-pdf-after-database-recovery-no-sniff",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "compiler-coordinator-recovers-without-app-restart",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "p6-database-recovered-one-page",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "p6-database-recovered-a4",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "p6-database-recovered-full-unicode-text",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "p6-database-recovered-explicit-unicode-maps",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "p6-database-recovered-links-match",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "p6-database-recovered-independent-poppler-text",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "cleanup-owned-resume-before",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "cleanup-owned-resume-before-shape",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "cleanup-owned-resume",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "cleanup-owned-resume-repeat",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "cleanup-owned-resume-repeat-receipt",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "cleanup-owned-resume-absent",
+      "kind": "http",
+      "expectedStatus": 404,
+      "expectedCode": "RESOURCE_NOT_FOUND",
+      "actualStatus": 404,
+      "actualCode": "RESOURCE_NOT_FOUND",
+      "passed": true
+    },
+    {
+      "id": "deleted-pdf-unavailable",
+      "kind": "http",
+      "expectedStatus": 404,
+      "expectedCode": "RESOURCE_NOT_FOUND",
+      "actualStatus": 404,
+      "actualCode": "RESOURCE_NOT_FOUND",
+      "passed": true
+    },
+    {
+      "id": "deleted-pdf-unavailable-no-pdf-bytes",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "find-only-fixture-owner",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "disable-fixture-with-retained-c-data",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "disabled-fixture-cannot-read-retained-target",
+      "kind": "http",
+      "expectedStatus": 403,
+      "expectedCode": "ACCOUNT_DISABLED",
+      "actualStatus": 403,
+      "actualCode": "ACCOUNT_DISABLED",
+      "passed": true
+    }
+  ],
+  "backendProcessId": 80161,
+  "artifacts": [
+    {
+      "sample": "p6-database-recovered",
+      "pdf": "../artifacts/database-recovered.pdf",
+      "png": "../artifacts/database-recovered.png",
+      "sha256": "093f3bf8134c7f7e3a33607b42e9acad6be5d236562e15fc1ad5c5a8a6d3c67b",
+      "pages": 1,
+      "widthPt": 595.28,
+      "heightPt": 841.89,
+      "pypdfVersion": "6.14.2"
+    }
+  ],
+  "cleanup": {
+    "resumeDeleted": true,
+    "privatePdfRemoved": true,
+    "fixtureOwnerDisabled": true,
+    "retainedSyntheticCRecords": {
+      "jd": 2,
+      "targetSnapshot": 2
+    },
+    "reason": "No C per-resource HTTP deletion; A full deletion participants incomplete. No cross-module SQL used."
+  },
+  "finishedAt": "2026-10-29T03:30:05.917343+00:00",
+  "publicationNote": "Artifact links adjusted for this public copy; original run report remains in .cache."
+}

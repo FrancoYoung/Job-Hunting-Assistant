@@ -1,0 +1,144 @@
+{
+  "stage": "P5",
+  "date": "2026-10-29",
+  "status": "模块测试通过；待真实联调",
+  "moduleAcceptancePassed": true,
+  "p5ExitCriteriaMet": false,
+  "realEConversationVerified": false,
+  "realEScoreVerified": false,
+  "realEPhotoVerified": false,
+  "scope": "D v1 protocols, candidate/score/outbox/photo implementation; fixtures for E; real MySQL, synthetic PNG XeLaTeX; real HTTP/browser unavailable-provider paths and manual PDF",
+  "database": {
+    "product": "MySQL",
+    "version": "8.4.13",
+    "schema": "job_assistant_resume_p2",
+    "migrations": 12,
+    "resumeTables": 10
+  },
+  "backend": {
+    "tests": 467,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "newP5Tests": 73,
+    "aiCollaborationMysql": 18,
+    "aiController": 5,
+    "aiCallGate": 3,
+    "photoMysql": 23,
+    "photoBytes": 9,
+    "photoController": 4,
+    "photoService": 3,
+    "photoCallGate": 5,
+    "accountDeletionNew": 2,
+    "realXeLaTex": 6,
+    "jarSha256": "6e2f6931e7f2d75d580b5ea5bc18a3803c8582488518a03855560b21bb9d12ce"
+  },
+  "frontend": {
+    "tests": 159,
+    "testFiles": 23,
+    "newP5Tests": 34,
+    "build": "passed",
+    "typecheck": "passed"
+  },
+  "http": {
+    "passed": true,
+    "checks": 92,
+    "requests": 78,
+    "report": "http-verification.json"
+  },
+  "photoPdf": {
+    "samples": "synthetic only: solid-color PNG and P1 synthetic portrait",
+    "reports": "pdf-verification.json",
+    "pdfs": 3,
+    "a4SinglePage": true,
+    "imageObjects": [
+      1,
+      0,
+      1
+    ],
+    "visualReview": "passed"
+  },
+  "blockers": [
+    "E public API lacks full v1 candidate and validation envelope; no production ResumeAiProvider",
+    "E legacy UI cannot bind full document/revision/target/evidence; legacy components remain unmounted",
+    "E lacks public trusted immutable photo-byte read and saved-notification API; no production ResumePhotoProvider",
+    "P4 B confirmed-fact and real model dependencies remain pending"
+  ],
+  "pendingRealAcceptance": [
+    "E multi-turn conversation and compatible public components",
+    "full-field fact validation and correct-context scoring",
+    "idempotent real saved notification delivery/recovery",
+    "real saved-photo choice/ownership/bytes and one-page integration"
+  ],
+  "artifacts": {
+    "applied-photo.pdf": "86c98e87a1fc770ada9771cff0595788b25d44e5aa5cb97c9476605f4d087fc6",
+    "applied-photo.png": "585bd8cf197ea93c04f2e67736d1aabd8be6d9f888ad33c83522d6f0049f69bd",
+    "05-photo-unavailable.png": "21999e7086fee01d41c214cedeaa55c6f16f22360ca807245ef6500ca24d2281",
+    "01-generation-unavailable.png": "80b9e8e8f0f780fbe894e108ee7293b3278ba1d58624f93a1434db77122a280c",
+    "manual-regression.png": "b7f3d5f2aa150e0a91ac0522f9a9d8e455642983ba73ee045d2a997eef059b53",
+    "03-manual-pdf-ready.png": "8b0237394b8b807836f39bbd08f906434f8af4feb94d5bcc9eb5a6241e0a45ea",
+    "manual-regression.pdf": "840fda8b7323ed270206338c795e427fdb3b91953352b9d0ff9a6b4a32e9cbe8",
+    "removed-photo.pdf": "8e6176d384aeb5e8887e2b8befa20fd8a53ad39dc3494ae6d4a6be70d55ea618",
+    "removed-photo.png": "7083325029168091c1480195006b17f40286c8808e277cb8dbf09379ee9e0f93",
+    "synthetic-portrait.png": "29571c64006971e30b8066fa0dc48d6d40a8ff808a26fed75ad8a389e893cccb",
+    "synthetic-portrait.pdf": "42c85029b418def95cfb0e756e28086b564481923d76d07135f2c5bc9b6f1582",
+    "02-manual-input-retained.png": "fd2cbfe665fd9a2ab2481e7917255b717bd42348c385ea8f06ce91405fb4095f",
+    "04-ai-unavailable.png": "61620f83ebfc2e75fcf2718c6bc706acda9a7c7426e5dd64c225694c864f3e29"
+  },
+  "browser": {
+    "passed": true,
+    "scenarios": 8,
+    "mockedRequests": false,
+    "generationPosts": 0,
+    "aiMutationRequests": 0,
+    "legacyAiRequests": 0,
+    "pageErrors": 0,
+    "nonBusinessConsole404": "/favicon.ico",
+    "report": "browser-verification.json"
+  },
+  "manualPdf": {
+    "bytes": 20948,
+    "sha256": "840fda8b7323ed270206338c795e427fdb3b91953352b9d0ff9a6b4a32e9cbe8",
+    "matchesAuthenticatedPreview": true,
+    "pages": 1,
+    "pageSizePt": [
+      595.28,
+      841.89
+    ],
+    "visualReview": "passed"
+  },
+  "cleanup": {
+    "backendStopped": true,
+    "viteStopped": true,
+    "mysqlStopped": true,
+    "testResumesDeleted": true,
+    "remainingActiveDocuments": 0,
+    "remainingVersions": 0,
+    "remainingRevisions": 0,
+    "remainingExports": 0,
+    "remainingGenerations": 0,
+    "remainingAiRequests": 0,
+    "remainingAiOutbox": 0,
+    "remainingPhotoSnapshots": 0,
+    "generatedTargetRestoredToDirectory": true,
+    "temporaryJobDirectories": {
+      ".cache/resume-p3/bridge": 0,
+      ".cache/resume-p1/runtime/jobs": 0
+    }
+  },
+  "engineeringChecks": {
+    "ownershipInventory": "passed",
+    "ownershipFiles": 576,
+    "memberDScope": "passed",
+    "p5ChangedOrAddedFiles": 76,
+    "outsideDChanges": 0,
+    "moduleBoundaries": "passed",
+    "toolingTests": 4,
+    "gitDiffCheck": "passed",
+    "p1SourcesAndAppliedMigrations": "unchanged",
+    "changedFilesIncludingP0ToP5": 228,
+    "localDocumentationLinks": "passed",
+    "localLinksChecked": 101,
+    "artifactHashes": "passed"
+  }
+}

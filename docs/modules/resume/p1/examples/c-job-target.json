@@ -1,0 +1,17 @@
+{
+  "code": "OK",
+  "message": "虚构契约样例，未调用真实 C",
+  "data": {
+    "targetId": "fictional-target-01",
+    "revision": "target-r2",
+    "title": "Web 开发实习生（虚构岗位）",
+    "sourceType": "JD",
+    "coreRequirements": [
+      "了解 Java 与关系数据库",
+      "能够完成前后端接口联调"
+    ],
+    "bonusRequirements": [
+      "具有单元测试和错误处理经验"
+    ]
+  }
+}

@@ -1,0 +1,325 @@
+{
+  "startedAt": "2026-10-29T03:24:31.048Z",
+  "base": "http://127.0.0.1:5175",
+  "browser": "156.0.8078.48",
+  "mockedRequests": false,
+  "fictionalData": true,
+  "realAiGenerationVerified": false,
+  "realCandidateScorePhotoVerified": false,
+  "inheritedSuites": [
+    {
+      "source": "../p3/verify-browser.mjs",
+      "scope": "Real CRUD, structured edits, version restore, delayed real response, overflow and PDF regression"
+    },
+    {
+      "source": "../p5/verify-browser.mjs",
+      "scope": "Real unavailable candidate/score/photo providers and manual fact warnings"
+    }
+  ],
+  "aiMutationRequests": [],
+  "legacyAiRequests": [],
+  "transportFaults": [
+    {
+      "type": "real-save-response-dropped-after-commit",
+      "serverCommitVerified": true,
+      "originalOperationReused": true,
+      "laterInputPreservedAndSaved": true
+    },
+    {
+      "type": "real-save-response-delayed",
+      "responseUnmodified": true
+    }
+  ],
+  "checks": [
+    {
+      "name": "ui-registration-login",
+      "passed": true
+    },
+    {
+      "name": "create-empty-resume",
+      "passed": true,
+      "fabricatedDefaultBiography": false
+    },
+    {
+      "name": "first-generation-fails-closed",
+      "passed": true,
+      "noInventedGeneratedContent": true
+    },
+    {
+      "name": "structured-input-and-reordering",
+      "passed": true
+    },
+    {
+      "name": "save-and-exact-revision-preview",
+      "passed": true,
+      "revision": "0b97507a-29d9-4102-89e5-c4657eac274f",
+      "noChangeSaveReusesRevision": true
+    },
+    {
+      "name": "download-matches-preview",
+      "passed": true,
+      "sha256": "246477d7167239fedbb0e2f0213acb44be6a843eeb3a32e187e1cb4f9681d0bb"
+    },
+    {
+      "name": "p5-provider-unavailable-boundaries",
+      "passed": true,
+      "aiWritesDisabled": true,
+      "inputPreserved": true,
+      "manualFactsUnverified": true,
+      "noAutomaticPhotoSelection": true
+    },
+    {
+      "name": "reload-persistence",
+      "passed": true
+    },
+    {
+      "name": "recovery-after-real-save-response-loss",
+      "passed": true,
+      "originalOperationReused": true,
+      "originalRevisionReused": true,
+      "laterInputPreservedAndSaved": true
+    },
+    {
+      "name": "continued-editing-during-real-save-response-delay",
+      "passed": true,
+      "responseUnmodified": true,
+      "laterInputRetained": true
+    },
+    {
+      "name": "unsaved-and-old-preview-marking",
+      "passed": true
+    },
+    {
+      "name": "history-restore-and-explicit-history-preview",
+      "passed": true
+    },
+    {
+      "name": "overflow-keeps-saved-content-and-previous-pdf",
+      "passed": true,
+      "revision": "860bd0a8-7eb8-496f-a6a8-f6e93c9b3023"
+    },
+    {
+      "name": "shorten-and-regenerate-after-overflow",
+      "passed": true,
+      "sha256": "41832a2a43d6fce58e154f8e6524adf70e616889cb8a20692017cab104807ccb"
+    },
+    {
+      "name": "unsaved-navigation-confirmation",
+      "passed": true
+    },
+    {
+      "name": "list-copy-rename-delete",
+      "passed": true,
+      "copiedDocumentIndependent": true,
+      "testResumesDeleted": true
+    }
+  ],
+  "screenshots": [
+    {
+      "name": "01-editor-preview",
+      "path": "artifacts/01-editor-preview.png"
+    },
+    {
+      "name": "08-ai-unavailable",
+      "path": "artifacts/08-ai-unavailable.png"
+    },
+    {
+      "name": "09-photo-unavailable",
+      "path": "artifacts/09-photo-unavailable.png"
+    },
+    {
+      "name": "10-recovered-save-response",
+      "path": "artifacts/10-recovered-save-response.png"
+    },
+    {
+      "name": "02-stale-preview",
+      "path": "artifacts/02-stale-preview.png"
+    },
+    {
+      "name": "03-history-preview",
+      "path": "artifacts/03-history-preview.png"
+    },
+    {
+      "name": "03-history-preview-detail",
+      "path": "artifacts/03-history-preview-detail.png"
+    },
+    {
+      "name": "04-overflow-preserved",
+      "path": "artifacts/04-overflow-preserved.png"
+    },
+    {
+      "name": "05-recovered-preview",
+      "path": "artifacts/05-recovered-preview.png"
+    },
+    {
+      "name": "06-unsaved-navigation",
+      "path": "artifacts/06-unsaved-navigation.png"
+    },
+    {
+      "name": "07-list-copy-renamed",
+      "path": "artifacts/07-list-copy-renamed.png"
+    }
+  ],
+  "downloads": [
+    {
+      "path": "artifacts/01-first-download.pdf",
+      "bytes": 28421,
+      "sha256": "246477d7167239fedbb0e2f0213acb44be6a843eeb3a32e187e1cb4f9681d0bb",
+      "matchesPreview": true
+    },
+    {
+      "path": "artifacts/02-recovered-download.pdf",
+      "bytes": 29011,
+      "sha256": "41832a2a43d6fce58e154f8e6524adf70e616889cb8a20692017cab104807ccb",
+      "matchesPreview": true
+    }
+  ],
+  "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: net::ERR_FAILED"
+  ],
+  "consoleErrorLocations": [
+    {
+      "message": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "location": {
+        "url": "http://127.0.0.1:5175/favicon.ico",
+        "line": 0,
+        "column": 0,
+        "lineNumber": 0,
+        "columnNumber": 0
+      }
+    },
+    {
+      "message": "Failed to load resource: net::ERR_FAILED",
+      "location": {
+        "url": "http://127.0.0.1:5175/api/resume/v1/resumes/5ba29eb4-6bac-421f-8b12-9c1bccb81b80/save",
+        "line": 0,
+        "column": 0,
+        "lineNumber": 0,
+        "columnNumber": 0
+      }
+    }
+  ],
+  "failedResources": [],
+  "pageErrors": [],
+  "passed": true,
+  "aiCapabilities": {
+    "candidatesReady": false,
+    "scoresReady": false,
+    "notificationsReady": false,
+    "legacyComponentsReady": false,
+    "blockers": [
+      "E 尚未发布兼容完整简历、校验摘要与保存回执的 v1 协作接口"
+    ]
+  },
+  "photoOptions": {
+    "ready": false,
+    "items": []
+  },
+  "delayedRealResponses": 1,
+  "exports": [
+    {
+      "exportId": "7d06fe6b-6ab5-4b29-b8b0-a5a9eddd2b8a",
+      "revision": "0b97507a-29d9-4102-89e5-c4657eac274f",
+      "status": "SUCCEEDED",
+      "errorCode": null,
+      "scope": "SAVED",
+      "pdfSha256": "246477d7167239fedbb0e2f0213acb44be6a843eeb3a32e187e1cb4f9681d0bb"
+    },
+    {
+      "exportId": "d3a5b514-74a8-407f-906a-dd60f77fcf99",
+      "revision": "d0742783-7dd0-4767-ac6b-c1fbf5f1bb3f",
+      "status": "SUCCEEDED",
+      "errorCode": null,
+      "scope": "SAVED",
+      "pdfSha256": "26b72ceacd4587551c607c72285f58ae3100dac23f2d543bb04724476d6226d4"
+    },
+    {
+      "exportId": "3d599b6c-b767-432c-abe4-04d5536bacfe",
+      "revision": "626cc767-7b6f-4f51-b1e1-e374ae1b1e3a",
+      "status": "SUCCEEDED",
+      "errorCode": null,
+      "scope": "SAVED",
+      "pdfSha256": "b803ddec1cf5c97e47c61040bafc0d7fb165114f6431c14c0a96c996e44f104a"
+    },
+    {
+      "exportId": "52db4d82-9376-4ee3-812f-e966c09a5181",
+      "revision": "1e235632-3a8c-4ee9-b035-a94c93f1985d",
+      "status": "SUCCEEDED",
+      "errorCode": null,
+      "scope": "SAVED",
+      "pdfSha256": "b803ddec1cf5c97e47c61040bafc0d7fb165114f6431c14c0a96c996e44f104a"
+    },
+    {
+      "exportId": "dc327810-7c35-44d1-bfc1-0c2b124dc9c0",
+      "revision": "860bd0a8-7eb8-496f-a6a8-f6e93c9b3023",
+      "status": "FAILED",
+      "errorCode": "OVERFLOW",
+      "scope": "SAVED",
+      "pdfSha256": null
+    },
+    {
+      "exportId": "e5f06bb2-86cf-46b0-ae04-801ad0c67a1c",
+      "revision": "36ff1c73-54a0-4350-98c7-d07f36e462c6",
+      "status": "SUCCEEDED",
+      "errorCode": null,
+      "scope": "SAVED",
+      "pdfSha256": "41832a2a43d6fce58e154f8e6524adf70e616889cb8a20692017cab104807ccb"
+    }
+  ],
+  "completedAt": "2026-10-29T03:24:55.549Z",
+  "pdfInspection": [
+    {
+      "pdf": "artifacts/01-first-download.pdf",
+      "renderedImage": "artifacts/01-first-download.png",
+      "pages": 1,
+      "pageSize": "A4",
+      "dimensionsPt": [
+        595.28,
+        841.89
+      ],
+      "chineseTextExtracted": true,
+      "replacementCharacters": false,
+      "visuallyInspected": true,
+      "clippingOrOverlapObserved": false
+    },
+    {
+      "pdf": "artifacts/02-recovered-download.pdf",
+      "renderedImage": "artifacts/02-recovered-download.png",
+      "pages": 1,
+      "pageSize": "A4",
+      "dimensionsPt": [
+        595.28,
+        841.89
+      ],
+      "chineseTextExtracted": true,
+      "replacementCharacters": false,
+      "visuallyInspected": true,
+      "clippingOrOverlapObserved": false
+    }
+  ],
+  "visualInspection": {
+    "screenshots": [
+      "artifacts/10-recovered-save-response.png",
+      "artifacts/03-history-preview-detail.png",
+      "artifacts/04-overflow-preserved.png",
+      "artifacts/08-ai-unavailable.png",
+      "artifacts/09-photo-unavailable.png"
+    ],
+    "maskedAccount": true,
+    "observations": [
+      "Recovered save preserves later input and saved PDF binds the final revision.",
+      "History preview identifies the selected historical revision without changing the current version.",
+      "Overflow preserves saved structured content and marks the previous PDF as old.",
+      "AI candidate/score and photo providers are clearly unavailable; no apply or generation action is enabled."
+    ]
+  },
+  "evidenceNotes": [
+    "All business responses came from the real local backend and MySQL. No business payload was fabricated.",
+    "Transport faults are deliberate test conditions: one committed save response was dropped, and one real unmodified save response was delayed. These are not claimed as normal network behavior.",
+    "Console favicon.ico 404 is unrelated to the resume module. net::ERR_FAILED is the deliberately dropped save response; subsequent idempotent recovery passed.",
+    "Real first AI generation and E candidate/score/photo success remain unverified because required public providers are unavailable. This run verifies unavailable-state boundaries and real manual workflows.",
+    "All resume and contact content is fictional acceptance data; account display is masked. The original and copied test resumes were deleted after verification.",
+    "P3 and P5 workflow logic is inherited from the listed scripts; all listed checks and artifacts were executed or captured anew in this P6 run."
+  ]
+}

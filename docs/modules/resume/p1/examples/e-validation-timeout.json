@@ -1,0 +1,5 @@
+{
+  "code": "VALIDATION_TIMEOUT",
+  "message": "事实校验超时，请稍后重试。",
+  "data": null
+}

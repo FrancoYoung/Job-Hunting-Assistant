@@ -1,0 +1,153 @@
+{
+  "taskId": "fictional-task-02",
+  "ownerUserId": "fictional-student-01",
+  "resumeId": "fictional-resume-01",
+  "baseVersionId": "version-01",
+  "baseRevision": "revision-03",
+  "candidateDocument": {
+    "schemaVersion": "resume.v1",
+    "language": "zh-CN",
+    "header": {
+      "name": "林知远",
+      "headline": "Web 开发实习生｜虚构验收样例",
+      "contacts": [
+        {
+          "label": "邮箱",
+          "value": "lin.zhiyuan@example.com",
+          "url": "mailto:lin.zhiyuan@example.com"
+        },
+        {
+          "label": "项目",
+          "value": "example.com/portfolio",
+          "url": "https://example.com/portfolio"
+        }
+      ]
+    },
+    "sections": [
+      {
+        "sectionId": "education",
+        "title": "教育背景",
+        "entries": [
+          {
+            "entryId": "education-01",
+            "title": "江城工程大学（虚构）",
+            "subtitle": "软件工程 本科",
+            "period": "2023.09—2027.06（预计）",
+            "bullets": [
+              {
+                "text": "软件工程专业，2023年入学，预计2027年毕业。",
+                "factIds": [
+                  "fact-education"
+                ],
+                "verification": "CONFIRMED"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "sectionId": "projects",
+        "title": "项目经历",
+        "entries": [
+          {
+            "entryId": "project-01",
+            "title": "校园图书预约系统（课程项目）",
+            "subtitle": "前端开发与接口联调",
+            "period": null,
+            "bullets": [
+              {
+                "text": "使用 Vue 3 完成预约表单，与 Spring Boot 接口联调，处理输入校验和错误提示。",
+                "factIds": [
+                  "fact-project"
+                ],
+                "verification": "CONFIRMED"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "sectionId": "skills",
+        "title": "技术能力",
+        "entries": [
+          {
+            "entryId": "skills-01",
+            "title": "编程与测试",
+            "subtitle": null,
+            "period": null,
+            "bullets": [
+              {
+                "text": "学习过 Java、TypeScript、MySQL，能够编写基础单元测试。",
+                "factIds": [
+                  "fact-skills"
+                ],
+                "verification": "CONFIRMED"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "layout": {
+      "templateId": "classic-cn-a4-v1",
+      "fontSizePt": 10.5,
+      "marginMm": 16,
+      "lineHeight": 1.15,
+      "sectionGapPt": 6
+    },
+    "photo": null
+  },
+  "basis": {
+    "profile": {
+      "profileId": "fictional-profile-01",
+      "revision": "profile-r3",
+      "facts": [
+        {
+          "factId": "fact-education",
+          "module": "education",
+          "originalText": "林知远就读于虚构的江城工程大学软件工程专业，2023年入学，预计2027年毕业。",
+          "confirmed": true
+        },
+        {
+          "factId": "fact-project",
+          "module": "projects",
+          "originalText": "林知远在课程项目校园图书预约系统中负责 Vue 3 前端表单与 Spring Boot 接口联调，编写输入校验和错误提示。",
+          "confirmed": true
+        },
+        {
+          "factId": "fact-skills",
+          "module": "skills",
+          "originalText": "林知远学习过 Java、TypeScript、MySQL，能够编写基础单元测试。",
+          "confirmed": true
+        }
+      ]
+    },
+    "target": {
+      "targetId": "fictional-target-01",
+      "revision": "target-r2",
+      "title": "Web 开发实习生（虚构岗位）",
+      "sourceType": "JD",
+      "coreRequirements": [
+        "了解 Java 与关系数据库",
+        "能够完成前后端接口联调"
+      ],
+      "bonusRequirements": [
+        "具有单元测试和错误处理经验"
+      ]
+    }
+  },
+  "contentSha256": "cdae3a5f68f277ee94826305f62de028994e8bbb5144508654fe5f8bd00856fd",
+  "validation": {
+    "result": "REJECTED",
+    "contentSha256": "cdae3a5f68f277ee94826305f62de028994e8bbb5144508654fe5f8bd00856fd",
+    "profileSha256": "79d66c1d3753b075949b5e3f800b29c951eaff87c3f2e19604897621944efc75",
+    "targetSha256": "d81dc56374c9108fa6e20c68ea1ed3ef25d853350f84f1d27c88aad2d36fe708",
+    "validatorVersion": "fixture-validator-v1",
+    "checkedAt": "2026-10-28T11:00:00Z"
+  },
+  "status": "BLOCKED",
+  "conflicts": [
+    "事实依据不足；等待用户补充确认事实。"
+  ],
+  "expiresAt": "2026-10-28T11:30:00Z"
+}

@@ -1,0 +1,160 @@
+{
+  "startedAt": "2026-10-29T03:07:59.254Z",
+  "base": "http://127.0.0.1:5175",
+  "browser": "156.0.8078.48",
+  "mockedRequests": false,
+  "fictionalManualData": true,
+  "realAiGenerationVerified": false,
+  "realCandidateScorePhotoVerified": false,
+  "aiMutationRequests": [],
+  "legacyAiRequests": [],
+  "checks": [
+    {
+      "name": "real-registration-and-empty-draft",
+      "passed": true,
+      "fabricatedDefaultBiography": false
+    },
+    {
+      "name": "real-dependency-unavailable-panel",
+      "passed": true,
+      "disabledGeneration": true,
+      "targetInputRetained": true,
+      "manualEditorAvailable": true
+    },
+    {
+      "name": "manual-draft-protection",
+      "passed": true,
+      "unsavedInputPreserved": true
+    },
+    {
+      "name": "real-ai-and-photo-unavailable",
+      "passed": true,
+      "candidateAndScoreDisabled": true,
+      "noPhotoApplication": true,
+      "requestInputRetained": true,
+      "manualFactsRemainUnverified": true
+    },
+    {
+      "name": "manual-editing-after-ai-unavailability",
+      "passed": true,
+      "subsequentManualRevisionSaved": true,
+      "photoAvailabilityReloaded": true,
+      "noUnavailableAiMutation": true,
+      "legacyComponentsNeverMounted": true
+    },
+    {
+      "name": "real-manual-save-and-pdf",
+      "passed": true,
+      "revision": "e6807fcc-6765-4fa4-9852-215f0a9573ff",
+      "savedContentHidesFirstGeneration": true,
+      "authenticatedPdf": true
+    },
+    {
+      "name": "reload-and-no-generation-request",
+      "passed": true,
+      "noAiContentSubmitted": true,
+      "savedContentPersists": true
+    },
+    {
+      "name": "test-resume-cleanup",
+      "passed": true,
+      "fictionalTestResumeDeleted": true
+    }
+  ],
+  "screenshots": [
+    {
+      "name": "01-generation-unavailable",
+      "path": "artifacts/01-generation-unavailable.png"
+    },
+    {
+      "name": "02-manual-input-retained",
+      "path": "artifacts/02-manual-input-retained.png"
+    },
+    {
+      "name": "04-ai-unavailable",
+      "path": "artifacts/04-ai-unavailable.png"
+    },
+    {
+      "name": "05-photo-unavailable",
+      "path": "artifacts/05-photo-unavailable.png"
+    },
+    {
+      "name": "03-manual-pdf-ready",
+      "path": "artifacts/03-manual-pdf-ready.png"
+    }
+  ],
+  "pageErrors": [],
+  "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ],
+  "consoleErrorLocations": [
+    {
+      "message": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "location": {
+        "url": "http://127.0.0.1:5175/favicon.ico",
+        "line": 0,
+        "column": 0,
+        "lineNumber": 0,
+        "columnNumber": 0
+      }
+    }
+  ],
+  "failedResources": [],
+  "generationPosts": 0,
+  "passed": true,
+  "capabilities": {
+    "sourceReady": false,
+    "modelReady": false,
+    "validatorReady": false,
+    "ready": false,
+    "blockers": [
+      "确认事实服务尚未就绪，或当前账号缺少完整已确认事实",
+      "生成模型尚未配置",
+      "E 尚未提供完整简历的事实校验接口"
+    ]
+  },
+  "aiCapabilities": {
+    "candidatesReady": false,
+    "scoresReady": false,
+    "notificationsReady": false,
+    "legacyComponentsReady": false,
+    "blockers": [
+      "E 尚未发布兼容完整简历、校验摘要与保存回执的 v1 协作接口"
+    ]
+  },
+  "photoOptions": {
+    "ready": false,
+    "items": []
+  },
+  "export": {
+    "exportId": "a982c0ab-8f0e-4dc5-b958-a64c28d7e2af",
+    "versionId": "350f194d-1ccf-4330-a211-586b9854d870",
+    "revision": "e6807fcc-6765-4fa4-9852-215f0a9573ff",
+    "status": "SUCCEEDED",
+    "scope": "SAVED",
+    "pdfSha256": "840fda8b7323ed270206338c795e427fdb3b91953352b9d0ff9a6b4a32e9cbe8"
+  },
+  "download": {
+    "path": "artifacts/manual-regression.pdf",
+    "bytes": 20948,
+    "sha256": "840fda8b7323ed270206338c795e427fdb3b91953352b9d0ff9a6b4a32e9cbe8",
+    "matchesPreview": true
+  },
+  "completedAt": "2026-10-29T03:08:10.799Z",
+  "pdfInspection": {
+    "pages": 1,
+    "size": "A4",
+    "dimensionsPt": [
+      595.28,
+      841.89
+    ],
+    "renderedImage": "artifacts/manual-regression.png",
+    "chineseTextExtracted": true,
+    "visualReview": "Chinese text is readable with no clipping, missing glyphs or overlap in the rendered test page."
+  },
+  "notes": [
+    "Real browser verification covers unavailable providers and manual editing/PDF regression only; no real E candidate, score, or photo was produced.",
+    "Only console error: existing /favicon.ico 404; no unhandled page errors.",
+    "A visual review found a photo-options reload race after a manual save; the watcher was consolidated and the final run asserts that availability is reloaded."
+  ]
+}

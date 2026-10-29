@@ -1,0 +1,261 @@
+{
+  "stage": "P1",
+  "scope": "fictional local feasibility; not production export or business integration",
+  "passed": true,
+  "results": [
+    {
+      "id": "standard",
+      "passed": true,
+      "pdf": "artifacts/standard.pdf",
+      "pdfSha256": "131fe41e0ce0fba1ec95af96a5eca00f4124db886ea2c000abe997abc14ff587",
+      "pages": 1,
+      "pageSizePt": [
+        595.28,
+        841.89
+      ],
+      "sourceSha256": "1736702438cc8406dc0e889ace2f63036bbd9282756d0fe8e1ad7076c8e05331",
+      "runtimeId": "698432842e28fe1959a2b354b7060baef4cf0953542cdf07d76afa5da6187807",
+      "fontHashes": {
+        "cjk-regular.otf": "2a2eae2628df83556c54018c41e20fa532c1b862c5256ae8b3f23feb918d12ca",
+        "cjk-bold.otf": "8af07d4b6c2e82bcc72a30e066eaf295f11b9424f4aad2eaa9fe0e9c3b38fc73",
+        "latin-regular.otf": "6ae1a09d5a940367b7aaaa91ee8bd8a2c333bfe193e7096e23f931357d62081f",
+        "latin-bold.otf": "b170162835f4efc288886dd4231406dc47e19b614cf4416836635599d44a7d60"
+      },
+      "fontMapping": "all-embedded-with-ToUnicode",
+      "resourceCount": 88,
+      "durationMs": 1084,
+      "isolated": true,
+      "network": "denied",
+      "jobCleaned": true,
+      "wordBoxes": 66,
+      "textTopPt": 59.564592,
+      "textBottomPt": 548.153533,
+      "insideMargins": true,
+      "fontTable": [
+        "VOTYQE+NotoSerifCJKsc-Bold-Identity-H CID Type 0C       Identity-H       yes yes yes      4  0",
+        "OSMFBR+NotoSerifCJKsc-Regular-Identity-H CID Type 0C       Identity-H       yes yes yes      6  0",
+        "UXOXZU+TeXGyreHeros-Regular-Identity-H CID Type 0C       Identity-H       yes yes yes      8  0"
+      ],
+      "documentSha256": "57136799f1547766d033689cd0194678c26ff77d71ba3b6469ae05f896b2e7e7",
+      "templateSha256": "9d087d5161806f28ae1906bd6e9a6a89881a7fd2f34f0d771034fcac18d3d190",
+      "photoSha256": null
+    },
+    {
+      "id": "mixed-long-links",
+      "passed": true,
+      "pdf": "artifacts/mixed-long-links.pdf",
+      "pdfSha256": "733776718cf2bd65bcb2c5ac268444a7db61606f3830c94c1ce08fddab6a6c71",
+      "pages": 1,
+      "pageSizePt": [
+        595.28,
+        841.89
+      ],
+      "sourceSha256": "e64843f8ec34bd7b5b9f817a11c3f2c2489b89fed4baee2837ce98b1da68b183",
+      "runtimeId": "698432842e28fe1959a2b354b7060baef4cf0953542cdf07d76afa5da6187807",
+      "fontHashes": {
+        "cjk-regular.otf": "2a2eae2628df83556c54018c41e20fa532c1b862c5256ae8b3f23feb918d12ca",
+        "cjk-bold.otf": "8af07d4b6c2e82bcc72a30e066eaf295f11b9424f4aad2eaa9fe0e9c3b38fc73",
+        "latin-regular.otf": "6ae1a09d5a940367b7aaaa91ee8bd8a2c333bfe193e7096e23f931357d62081f",
+        "latin-bold.otf": "b170162835f4efc288886dd4231406dc47e19b614cf4416836635599d44a7d60"
+      },
+      "fontMapping": "all-embedded-with-ToUnicode",
+      "resourceCount": 88,
+      "durationMs": 1193,
+      "isolated": true,
+      "network": "denied",
+      "jobCleaned": true,
+      "wordBoxes": 68,
+      "textTopPt": 59.564592,
+      "textBottomPt": 563.792533,
+      "insideMargins": true,
+      "fontTable": [
+        "VOTYQE+NotoSerifCJKsc-Bold-Identity-H CID Type 0C       Identity-H       yes yes yes      4  0",
+        "OSMFBR+NotoSerifCJKsc-Regular-Identity-H CID Type 0C       Identity-H       yes yes yes      6  0",
+        "UXOXZU+TeXGyreHeros-Regular-Identity-H CID Type 0C       Identity-H       yes yes yes      8  0"
+      ],
+      "documentSha256": "86ac9323605abb638d572c7485df09145368eeb0ddfd0522c3f6b4e91cef23b2",
+      "templateSha256": "9d087d5161806f28ae1906bd6e9a6a89881a7fd2f34f0d771034fcac18d3d190",
+      "photoSha256": null
+    },
+    {
+      "id": "with-photo",
+      "passed": true,
+      "pdf": "artifacts/with-photo.pdf",
+      "pdfSha256": "42c85029b418def95cfb0e756e28086b564481923d76d07135f2c5bc9b6f1582",
+      "pages": 1,
+      "pageSizePt": [
+        595.28,
+        841.89
+      ],
+      "sourceSha256": "2e020bd55a627df7e03078dd961e677f079919fadbc1e5bd123632796f065d05",
+      "runtimeId": "698432842e28fe1959a2b354b7060baef4cf0953542cdf07d76afa5da6187807",
+      "fontHashes": {
+        "cjk-regular.otf": "2a2eae2628df83556c54018c41e20fa532c1b862c5256ae8b3f23feb918d12ca",
+        "cjk-bold.otf": "8af07d4b6c2e82bcc72a30e066eaf295f11b9424f4aad2eaa9fe0e9c3b38fc73",
+        "latin-regular.otf": "6ae1a09d5a940367b7aaaa91ee8bd8a2c333bfe193e7096e23f931357d62081f",
+        "latin-bold.otf": "b170162835f4efc288886dd4231406dc47e19b614cf4416836635599d44a7d60"
+      },
+      "fontMapping": "all-embedded-with-ToUnicode",
+      "resourceCount": 88,
+      "durationMs": 1064,
+      "isolated": true,
+      "network": "denied",
+      "jobCleaned": true,
+      "wordBoxes": 66,
+      "textTopPt": 74.207592,
+      "textBottomPt": 575.775533,
+      "insideMargins": true,
+      "fontTable": [
+        "VOTYQE+NotoSerifCJKsc-Bold-Identity-H CID Type 0C       Identity-H       yes yes yes      4  0",
+        "OSMFBR+NotoSerifCJKsc-Regular-Identity-H CID Type 0C       Identity-H       yes yes yes      6  0",
+        "UXOXZU+TeXGyreHeros-Regular-Identity-H CID Type 0C       Identity-H       yes yes yes      8  0"
+      ],
+      "documentSha256": "c33f45fb490a11d8bbc1a43754ec0b6967070f7ec95cabfed9a895e33de713b8",
+      "templateSha256": "9d087d5161806f28ae1906bd6e9a6a89881a7fd2f34f0d771034fcac18d3d190",
+      "photoSha256": "45a76fd37fde0b9a04ff777343943cdf6753fb5426f9a748e06d052ab65a3798"
+    },
+    {
+      "id": "special-characters",
+      "passed": true,
+      "pdf": "artifacts/special-characters.pdf",
+      "pdfSha256": "997e5aba0999c38e516cfc3d11a6f0cb50fbcf7811dca77028c9c7070c2a1e55",
+      "pages": 1,
+      "pageSizePt": [
+        595.28,
+        841.89
+      ],
+      "sourceSha256": "21246a7859c727c8ac321d1c6e3c683c5a27ad53cadf45d1edce3793f41e1aeb",
+      "runtimeId": "698432842e28fe1959a2b354b7060baef4cf0953542cdf07d76afa5da6187807",
+      "fontHashes": {
+        "cjk-regular.otf": "2a2eae2628df83556c54018c41e20fa532c1b862c5256ae8b3f23feb918d12ca",
+        "cjk-bold.otf": "8af07d4b6c2e82bcc72a30e066eaf295f11b9424f4aad2eaa9fe0e9c3b38fc73",
+        "latin-regular.otf": "6ae1a09d5a940367b7aaaa91ee8bd8a2c333bfe193e7096e23f931357d62081f",
+        "latin-bold.otf": "b170162835f4efc288886dd4231406dc47e19b614cf4416836635599d44a7d60"
+      },
+      "fontMapping": "all-embedded-with-ToUnicode",
+      "resourceCount": 88,
+      "durationMs": 1064,
+      "isolated": true,
+      "network": "denied",
+      "jobCleaned": true,
+      "wordBoxes": 71,
+      "textTopPt": 59.564592,
+      "textBottomPt": 548.153533,
+      "insideMargins": true,
+      "fontTable": [
+        "VOTYQE+NotoSerifCJKsc-Bold-Identity-H CID Type 0C       Identity-H       yes yes yes      4  0",
+        "OSMFBR+NotoSerifCJKsc-Regular-Identity-H CID Type 0C       Identity-H       yes yes yes      6  0",
+        "UXOXZU+TeXGyreHeros-Regular-Identity-H CID Type 0C       Identity-H       yes yes yes      8  0"
+      ],
+      "documentSha256": "39e9ec42eb8e467714123d97386dc018ef378ad65757fccf3e32112322ed43de",
+      "templateSha256": "9d087d5161806f28ae1906bd6e9a6a89881a7fd2f34f0d771034fcac18d3d190",
+      "photoSha256": null
+    },
+    {
+      "id": "near-capacity",
+      "passed": true,
+      "pdf": "artifacts/near-capacity.pdf",
+      "pdfSha256": "fdc7987ed5dddbdba66105af1f43f143b1cf8bd2fa225c5d3a398afde4884981",
+      "pages": 1,
+      "pageSizePt": [
+        595.28,
+        841.89
+      ],
+      "sourceSha256": "9aaa17d133577a6fa307177e00e95453b2605ce2df262ae270ac3976ff050fe3",
+      "runtimeId": "698432842e28fe1959a2b354b7060baef4cf0953542cdf07d76afa5da6187807",
+      "fontHashes": {
+        "cjk-regular.otf": "2a2eae2628df83556c54018c41e20fa532c1b862c5256ae8b3f23feb918d12ca",
+        "cjk-bold.otf": "8af07d4b6c2e82bcc72a30e066eaf295f11b9424f4aad2eaa9fe0e9c3b38fc73",
+        "latin-regular.otf": "6ae1a09d5a940367b7aaaa91ee8bd8a2c333bfe193e7096e23f931357d62081f",
+        "latin-bold.otf": "b170162835f4efc288886dd4231406dc47e19b614cf4416836635599d44a7d60"
+      },
+      "fontMapping": "all-embedded-with-ToUnicode",
+      "resourceCount": 88,
+      "durationMs": 1053,
+      "isolated": true,
+      "network": "denied",
+      "jobCleaned": true,
+      "wordBoxes": 94,
+      "textTopPt": 59.564592,
+      "textBottomPt": 775.466533,
+      "insideMargins": true,
+      "fontTable": [
+        "VOTYQE+NotoSerifCJKsc-Bold-Identity-H CID Type 0C       Identity-H       yes yes yes      4  0",
+        "OSMFBR+NotoSerifCJKsc-Regular-Identity-H CID Type 0C       Identity-H       yes yes yes      6  0",
+        "UXOXZU+TeXGyreHeros-Regular-Identity-H CID Type 0C       Identity-H       yes yes yes      8  0"
+      ],
+      "documentSha256": "0f934d7082246f21bab5ef09d0d4edbb032a1fef21db8dd41951f5a276aa6b01",
+      "templateSha256": "9d087d5161806f28ae1906bd6e9a6a89881a7fd2f34f0d771034fcac18d3d190",
+      "photoSha256": null
+    },
+    {
+      "id": "overflow-keeps-previous-pdf",
+      "passed": true,
+      "code": "OVERFLOW"
+    },
+    {
+      "id": "one-more-bullet-overflows",
+      "passed": true,
+      "code": "OVERFLOW"
+    },
+    {
+      "id": "shorten-and-recompile",
+      "passed": true,
+      "pdfSha256": "fdc7987ed5dddbdba66105af1f43f143b1cf8bd2fa225c5d3a398afde4884981",
+      "pages": 1,
+      "pageSizePt": [
+        595.28,
+        841.89
+      ],
+      "sourceSha256": "9aaa17d133577a6fa307177e00e95453b2605ce2df262ae270ac3976ff050fe3",
+      "runtimeId": "698432842e28fe1959a2b354b7060baef4cf0953542cdf07d76afa5da6187807",
+      "fontHashes": {
+        "cjk-regular.otf": "2a2eae2628df83556c54018c41e20fa532c1b862c5256ae8b3f23feb918d12ca",
+        "cjk-bold.otf": "8af07d4b6c2e82bcc72a30e066eaf295f11b9424f4aad2eaa9fe0e9c3b38fc73",
+        "latin-regular.otf": "6ae1a09d5a940367b7aaaa91ee8bd8a2c333bfe193e7096e23f931357d62081f",
+        "latin-bold.otf": "b170162835f4efc288886dd4231406dc47e19b614cf4416836635599d44a7d60"
+      },
+      "fontMapping": "all-embedded-with-ToUnicode",
+      "resourceCount": 88,
+      "durationMs": 1058,
+      "isolated": true,
+      "network": "denied",
+      "jobCleaned": true,
+      "wordBoxes": 94,
+      "textTopPt": 59.564592,
+      "textBottomPt": 775.466533,
+      "insideMargins": true,
+      "fontTable": [
+        "VOTYQE+NotoSerifCJKsc-Bold-Identity-H CID Type 0C       Identity-H       yes yes yes      4  0",
+        "OSMFBR+NotoSerifCJKsc-Regular-Identity-H CID Type 0C       Identity-H       yes yes yes      6  0",
+        "UXOXZU+TeXGyreHeros-Regular-Identity-H CID Type 0C       Identity-H       yes yes yes      8  0"
+      ],
+      "documentSha256": "0f934d7082246f21bab5ef09d0d4edbb032a1fef21db8dd41951f5a276aa6b01",
+      "templateSha256": "9d087d5161806f28ae1906bd6e9a6a89881a7fd2f34f0d771034fcac18d3d190",
+      "photoSha256": null
+    },
+    {
+      "id": "missing-glyph",
+      "passed": true,
+      "code": "FONT_MISSING"
+    },
+    {
+      "id": "missing-photo",
+      "passed": true,
+      "code": "PHOTO_MISSING"
+    },
+    {
+      "id": "missing-template",
+      "passed": true,
+      "code": "TEMPLATE_MISSING"
+    },
+    {
+      "id": "changed-photo",
+      "passed": true,
+      "code": "INVALID_PHOTO"
+    }
+  ],
+  "privateJobsCleaned": true,
+  "visualReview": "Separate human/agent visual inspection recorded in P1 acceptance document.",
+  "runtimeManifest": ".cache/resume-p1/runtime/manifest.json"
+}

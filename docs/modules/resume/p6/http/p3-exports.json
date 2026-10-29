@@ -1,0 +1,1408 @@
+{
+  "stage": "P3",
+  "phase": "exports",
+  "runId": "20261029T032603Z-77da2c90",
+  "startedAt": "2026-10-29T03:26:03.110896+00:00",
+  "scope": "Real account/CSRF, MySQL-backed export jobs and real XeLaTeX PDF bytes; fictional input only",
+  "passed": true,
+  "checks": [
+    {
+      "id": "owner-register-csrf-before",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "owner-register-csrf-before-shape",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "owner-register",
+      "kind": "http",
+      "expectedStatus": 201,
+      "expectedCode": "OK",
+      "actualStatus": 201,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "owner-register-identity",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "owner-register-csrf-after",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "owner-register-csrf-after-shape",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "other-register-csrf-before",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "other-register-csrf-before-shape",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "other-register",
+      "kind": "http",
+      "expectedStatus": 201,
+      "expectedCode": "OK",
+      "actualStatus": 201,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "other-register-identity",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "other-register-csrf-after",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "other-register-csrf-after-shape",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "owner-create",
+      "kind": "http",
+      "expectedStatus": 201,
+      "expectedCode": "OK",
+      "actualStatus": 201,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "owner-empty-receipt",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "owner-create",
+      "kind": "http",
+      "expectedStatus": 201,
+      "expectedCode": "OK",
+      "actualStatus": 201,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "owner-empty-receipt",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "first-save",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "first-export",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "first-export-snapshot-identity",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "first-export-poll-1",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "first-export-poll-2",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "first-export-poll-3",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "first-export-final-identity",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "first-export-final-identity-pdf-digest",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "first-export-expected-final-state",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "first-export-is-current",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "first-preview-status-type",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "first-preview-valid-bounded-pdf",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "first-preview-private-no-store",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "first-preview-no-sniff",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "first-bytes-match-persisted-digest",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "download-disposition",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "first-download-status-type",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "first-download-valid-bounded-pdf",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "first-download-private-no-store",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "first-download-no-sniff",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "preview-and-download-identical",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "standard-one-page",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "standard-a4",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "standard-full-unicode-text",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "standard-explicit-unicode-maps",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "standard-links-match",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "standard-independent-poppler-text",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "cached-export",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "cached-export-snapshot-identity",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "cached-export-snapshot-identity-pdf-digest",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "cache-reuses-identical-artifact",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "list-exact-first-revision",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "list-only-first-revision",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "anonymous-download",
+      "kind": "http",
+      "expectedStatus": 401,
+      "expectedCode": "UNAUTHENTICATED",
+      "actualStatus": 401,
+      "actualCode": "UNAUTHENTICATED",
+      "passed": true
+    },
+    {
+      "id": "anonymous-download-no-pdf-bytes",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "foreign-status",
+      "kind": "http",
+      "expectedStatus": 404,
+      "expectedCode": "RESOURCE_NOT_FOUND",
+      "actualStatus": 404,
+      "actualCode": "RESOURCE_NOT_FOUND",
+      "passed": true
+    },
+    {
+      "id": "foreign-list",
+      "kind": "http",
+      "expectedStatus": 404,
+      "expectedCode": "RESOURCE_NOT_FOUND",
+      "actualStatus": 404,
+      "actualCode": "RESOURCE_NOT_FOUND",
+      "passed": true
+    },
+    {
+      "id": "foreign-cache-request",
+      "kind": "http",
+      "expectedStatus": 404,
+      "expectedCode": "RESOURCE_NOT_FOUND",
+      "actualStatus": 404,
+      "actualCode": "RESOURCE_NOT_FOUND",
+      "passed": true
+    },
+    {
+      "id": "foreign-download",
+      "kind": "http",
+      "expectedStatus": 404,
+      "expectedCode": "RESOURCE_NOT_FOUND",
+      "actualStatus": 404,
+      "actualCode": "RESOURCE_NOT_FOUND",
+      "passed": true
+    },
+    {
+      "id": "foreign-download-no-pdf-bytes",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "same-owner-wrong-resume-task",
+      "kind": "http",
+      "expectedStatus": 404,
+      "expectedCode": "RESOURCE_NOT_FOUND",
+      "actualStatus": 404,
+      "actualCode": "RESOURCE_NOT_FOUND",
+      "passed": true
+    },
+    {
+      "id": "same-owner-wrong-resume-download",
+      "kind": "http",
+      "expectedStatus": 404,
+      "expectedCode": "RESOURCE_NOT_FOUND",
+      "actualStatus": 404,
+      "actualCode": "RESOURCE_NOT_FOUND",
+      "passed": true
+    },
+    {
+      "id": "same-owner-wrong-resume-download-no-pdf-bytes",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "export-missing-csrf",
+      "kind": "http",
+      "expectedStatus": 403,
+      "expectedCode": "CSRF_INVALID",
+      "actualStatus": 403,
+      "actualCode": "CSRF_INVALID",
+      "passed": true
+    },
+    {
+      "id": "export-rejects-client-content",
+      "kind": "http",
+      "expectedStatus": 400,
+      "expectedCode": "INVALID_CONTENT",
+      "actualStatus": 400,
+      "actualCode": "INVALID_CONTENT",
+      "passed": true
+    },
+    {
+      "id": "export-missing-revision-does-not-use-latest",
+      "kind": "http",
+      "expectedStatus": 404,
+      "expectedCode": "RESOURCE_NOT_FOUND",
+      "actualStatus": 404,
+      "actualCode": "RESOURCE_NOT_FOUND",
+      "passed": true
+    },
+    {
+      "id": "export-wrong-version-does-not-use-latest",
+      "kind": "http",
+      "expectedStatus": 404,
+      "expectedCode": "RESOURCE_NOT_FOUND",
+      "actualStatus": 404,
+      "actualCode": "RESOURCE_NOT_FOUND",
+      "passed": true
+    },
+    {
+      "id": "save-second-revision",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "first-export-after-edit",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "old-export-not-current-after-save",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "historical-preview-status-type",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "historical-preview-valid-bounded-pdf",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "historical-preview-private-no-store",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "historical-preview-no-sniff",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "historical-pdf-stays-identical",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "second-export",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "second-export-snapshot-identity",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "second-export-poll-1",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "second-export-poll-2",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "second-export-poll-3",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "second-export-final-identity",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "second-export-final-identity-pdf-digest",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "second-export-expected-final-state",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "second-preview-status-type",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "second-preview-valid-bounded-pdf",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "second-preview-private-no-store",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "second-preview-no-sniff",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "second-bytes-match-persisted-digest",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "changed-content-one-page",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "changed-content-a4",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "changed-content-full-unicode-text",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "changed-content-explicit-unicode-maps",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "changed-content-links-match",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "changed-content-independent-poppler-text",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "new-content-has-new-render-identity",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "historical-cache-request",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "historical-cache-request-snapshot-identity",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "historical-cache-request-snapshot-identity-pdf-digest",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "historical-cache-preserves-exact-revision",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "foreign-historical-status",
+      "kind": "http",
+      "expectedStatus": 404,
+      "expectedCode": "RESOURCE_NOT_FOUND",
+      "actualStatus": 404,
+      "actualCode": "RESOURCE_NOT_FOUND",
+      "passed": true
+    },
+    {
+      "id": "foreign-historical-cache-request",
+      "kind": "http",
+      "expectedStatus": 404,
+      "expectedCode": "RESOURCE_NOT_FOUND",
+      "actualStatus": 404,
+      "actualCode": "RESOURCE_NOT_FOUND",
+      "passed": true
+    },
+    {
+      "id": "foreign-historical-preview",
+      "kind": "http",
+      "expectedStatus": 404,
+      "expectedCode": "RESOURCE_NOT_FOUND",
+      "actualStatus": 404,
+      "actualCode": "RESOURCE_NOT_FOUND",
+      "passed": true
+    },
+    {
+      "id": "foreign-historical-preview-no-pdf-bytes",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "list-exact-second-revision",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "filter-does-not-return-earlier-revision",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "save-new-layout",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "second-after-layout-change",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "layout-change-stales-old-pdf",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "layout-export",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "layout-export-snapshot-identity",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "layout-export-poll-1",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "layout-export-poll-2",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "layout-export-poll-3",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "layout-export-final-identity",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "layout-export-final-identity-pdf-digest",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "layout-export-expected-final-state",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "layout-preview-status-type",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "layout-preview-valid-bounded-pdf",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "layout-preview-private-no-store",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "layout-preview-no-sniff",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "layout-bytes-match-persisted-digest",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "changed-layout-one-page",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "changed-layout-a4",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "changed-layout-full-unicode-text",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "changed-layout-explicit-unicode-maps",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "changed-layout-links-match",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "changed-layout-independent-poppler-text",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "layout-is-part-of-render-identity",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "save-overflow-keeps-editor-content",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "overflow-export",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "overflow-export-snapshot-identity",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "overflow-export-poll-1",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "overflow-export-poll-2",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "overflow-export-poll-3",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "overflow-export-final-identity",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "overflow-export-expected-final-state",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "overflow-is-explicit",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "failed-export-cannot-download",
+      "kind": "http",
+      "expectedStatus": 409,
+      "expectedCode": "EXPORT_NOT_READY",
+      "actualStatus": 409,
+      "actualCode": "EXPORT_NOT_READY",
+      "passed": true
+    },
+    {
+      "id": "failed-export-cannot-download-no-pdf-bytes",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "reload-after-compile-failure",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "reload-after-compile-failure-shape",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "saved-overflow-survives-failure",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "old-after-failure-status-type",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "old-after-failure-valid-bounded-pdf",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "old-after-failure-private-no-store",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "old-after-failure-no-sniff",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "old-pdf-preserved-after-failure",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "old-state-after-failure",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "old-pdf-marked-stale-after-failure",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "explicit-overflow-retry",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "explicit-overflow-retry-snapshot-identity",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "failed-job-retry-is-new-attempt",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "overflow-retry-poll-1",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "overflow-retry-poll-2",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "overflow-retry-poll-3",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "overflow-retry-final-identity",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "overflow-retry-expected-final-state",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "retry-still-rejects-overflow",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "explicit-shorten-and-save",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "adjusted-export",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "adjusted-export-snapshot-identity",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "adjusted-export-poll-1",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "adjusted-export-poll-2",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "adjusted-export-poll-3",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "adjusted-export-final-identity",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "adjusted-export-final-identity-pdf-digest",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "adjusted-export-expected-final-state",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "adjusted-preview-status-type",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "adjusted-preview-valid-bounded-pdf",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "adjusted-preview-private-no-store",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "adjusted-preview-no-sniff",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "adjusted-bytes-match-persisted-digest",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "adjusted-one-page",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "adjusted-a4",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "adjusted-full-unicode-text",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "adjusted-explicit-unicode-maps",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "adjusted-links-match",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "adjusted-independent-poppler-text",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "adjusted-preview-is-current",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "cleanup-resume-0-before",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "cleanup-resume-0-before-shape",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "cleanup-resume-0",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "cleanup-resume-0-repeat",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "cleanup-resume-0-repeat-receipt",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "cleanup-resume-0-absent",
+      "kind": "http",
+      "expectedStatus": 404,
+      "expectedCode": "RESOURCE_NOT_FOUND",
+      "actualStatus": 404,
+      "actualCode": "RESOURCE_NOT_FOUND",
+      "passed": true
+    },
+    {
+      "id": "cleanup-resume-1-before",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "cleanup-resume-1-before-shape",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "cleanup-resume-1",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "cleanup-resume-1-repeat",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "cleanup-resume-1-repeat-receipt",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "cleanup-resume-1-absent",
+      "kind": "http",
+      "expectedStatus": 404,
+      "expectedCode": "RESOURCE_NOT_FOUND",
+      "actualStatus": 404,
+      "actualCode": "RESOURCE_NOT_FOUND",
+      "passed": true
+    },
+    {
+      "id": "deleted-export-state-0",
+      "kind": "http",
+      "expectedStatus": 404,
+      "expectedCode": "RESOURCE_NOT_FOUND",
+      "actualStatus": 404,
+      "actualCode": "RESOURCE_NOT_FOUND",
+      "passed": true
+    },
+    {
+      "id": "deleted-export-download-0",
+      "kind": "http",
+      "expectedStatus": 404,
+      "expectedCode": "RESOURCE_NOT_FOUND",
+      "actualStatus": 404,
+      "actualCode": "RESOURCE_NOT_FOUND",
+      "passed": true
+    },
+    {
+      "id": "deleted-export-download-0-no-pdf-bytes",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "deleted-export-state-1",
+      "kind": "http",
+      "expectedStatus": 404,
+      "expectedCode": "RESOURCE_NOT_FOUND",
+      "actualStatus": 404,
+      "actualCode": "RESOURCE_NOT_FOUND",
+      "passed": true
+    },
+    {
+      "id": "deleted-export-download-1",
+      "kind": "http",
+      "expectedStatus": 404,
+      "expectedCode": "RESOURCE_NOT_FOUND",
+      "actualStatus": 404,
+      "actualCode": "RESOURCE_NOT_FOUND",
+      "passed": true
+    },
+    {
+      "id": "deleted-export-download-1-no-pdf-bytes",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "deleted-export-state-2",
+      "kind": "http",
+      "expectedStatus": 404,
+      "expectedCode": "RESOURCE_NOT_FOUND",
+      "actualStatus": 404,
+      "actualCode": "RESOURCE_NOT_FOUND",
+      "passed": true
+    },
+    {
+      "id": "deleted-export-download-2",
+      "kind": "http",
+      "expectedStatus": 404,
+      "expectedCode": "RESOURCE_NOT_FOUND",
+      "actualStatus": 404,
+      "actualCode": "RESOURCE_NOT_FOUND",
+      "passed": true
+    },
+    {
+      "id": "deleted-export-download-2-no-pdf-bytes",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "deleted-export-state-3",
+      "kind": "http",
+      "expectedStatus": 404,
+      "expectedCode": "RESOURCE_NOT_FOUND",
+      "actualStatus": 404,
+      "actualCode": "RESOURCE_NOT_FOUND",
+      "passed": true
+    },
+    {
+      "id": "deleted-export-download-3",
+      "kind": "http",
+      "expectedStatus": 404,
+      "expectedCode": "RESOURCE_NOT_FOUND",
+      "actualStatus": 404,
+      "actualCode": "RESOURCE_NOT_FOUND",
+      "passed": true
+    },
+    {
+      "id": "deleted-export-download-3-no-pdf-bytes",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "deleted-export-state-4",
+      "kind": "http",
+      "expectedStatus": 404,
+      "expectedCode": "RESOURCE_NOT_FOUND",
+      "actualStatus": 404,
+      "actualCode": "RESOURCE_NOT_FOUND",
+      "passed": true
+    },
+    {
+      "id": "deleted-export-download-4",
+      "kind": "http",
+      "expectedStatus": 404,
+      "expectedCode": "RESOURCE_NOT_FOUND",
+      "actualStatus": 404,
+      "actualCode": "RESOURCE_NOT_FOUND",
+      "passed": true
+    },
+    {
+      "id": "deleted-export-download-4-no-pdf-bytes",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "deleted-export-state-5",
+      "kind": "http",
+      "expectedStatus": 404,
+      "expectedCode": "RESOURCE_NOT_FOUND",
+      "actualStatus": 404,
+      "actualCode": "RESOURCE_NOT_FOUND",
+      "passed": true
+    },
+    {
+      "id": "deleted-export-download-5",
+      "kind": "http",
+      "expectedStatus": 404,
+      "expectedCode": "RESOURCE_NOT_FOUND",
+      "actualStatus": 404,
+      "actualCode": "RESOURCE_NOT_FOUND",
+      "passed": true
+    },
+    {
+      "id": "deleted-export-download-5-no-pdf-bytes",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "deleted-export-request-cannot-resurrect",
+      "kind": "http",
+      "expectedStatus": 404,
+      "expectedCode": "RESOURCE_NOT_FOUND",
+      "actualStatus": 404,
+      "actualCode": "RESOURCE_NOT_FOUND",
+      "passed": true
+    }
+  ],
+  "artifacts": [
+    {
+      "sample": "standard",
+      "pdf": "../artifacts/p3-standard.pdf",
+      "png": "../artifacts/p3-standard.png",
+      "sha256": "131fe41e0ce0fba1ec95af96a5eca00f4124db886ea2c000abe997abc14ff587",
+      "pages": 1,
+      "widthPt": 595.28,
+      "heightPt": 841.89,
+      "pypdfVersion": "6.14.2"
+    },
+    {
+      "sample": "changed-content",
+      "pdf": "../artifacts/p3-changed-content.pdf",
+      "png": "../artifacts/p3-changed-content.png",
+      "sha256": "6bd1b0819faab557afa2e83bc17224261b2685b2db0a62463f5439207fcb17c1",
+      "pages": 1,
+      "widthPt": 595.28,
+      "heightPt": 841.89,
+      "pypdfVersion": "6.14.2"
+    },
+    {
+      "sample": "changed-layout",
+      "pdf": "../artifacts/p3-changed-layout.pdf",
+      "png": "../artifacts/p3-changed-layout.png",
+      "sha256": "6dfac922900204e82aa5d1e73e6dddb3e1a3d01a7867d9e58bbbdab942e9e909",
+      "pages": 1,
+      "widthPt": 595.28,
+      "heightPt": 841.89,
+      "pypdfVersion": "6.14.2"
+    },
+    {
+      "sample": "adjusted",
+      "pdf": "../artifacts/p3-adjusted.pdf",
+      "png": "../artifacts/p3-adjusted.png",
+      "sha256": "131fe41e0ce0fba1ec95af96a5eca00f4124db886ea2c000abe997abc14ff587",
+      "pages": 1,
+      "widthPt": 595.28,
+      "heightPt": 841.89,
+      "pypdfVersion": "6.14.2"
+    }
+  ],
+  "finishedAt": "2026-10-29T03:26:19.112920+00:00",
+  "publicationNote": "Artifact links adjusted for this public copy; original run report remains in .cache."
+}

@@ -1,0 +1,204 @@
+{
+  "schemaVersion": "resume.v1",
+  "language": "zh-CN",
+  "header": {
+    "name": "林知远",
+    "headline": "软件工程本科生 · 后端开发实习方向",
+    "contacts": [
+      {
+        "label": "邮箱",
+        "value": "lin.zhiyuan@example.invalid",
+        "url": "mailto:lin.zhiyuan@example.invalid"
+      },
+      {
+        "label": "作品",
+        "value": "https://example.invalid/portfolio",
+        "url": "https://example.invalid/portfolio"
+      }
+    ]
+  },
+  "sections": [
+    {
+      "sectionId": "education",
+      "title": "教育背景",
+      "entries": [
+        {
+          "entryId": "edu-1",
+          "title": "澄川大学｜软件工程",
+          "subtitle": "本科三年级（虚构验收资料）",
+          "period": "2023.09 - 2027.06",
+          "bullets": [
+            {
+              "text": "已修课程：数据结构、数据库原理、计算机网络、软件工程。",
+              "factIds": [],
+              "verification": "MANUAL_UNVERIFIED"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "sectionId": "projects",
+      "title": "项目经历",
+      "entries": [
+        {
+          "entryId": "project-1",
+          "title": "课程任务协作系统",
+          "subtitle": "课程项目｜负责后端接口与数据模型",
+          "period": "2026.03 - 2026.06",
+          "bullets": [
+            {
+              "text": "使用 Java、Spring Boot 与 MySQL 实现任务创建、状态更新和查询接口。",
+              "factIds": [],
+              "verification": "MANUAL_UNVERIFIED"
+            },
+            {
+              "text": "设计任务与成员关系，补充输入校验和所有者检查；编写接口测试覆盖失败分支。",
+              "factIds": [],
+              "verification": "MANUAL_UNVERIFIED"
+            },
+            {
+              "text": "整理启动说明与接口样例，通过 Git 分支协作完成小组演示。",
+              "factIds": [],
+              "verification": "MANUAL_UNVERIFIED"
+            },
+            {
+              "text": "额外描述01：本条用于测试内容超量后的明确拒绝，输入必须完整保留，不截断正文也不继续缩小字号。本条用于测试内容超量后的明确拒绝，输入必须完整保留，不截断正文也不继续缩小字号。本条用于测试内容超量后的明确拒绝，输入必须完整保留，不截断正文也不继续缩小字号。",
+              "factIds": [],
+              "verification": "MANUAL_UNVERIFIED"
+            },
+            {
+              "text": "额外描述02：本条用于测试内容超量后的明确拒绝，输入必须完整保留，不截断正文也不继续缩小字号。本条用于测试内容超量后的明确拒绝，输入必须完整保留，不截断正文也不继续缩小字号。本条用于测试内容超量后的明确拒绝，输入必须完整保留，不截断正文也不继续缩小字号。",
+              "factIds": [],
+              "verification": "MANUAL_UNVERIFIED"
+            },
+            {
+              "text": "额外描述03：本条用于测试内容超量后的明确拒绝，输入必须完整保留，不截断正文也不继续缩小字号。本条用于测试内容超量后的明确拒绝，输入必须完整保留，不截断正文也不继续缩小字号。本条用于测试内容超量后的明确拒绝，输入必须完整保留，不截断正文也不继续缩小字号。",
+              "factIds": [],
+              "verification": "MANUAL_UNVERIFIED"
+            },
+            {
+              "text": "额外描述04：本条用于测试内容超量后的明确拒绝，输入必须完整保留，不截断正文也不继续缩小字号。本条用于测试内容超量后的明确拒绝，输入必须完整保留，不截断正文也不继续缩小字号。本条用于测试内容超量后的明确拒绝，输入必须完整保留，不截断正文也不继续缩小字号。",
+              "factIds": [],
+              "verification": "MANUAL_UNVERIFIED"
+            },
+            {
+              "text": "额外描述05：本条用于测试内容超量后的明确拒绝，输入必须完整保留，不截断正文也不继续缩小字号。本条用于测试内容超量后的明确拒绝，输入必须完整保留，不截断正文也不继续缩小字号。本条用于测试内容超量后的明确拒绝，输入必须完整保留，不截断正文也不继续缩小字号。",
+              "factIds": [],
+              "verification": "MANUAL_UNVERIFIED"
+            },
+            {
+              "text": "额外描述06：本条用于测试内容超量后的明确拒绝，输入必须完整保留，不截断正文也不继续缩小字号。本条用于测试内容超量后的明确拒绝，输入必须完整保留，不截断正文也不继续缩小字号。本条用于测试内容超量后的明确拒绝，输入必须完整保留，不截断正文也不继续缩小字号。",
+              "factIds": [],
+              "verification": "MANUAL_UNVERIFIED"
+            },
+            {
+              "text": "额外描述07：本条用于测试内容超量后的明确拒绝，输入必须完整保留，不截断正文也不继续缩小字号。本条用于测试内容超量后的明确拒绝，输入必须完整保留，不截断正文也不继续缩小字号。本条用于测试内容超量后的明确拒绝，输入必须完整保留，不截断正文也不继续缩小字号。",
+              "factIds": [],
+              "verification": "MANUAL_UNVERIFIED"
+            },
+            {
+              "text": "额外描述08：本条用于测试内容超量后的明确拒绝，输入必须完整保留，不截断正文也不继续缩小字号。本条用于测试内容超量后的明确拒绝，输入必须完整保留，不截断正文也不继续缩小字号。本条用于测试内容超量后的明确拒绝，输入必须完整保留，不截断正文也不继续缩小字号。",
+              "factIds": [],
+              "verification": "MANUAL_UNVERIFIED"
+            },
+            {
+              "text": "额外描述09：本条用于测试内容超量后的明确拒绝，输入必须完整保留，不截断正文也不继续缩小字号。本条用于测试内容超量后的明确拒绝，输入必须完整保留，不截断正文也不继续缩小字号。本条用于测试内容超量后的明确拒绝，输入必须完整保留，不截断正文也不继续缩小字号。",
+              "factIds": [],
+              "verification": "MANUAL_UNVERIFIED"
+            },
+            {
+              "text": "额外描述10：本条用于测试内容超量后的明确拒绝，输入必须完整保留，不截断正文也不继续缩小字号。本条用于测试内容超量后的明确拒绝，输入必须完整保留，不截断正文也不继续缩小字号。本条用于测试内容超量后的明确拒绝，输入必须完整保留，不截断正文也不继续缩小字号。",
+              "factIds": [],
+              "verification": "MANUAL_UNVERIFIED"
+            },
+            {
+              "text": "额外描述11：本条用于测试内容超量后的明确拒绝，输入必须完整保留，不截断正文也不继续缩小字号。本条用于测试内容超量后的明确拒绝，输入必须完整保留，不截断正文也不继续缩小字号。本条用于测试内容超量后的明确拒绝，输入必须完整保留，不截断正文也不继续缩小字号。",
+              "factIds": [],
+              "verification": "MANUAL_UNVERIFIED"
+            },
+            {
+              "text": "额外描述12：本条用于测试内容超量后的明确拒绝，输入必须完整保留，不截断正文也不继续缩小字号。本条用于测试内容超量后的明确拒绝，输入必须完整保留，不截断正文也不继续缩小字号。本条用于测试内容超量后的明确拒绝，输入必须完整保留，不截断正文也不继续缩小字号。",
+              "factIds": [],
+              "verification": "MANUAL_UNVERIFIED"
+            }
+          ]
+        },
+        {
+          "entryId": "project-2",
+          "title": "学习资料检索工具",
+          "subtitle": "个人练习｜负责文档索引与查询页面",
+          "period": "2025.10 - 2026.01",
+          "bullets": [
+            {
+              "text": "以 Python 整理公开课程资料，按标题、标签和关键词建立本地索引。",
+              "factIds": [],
+              "verification": "MANUAL_UNVERIFIED"
+            },
+            {
+              "text": "使用 TypeScript 实现筛选与分页，保留无结果提示及加载失败后的重试入口。",
+              "factIds": [],
+              "verification": "MANUAL_UNVERIFIED"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "sectionId": "practice",
+      "title": "协作实践",
+      "entries": [
+        {
+          "entryId": "practice-1",
+          "title": "学院开源学习小组",
+          "subtitle": "成员｜参与代码阅读和技术分享",
+          "period": "2025.09 - 至今",
+          "bullets": [
+            {
+              "text": "对照源码梳理请求处理流程，记录复现条件、问题原因与验证步骤。",
+              "factIds": [],
+              "verification": "MANUAL_UNVERIFIED"
+            },
+            {
+              "text": "协助同学配置开发环境，整理常见错误和可重复执行的检查命令。",
+              "factIds": [],
+              "verification": "MANUAL_UNVERIFIED"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "sectionId": "skills",
+      "title": "技能与补充",
+      "entries": [
+        {
+          "entryId": "skill-1",
+          "title": "开发基础与工作习惯",
+          "subtitle": null,
+          "period": null,
+          "bullets": [
+            {
+              "text": "熟悉 Java、Python 与 SQL 基础，能够使用 Git、Linux 常用命令和自动化测试工具。",
+              "factIds": [],
+              "verification": "MANUAL_UNVERIFIED"
+            },
+            {
+              "text": "重视事实依据、清晰文档与可复现结果；本页内容全部为虚构排版测试样例。",
+              "factIds": [],
+              "verification": "MANUAL_UNVERIFIED"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "layout": {
+    "templateId": "classic-cn-a4-v1",
+    "fontSizePt": 10.5,
+    "marginMm": 16,
+    "lineHeight": 1.15,
+    "sectionGapPt": 6
+  },
+  "photo": null
+}

@@ -1,0 +1,57 @@
+{
+  "stage": "P6",
+  "passed": true,
+  "scope": "Pinned synthetic near-capacity layout, real XeLaTeX, no B/E provider",
+  "checks": [
+    {
+      "id": "near-capacity-a4-single-page",
+      "passed": true,
+      "pdfSha256": "fdc7987ed5dddbdba66105af1f43f143b1cf8bd2fa225c5d3a398afde4884981",
+      "pages": 1,
+      "pageSizePt": [
+        595.28,
+        841.89
+      ],
+      "sourceSha256": "9aaa17d133577a6fa307177e00e95453b2605ce2df262ae270ac3976ff050fe3",
+      "runtimeId": "698432842e28fe1959a2b354b7060baef4cf0953542cdf07d76afa5da6187807",
+      "fontHashes": {
+        "cjk-regular.otf": "2a2eae2628df83556c54018c41e20fa532c1b862c5256ae8b3f23feb918d12ca",
+        "cjk-bold.otf": "8af07d4b6c2e82bcc72a30e066eaf295f11b9424f4aad2eaa9fe0e9c3b38fc73",
+        "latin-regular.otf": "6ae1a09d5a940367b7aaaa91ee8bd8a2c333bfe193e7096e23f931357d62081f",
+        "latin-bold.otf": "b170162835f4efc288886dd4231406dc47e19b614cf4416836635599d44a7d60"
+      },
+      "fontMapping": "all-embedded-with-ToUnicode",
+      "resourceCount": 88,
+      "durationMs": 1140,
+      "isolated": true,
+      "network": "denied",
+      "jobCleaned": true,
+      "wordBoxes": 94,
+      "textTopPt": 59.564592,
+      "textBottomPt": 775.466533,
+      "insideMargins": true,
+      "fontTable": [
+        "VOTYQE+NotoSerifCJKsc-Bold-Identity-H CID Type 0C       Identity-H       yes yes yes      4  0",
+        "OSMFBR+NotoSerifCJKsc-Regular-Identity-H CID Type 0C       Identity-H       yes yes yes      6  0",
+        "UXOXZU+TeXGyreHeros-Regular-Identity-H CID Type 0C       Identity-H       yes yes yes      8  0"
+      ],
+      "documentSha256": "0f934d7082246f21bab5ef09d0d4edbb032a1fef21db8dd41951f5a276aa6b01",
+      "templateSha256": "9d087d5161806f28ae1906bd6e9a6a89881a7fd2f34f0d771034fcac18d3d190",
+      "photoSha256": null
+    },
+    {
+      "id": "one-extra-bullet-is-not-a-single-page-export",
+      "passed": true,
+      "code": "OVERFLOW"
+    }
+  ],
+  "previousPdfUnchangedAfterOverflow": true,
+  "sha256": "fdc7987ed5dddbdba66105af1f43f143b1cf8bd2fa225c5d3a398afde4884981",
+  "pdf": "artifacts/near-capacity.pdf",
+  "visualReview": {
+    "inspected": true,
+    "renderedImage": "artifacts/near-capacity.png",
+    "clippingOrOverlapObserved": false,
+    "scope": "Actual rendered page inspected after this run; fixed template and fixture only"
+  }
+}

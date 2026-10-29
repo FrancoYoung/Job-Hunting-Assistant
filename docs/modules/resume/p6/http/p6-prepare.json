@@ -1,0 +1,702 @@
+{
+  "stage": "P6",
+  "phase": "prepare",
+  "runId": "20261029T032451Z-d062dc42",
+  "startedAt": "2026-10-29T03:24:51.854110+00:00",
+  "scope": "Real A/C/D, MySQL, process/database lifecycle and XeLaTeX; B/E/model unavailable; synthetic data only",
+  "passed": true,
+  "checks": [
+    {
+      "id": "real-java-backend-process",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "owner-register-csrf-before",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "owner-register-csrf-before-shape",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "owner-register",
+      "kind": "http",
+      "expectedStatus": 201,
+      "expectedCode": "OK",
+      "actualStatus": 201,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "owner-register-identity",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "owner-register-csrf-after",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "owner-register-csrf-after-shape",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "other-register-csrf-before",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "other-register-csrf-before-shape",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "other-register",
+      "kind": "http",
+      "expectedStatus": 201,
+      "expectedCode": "OK",
+      "actualStatus": 201,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "other-register-identity",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "other-register-csrf-after",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "other-register-csrf-after-shape",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "admin-csrf-before",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "admin-csrf-before-shape",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "admin-login",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "real-administrator-identity",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "admin-csrf-after",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "admin-csrf-after-shape",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "jd-create-0",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "jd-manual-confirm-0",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "real-c-target-0",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "c-target-idempotent-0",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "same-c-target-snapshot-0",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "jd-create-1",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "jd-manual-confirm-1",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "real-c-target-1",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "c-target-idempotent-1",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "same-c-target-snapshot-1",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "update-source-jd",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "old-target-after-source-change",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "c-history-remains-frozen",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "generation-readiness",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "ai-readiness",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "real-b-model-validator-unavailable",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "real-e-v1-unavailable",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "owner-create",
+      "kind": "http",
+      "expectedStatus": 201,
+      "expectedCode": "OK",
+      "actualStatus": 201,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "owner-empty-receipt",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "real-target-still-cannot-bypass-b-e-0",
+      "kind": "http",
+      "expectedStatus": 503,
+      "expectedCode": "GENERATION_DEPENDENCY_NOT_READY",
+      "actualStatus": 503,
+      "actualCode": "GENERATION_DEPENDENCY_NOT_READY",
+      "passed": true
+    },
+    {
+      "id": "real-target-still-cannot-bypass-b-e-1",
+      "kind": "http",
+      "expectedStatus": 503,
+      "expectedCode": "GENERATION_DEPENDENCY_NOT_READY",
+      "actualStatus": 503,
+      "actualCode": "GENERATION_DEPENDENCY_NOT_READY",
+      "passed": true
+    },
+    {
+      "id": "save-before-restart",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "pdf-before-restart",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "pdf-before-restart-snapshot-identity",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "pdf-before-restart-poll-1",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "pdf-before-restart-poll-2",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "pdf-before-restart-poll-3",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "pdf-before-restart-final-identity",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "pdf-before-restart-final-identity-pdf-digest",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "pdf-before-restart-expected-final-state",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "download-before-restart-status-type",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "download-before-restart-valid-bounded-pdf",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "download-before-restart-private-no-store",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "download-before-restart-no-sniff",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "pdf-matches-persisted-hash",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "p6-special-characters-one-page",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "p6-special-characters-a4",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "p6-special-characters-full-unicode-text",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "p6-special-characters-explicit-unicode-maps",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "p6-special-characters-links-match",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "p6-special-characters-independent-poppler-text",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "other-no-private-content",
+      "kind": "http",
+      "expectedStatus": 404,
+      "expectedCode": "RESOURCE_NOT_FOUND",
+      "actualStatus": 404,
+      "actualCode": "RESOURCE_NOT_FOUND",
+      "passed": true
+    },
+    {
+      "id": "other-no-private-versions",
+      "kind": "http",
+      "expectedStatus": 404,
+      "expectedCode": "RESOURCE_NOT_FOUND",
+      "actualStatus": 404,
+      "actualCode": "RESOURCE_NOT_FOUND",
+      "passed": true
+    },
+    {
+      "id": "other-no-private-photo-options",
+      "kind": "http",
+      "expectedStatus": 404,
+      "expectedCode": "RESOURCE_NOT_FOUND",
+      "actualStatus": 404,
+      "actualCode": "RESOURCE_NOT_FOUND",
+      "passed": true
+    },
+    {
+      "id": "other-no-private-score",
+      "kind": "http",
+      "expectedStatus": 404,
+      "expectedCode": "RESOURCE_NOT_FOUND",
+      "actualStatus": 404,
+      "actualCode": "RESOURCE_NOT_FOUND",
+      "passed": true
+    },
+    {
+      "id": "other-no-private-candidate",
+      "kind": "http",
+      "expectedStatus": 404,
+      "expectedCode": "RESOURCE_NOT_FOUND",
+      "actualStatus": 404,
+      "actualCode": "RESOURCE_NOT_FOUND",
+      "passed": true
+    },
+    {
+      "id": "other-cannot-save",
+      "kind": "http",
+      "expectedStatus": 404,
+      "expectedCode": "RESOURCE_NOT_FOUND",
+      "actualStatus": 404,
+      "actualCode": "RESOURCE_NOT_FOUND",
+      "passed": true
+    },
+    {
+      "id": "other-cannot-delete",
+      "kind": "http",
+      "expectedStatus": 404,
+      "expectedCode": "RESOURCE_NOT_FOUND",
+      "actualStatus": 404,
+      "actualCode": "RESOURCE_NOT_FOUND",
+      "passed": true
+    },
+    {
+      "id": "other-cannot-download",
+      "kind": "http",
+      "expectedStatus": 404,
+      "expectedCode": "RESOURCE_NOT_FOUND",
+      "actualStatus": 404,
+      "actualCode": "RESOURCE_NOT_FOUND",
+      "passed": true
+    },
+    {
+      "id": "other-cannot-download-no-pdf-bytes",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "other-no-jd",
+      "kind": "http",
+      "expectedStatus": 404,
+      "expectedCode": "JOBS_NOT_FOUND",
+      "actualStatus": 404,
+      "actualCode": "JOBS_NOT_FOUND",
+      "passed": true
+    },
+    {
+      "id": "other-no-private-target",
+      "kind": "http",
+      "expectedStatus": 404,
+      "expectedCode": "JOBS_NOT_FOUND",
+      "actualStatus": 404,
+      "actualCode": "JOBS_NOT_FOUND",
+      "passed": true
+    },
+    {
+      "id": "admin-no-private-content",
+      "kind": "http",
+      "expectedStatus": 404,
+      "expectedCode": "RESOURCE_NOT_FOUND",
+      "actualStatus": 404,
+      "actualCode": "RESOURCE_NOT_FOUND",
+      "passed": true
+    },
+    {
+      "id": "admin-no-private-versions",
+      "kind": "http",
+      "expectedStatus": 404,
+      "expectedCode": "RESOURCE_NOT_FOUND",
+      "actualStatus": 404,
+      "actualCode": "RESOURCE_NOT_FOUND",
+      "passed": true
+    },
+    {
+      "id": "admin-no-private-photo-options",
+      "kind": "http",
+      "expectedStatus": 404,
+      "expectedCode": "RESOURCE_NOT_FOUND",
+      "actualStatus": 404,
+      "actualCode": "RESOURCE_NOT_FOUND",
+      "passed": true
+    },
+    {
+      "id": "admin-no-private-score",
+      "kind": "http",
+      "expectedStatus": 404,
+      "expectedCode": "RESOURCE_NOT_FOUND",
+      "actualStatus": 404,
+      "actualCode": "RESOURCE_NOT_FOUND",
+      "passed": true
+    },
+    {
+      "id": "admin-no-private-candidate",
+      "kind": "http",
+      "expectedStatus": 404,
+      "expectedCode": "RESOURCE_NOT_FOUND",
+      "actualStatus": 404,
+      "actualCode": "RESOURCE_NOT_FOUND",
+      "passed": true
+    },
+    {
+      "id": "admin-cannot-save",
+      "kind": "http",
+      "expectedStatus": 404,
+      "expectedCode": "RESOURCE_NOT_FOUND",
+      "actualStatus": 404,
+      "actualCode": "RESOURCE_NOT_FOUND",
+      "passed": true
+    },
+    {
+      "id": "admin-cannot-delete",
+      "kind": "http",
+      "expectedStatus": 404,
+      "expectedCode": "RESOURCE_NOT_FOUND",
+      "actualStatus": 404,
+      "actualCode": "RESOURCE_NOT_FOUND",
+      "passed": true
+    },
+    {
+      "id": "admin-cannot-download",
+      "kind": "http",
+      "expectedStatus": 404,
+      "expectedCode": "RESOURCE_NOT_FOUND",
+      "actualStatus": 404,
+      "actualCode": "RESOURCE_NOT_FOUND",
+      "passed": true
+    },
+    {
+      "id": "admin-cannot-download-no-pdf-bytes",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "admin-no-jd",
+      "kind": "http",
+      "expectedStatus": 404,
+      "expectedCode": "JOBS_NOT_FOUND",
+      "actualStatus": 404,
+      "actualCode": "JOBS_NOT_FOUND",
+      "passed": true
+    },
+    {
+      "id": "admin-no-private-target",
+      "kind": "http",
+      "expectedStatus": 404,
+      "expectedCode": "JOBS_NOT_FOUND",
+      "actualStatus": 404,
+      "actualCode": "JOBS_NOT_FOUND",
+      "passed": true
+    },
+    {
+      "id": "real-account-deletion-dependencies",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "full-account-deletion-honestly-blocked",
+      "kind": "assertion",
+      "passed": true
+    }
+  ],
+  "backendProcessId": 60397,
+  "readiness": {
+    "generation": {
+      "sourceReady": false,
+      "modelReady": false,
+      "validatorReady": false,
+      "ready": false,
+      "blockers": [
+        "确认事实服务尚未就绪，或当前账号缺少完整已确认事实",
+        "生成模型尚未配置",
+        "E 尚未提供完整简历的事实校验接口"
+      ]
+    },
+    "ai": {
+      "candidatesReady": false,
+      "scoresReady": false,
+      "notificationsReady": false,
+      "legacyComponentsReady": false,
+      "blockers": [
+        "E 尚未发布兼容完整简历、校验摘要与保存回执的 v1 协作接口"
+      ]
+    },
+    "realCTargetSnapshots": 2
+  },
+  "artifacts": [
+    {
+      "sample": "p6-special-characters",
+      "pdf": "../artifacts/restart-stable.pdf",
+      "png": "../artifacts/restart-stable.png",
+      "sha256": "997e5aba0999c38e516cfc3d11a6f0cb50fbcf7811dca77028c9c7070c2a1e55",
+      "pages": 1,
+      "widthPt": 595.28,
+      "heightPt": 841.89,
+      "pypdfVersion": "6.14.2"
+    }
+  ],
+  "accountDeletionPreview": {
+    "dependencies": [
+      {
+        "module": "profile",
+        "ready": false
+      },
+      {
+        "module": "jobs",
+        "ready": false
+      },
+      {
+        "module": "resume",
+        "ready": true
+      },
+      {
+        "module": "aitools",
+        "ready": false
+      },
+      {
+        "module": "account",
+        "ready": true
+      }
+    ],
+    "canDelete": false,
+    "blockReason": "DEPENDENCY_NOT_READY",
+    "impactCategories": [
+      "ACCOUNT_CREDENTIALS",
+      "GUEST_AND_FLOW_REFERENCES",
+      "PROFILE_DATA_AND_UPLOADS",
+      "PRIVATE_JOB_TARGETS",
+      "RESUMES_VERSIONS_EXPORTS",
+      "AI_CHATS_AND_PHOTOS"
+    ]
+  },
+  "finishedAt": "2026-10-29T03:24:54.836156+00:00",
+  "publicationNote": "Artifact links adjusted for this public copy; original run report remains in .cache."
+}

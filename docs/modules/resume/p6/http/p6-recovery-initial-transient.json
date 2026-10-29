@@ -1,0 +1,46 @@
+{
+  "stage": "P6",
+  "phase": "recovered",
+  "runId": "20261029T032451Z-d062dc42",
+  "startedAt": "2026-10-29T03:28:31.435336+00:00",
+  "scope": "Real A/C/D, MySQL, process/database lifecycle and XeLaTeX; B/E/model unavailable; synthetic data only",
+  "passed": false,
+  "checks": [
+    {
+      "id": "outage-stage-completed",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "real-java-backend-process",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "owner-login-csrf-before",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 200,
+      "actualCode": "OK",
+      "passed": true
+    },
+    {
+      "id": "owner-login-csrf-before-shape",
+      "kind": "assertion",
+      "passed": true
+    },
+    {
+      "id": "owner-login",
+      "kind": "http",
+      "expectedStatus": 200,
+      "expectedCode": "OK",
+      "actualStatus": 503,
+      "actualCode": "ACCOUNT_STORAGE_UNAVAILABLE",
+      "passed": false
+    }
+  ],
+  "backendProcessId": 80161,
+  "finishedAt": "2026-10-29T03:28:32.487885+00:00",
+  "failure": "owner-login"
+}

@@ -1,0 +1,259 @@
+{
+  "stage": "P6",
+  "passed": true,
+  "scope": "Real PDFs from fictional input and synthetic photos; no real E generation; 12 exports are not 12 templates",
+  "results": [
+    {
+      "file": "artifacts/01-first-download.pdf",
+      "pages": 1,
+      "pageSizePt": [
+        595.28,
+        841.89
+      ],
+      "bytes": 28421,
+      "extractableCharacters": 173,
+      "images": 0,
+      "sha256": "246477d7167239fedbb0e2f0213acb44be6a843eeb3a32e187e1cb4f9681d0bb",
+      "embeddedFontsWithUnicode": true,
+      "fontTable": [
+        "VOTYQE+NotoSerifCJKsc-Bold-Identity-H CID Type 0C       Identity-H       yes yes yes      4  0",
+        "OSMFBR+NotoSerifCJKsc-Regular-Identity-H CID Type 0C       Identity-H       yes yes yes      6  0",
+        "UXOXZU+TeXGyreHeros-Regular-Identity-H CID Type 0C       Identity-H       yes yes yes      8  0"
+      ],
+      "renderedImage": "artifacts/01-first-download.png",
+      "visuallyInspected": true,
+      "clippingOrOverlapObserved": false
+    },
+    {
+      "file": "artifacts/02-recovered-download.pdf",
+      "pages": 1,
+      "pageSizePt": [
+        595.28,
+        841.89
+      ],
+      "bytes": 29011,
+      "extractableCharacters": 180,
+      "images": 0,
+      "sha256": "41832a2a43d6fce58e154f8e6524adf70e616889cb8a20692017cab104807ccb",
+      "embeddedFontsWithUnicode": true,
+      "fontTable": [
+        "VOTYQE+NotoSerifCJKsc-Bold-Identity-H CID Type 0C       Identity-H       yes yes yes      4  0",
+        "OSMFBR+NotoSerifCJKsc-Regular-Identity-H CID Type 0C       Identity-H       yes yes yes      6  0",
+        "UXOXZU+TeXGyreHeros-Regular-Identity-H CID Type 0C       Identity-H       yes yes yes      8  0"
+      ],
+      "renderedImage": "artifacts/02-recovered-download.png",
+      "visuallyInspected": true,
+      "clippingOrOverlapObserved": false
+    },
+    {
+      "file": "artifacts/applied-photo.pdf",
+      "pages": 1,
+      "pageSizePt": [
+        595.28,
+        841.89
+      ],
+      "bytes": 12610,
+      "extractableCharacters": 34,
+      "images": 1,
+      "sha256": "86c98e87a1fc770ada9771cff0595788b25d44e5aa5cb97c9476605f4d087fc6",
+      "embeddedFontsWithUnicode": true,
+      "fontTable": [
+        "VOTYQE+NotoSerifCJKsc-Bold-Identity-H CID Type 0C       Identity-H       yes yes yes      4  0",
+        "OSMFBR+NotoSerifCJKsc-Regular-Identity-H CID Type 0C       Identity-H       yes yes yes      6  0",
+        "UXOXZU+TeXGyreHeros-Regular-Identity-H CID Type 0C       Identity-H       yes yes yes      9  0"
+      ],
+      "renderedImage": "artifacts/applied-photo.png",
+      "visuallyInspected": true,
+      "clippingOrOverlapObserved": false
+    },
+    {
+      "file": "artifacts/database-recovered.pdf",
+      "pages": 1,
+      "pageSizePt": [
+        595.28,
+        841.89
+      ],
+      "bytes": 71666,
+      "extractableCharacters": 718,
+      "images": 0,
+      "sha256": "093f3bf8134c7f7e3a33607b42e9acad6be5d236562e15fc1ad5c5a8a6d3c67b",
+      "embeddedFontsWithUnicode": true,
+      "fontTable": [
+        "VOTYQE+NotoSerifCJKsc-Bold-Identity-H CID Type 0C       Identity-H       yes yes yes      4  0",
+        "OSMFBR+NotoSerifCJKsc-Regular-Identity-H CID Type 0C       Identity-H       yes yes yes      6  0",
+        "UXOXZU+TeXGyreHeros-Regular-Identity-H CID Type 0C       Identity-H       yes yes yes      8  0"
+      ],
+      "renderedImage": "artifacts/database-recovered.png",
+      "visuallyInspected": true,
+      "clippingOrOverlapObserved": false
+    },
+    {
+      "file": "artifacts/near-capacity.pdf",
+      "pages": 1,
+      "pageSizePt": [
+        595.28,
+        841.89
+      ],
+      "bytes": 77943,
+      "extractableCharacters": 1179,
+      "images": 0,
+      "sha256": "fdc7987ed5dddbdba66105af1f43f143b1cf8bd2fa225c5d3a398afde4884981",
+      "embeddedFontsWithUnicode": true,
+      "fontTable": [
+        "VOTYQE+NotoSerifCJKsc-Bold-Identity-H CID Type 0C       Identity-H       yes yes yes      4  0",
+        "OSMFBR+NotoSerifCJKsc-Regular-Identity-H CID Type 0C       Identity-H       yes yes yes      6  0",
+        "UXOXZU+TeXGyreHeros-Regular-Identity-H CID Type 0C       Identity-H       yes yes yes      8  0"
+      ],
+      "renderedImage": "artifacts/near-capacity.png",
+      "visuallyInspected": true,
+      "clippingOrOverlapObserved": false
+    },
+    {
+      "file": "artifacts/p3-adjusted.pdf",
+      "pages": 1,
+      "pageSizePt": [
+        595.28,
+        841.89
+      ],
+      "bytes": 72633,
+      "extractableCharacters": 675,
+      "images": 0,
+      "sha256": "131fe41e0ce0fba1ec95af96a5eca00f4124db886ea2c000abe997abc14ff587",
+      "embeddedFontsWithUnicode": true,
+      "fontTable": [
+        "VOTYQE+NotoSerifCJKsc-Bold-Identity-H CID Type 0C       Identity-H       yes yes yes      4  0",
+        "OSMFBR+NotoSerifCJKsc-Regular-Identity-H CID Type 0C       Identity-H       yes yes yes      6  0",
+        "UXOXZU+TeXGyreHeros-Regular-Identity-H CID Type 0C       Identity-H       yes yes yes      8  0"
+      ],
+      "renderedImage": "artifacts/p3-adjusted.png",
+      "visuallyInspected": true,
+      "clippingOrOverlapObserved": false
+    },
+    {
+      "file": "artifacts/p3-changed-content.pdf",
+      "pages": 1,
+      "pageSizePt": [
+        595.28,
+        841.89
+      ],
+      "bytes": 73306,
+      "extractableCharacters": 676,
+      "images": 0,
+      "sha256": "6bd1b0819faab557afa2e83bc17224261b2685b2db0a62463f5439207fcb17c1",
+      "embeddedFontsWithUnicode": true,
+      "fontTable": [
+        "VOTYQE+NotoSerifCJKsc-Bold-Identity-H CID Type 0C       Identity-H       yes yes yes      4  0",
+        "OSMFBR+NotoSerifCJKsc-Regular-Identity-H CID Type 0C       Identity-H       yes yes yes      6  0",
+        "UXOXZU+TeXGyreHeros-Regular-Identity-H CID Type 0C       Identity-H       yes yes yes      8  0"
+      ],
+      "renderedImage": "artifacts/p3-changed-content.png",
+      "visuallyInspected": true,
+      "clippingOrOverlapObserved": false
+    },
+    {
+      "file": "artifacts/p3-changed-layout.pdf",
+      "pages": 1,
+      "pageSizePt": [
+        595.28,
+        841.89
+      ],
+      "bytes": 73308,
+      "extractableCharacters": 676,
+      "images": 0,
+      "sha256": "6dfac922900204e82aa5d1e73e6dddb3e1a3d01a7867d9e58bbbdab942e9e909",
+      "embeddedFontsWithUnicode": true,
+      "fontTable": [
+        "VOTYQE+NotoSerifCJKsc-Bold-Identity-H CID Type 0C       Identity-H       yes yes yes      4  0",
+        "OSMFBR+NotoSerifCJKsc-Regular-Identity-H CID Type 0C       Identity-H       yes yes yes      6  0",
+        "UXOXZU+TeXGyreHeros-Regular-Identity-H CID Type 0C       Identity-H       yes yes yes      8  0"
+      ],
+      "renderedImage": "artifacts/p3-changed-layout.png",
+      "visuallyInspected": true,
+      "clippingOrOverlapObserved": false
+    },
+    {
+      "file": "artifacts/p3-standard.pdf",
+      "pages": 1,
+      "pageSizePt": [
+        595.28,
+        841.89
+      ],
+      "bytes": 72633,
+      "extractableCharacters": 675,
+      "images": 0,
+      "sha256": "131fe41e0ce0fba1ec95af96a5eca00f4124db886ea2c000abe997abc14ff587",
+      "embeddedFontsWithUnicode": true,
+      "fontTable": [
+        "VOTYQE+NotoSerifCJKsc-Bold-Identity-H CID Type 0C       Identity-H       yes yes yes      4  0",
+        "OSMFBR+NotoSerifCJKsc-Regular-Identity-H CID Type 0C       Identity-H       yes yes yes      6  0",
+        "UXOXZU+TeXGyreHeros-Regular-Identity-H CID Type 0C       Identity-H       yes yes yes      8  0"
+      ],
+      "renderedImage": "artifacts/p3-standard.png",
+      "visuallyInspected": true,
+      "clippingOrOverlapObserved": false
+    },
+    {
+      "file": "artifacts/removed-photo.pdf",
+      "pages": 1,
+      "pageSizePt": [
+        595.28,
+        841.89
+      ],
+      "bytes": 12380,
+      "extractableCharacters": 34,
+      "images": 0,
+      "sha256": "8e6176d384aeb5e8887e2b8befa20fd8a53ad39dc3494ae6d4a6be70d55ea618",
+      "embeddedFontsWithUnicode": true,
+      "fontTable": [
+        "VOTYQE+NotoSerifCJKsc-Bold-Identity-H CID Type 0C       Identity-H       yes yes yes      4  0",
+        "OSMFBR+NotoSerifCJKsc-Regular-Identity-H CID Type 0C       Identity-H       yes yes yes      6  0",
+        "UXOXZU+TeXGyreHeros-Regular-Identity-H CID Type 0C       Identity-H       yes yes yes      8  0"
+      ],
+      "renderedImage": "artifacts/removed-photo.png",
+      "visuallyInspected": true,
+      "clippingOrOverlapObserved": false
+    },
+    {
+      "file": "artifacts/restart-stable.pdf",
+      "pages": 1,
+      "pageSizePt": [
+        595.28,
+        841.89
+      ],
+      "bytes": 71601,
+      "extractableCharacters": 722,
+      "images": 0,
+      "sha256": "997e5aba0999c38e516cfc3d11a6f0cb50fbcf7811dca77028c9c7070c2a1e55",
+      "embeddedFontsWithUnicode": true,
+      "fontTable": [
+        "VOTYQE+NotoSerifCJKsc-Bold-Identity-H CID Type 0C       Identity-H       yes yes yes      4  0",
+        "OSMFBR+NotoSerifCJKsc-Regular-Identity-H CID Type 0C       Identity-H       yes yes yes      6  0",
+        "UXOXZU+TeXGyreHeros-Regular-Identity-H CID Type 0C       Identity-H       yes yes yes      8  0"
+      ],
+      "renderedImage": "artifacts/restart-stable.png",
+      "visuallyInspected": true,
+      "clippingOrOverlapObserved": false
+    },
+    {
+      "file": "artifacts/synthetic-portrait.pdf",
+      "pages": 1,
+      "pageSizePt": [
+        595.28,
+        841.89
+      ],
+      "bytes": 73647,
+      "extractableCharacters": 675,
+      "images": 1,
+      "sha256": "42c85029b418def95cfb0e756e28086b564481923d76d07135f2c5bc9b6f1582",
+      "embeddedFontsWithUnicode": true,
+      "fontTable": [
+        "VOTYQE+NotoSerifCJKsc-Bold-Identity-H CID Type 0C       Identity-H       yes yes yes      4  0",
+        "OSMFBR+NotoSerifCJKsc-Regular-Identity-H CID Type 0C       Identity-H       yes yes yes      6  0",
+        "UXOXZU+TeXGyreHeros-Regular-Identity-H CID Type 0C       Identity-H       yes yes yes      8  0"
+      ],
+      "renderedImage": "artifacts/synthetic-portrait.png",
+      "visuallyInspected": true,
+      "clippingOrOverlapObserved": false
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+[
+  {
+    "file": "applied-photo.pdf",
+    "pages": 1,
+    "pageSizePt": [
+      595.28,
+      841.89
+    ],
+    "imageObjects": 1,
+    "extractableCharacters": 34,
+    "sha256": "86c98e87a1fc770ada9771cff0595788b25d44e5aa5cb97c9476605f4d087fc6",
+    "visualReview": "passed; unchanged raster after final test run"
+  },
+  {
+    "file": "removed-photo.pdf",
+    "pages": 1,
+    "pageSizePt": [
+      595.28,
+      841.89
+    ],
+    "imageObjects": 0,
+    "extractableCharacters": 34,
+    "sha256": "8e6176d384aeb5e8887e2b8befa20fd8a53ad39dc3494ae6d4a6be70d55ea618",
+    "visualReview": "passed; unchanged raster after final test run"
+  },
+  {
+    "file": "synthetic-portrait.pdf",
+    "pages": 1,
+    "pageSizePt": [
+      595.28,
+      841.89
+    ],
+    "imageObjects": 1,
+    "extractableCharacters": 675,
+    "sha256": "42c85029b418def95cfb0e756e28086b564481923d76d07135f2c5bc9b6f1582",
+    "visualReview": "passed; unchanged raster after final test run"
+  }
+]

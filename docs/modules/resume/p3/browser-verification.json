@@ -1,0 +1,188 @@
+{
+  "startedAt": "2026-10-28T12:31:02.472Z",
+  "base": "http://127.0.0.1:5175",
+  "browser": "156.0.8078.48",
+  "mockedRequests": false,
+  "fictionalData": true,
+  "checks": [
+    {
+      "name": "ui-registration-login",
+      "passed": true
+    },
+    {
+      "name": "create-empty-resume",
+      "passed": true,
+      "fabricatedDefaultBiography": false
+    },
+    {
+      "name": "structured-input-and-reordering",
+      "passed": true
+    },
+    {
+      "name": "save-and-exact-revision-preview",
+      "passed": true,
+      "revision": "bd84b69a-9008-468c-bfbc-96fb558f527f",
+      "noChangeSaveReusesRevision": true
+    },
+    {
+      "name": "download-matches-preview",
+      "passed": true,
+      "sha256": "246477d7167239fedbb0e2f0213acb44be6a843eeb3a32e187e1cb4f9681d0bb"
+    },
+    {
+      "name": "reload-persistence",
+      "passed": true
+    },
+    {
+      "name": "continued-editing-during-real-save-response-delay",
+      "passed": true,
+      "responseUnmodified": true,
+      "laterInputRetained": true
+    },
+    {
+      "name": "unsaved-and-old-preview-marking",
+      "passed": true
+    },
+    {
+      "name": "history-restore-and-explicit-history-preview",
+      "passed": true
+    },
+    {
+      "name": "overflow-keeps-saved-content-and-previous-pdf",
+      "passed": true,
+      "revision": "e184d3aa-5f66-4486-b6aa-6aaddebb85ac"
+    },
+    {
+      "name": "shorten-and-regenerate-after-overflow",
+      "passed": true,
+      "sha256": "41832a2a43d6fce58e154f8e6524adf70e616889cb8a20692017cab104807ccb"
+    },
+    {
+      "name": "unsaved-navigation-confirmation",
+      "passed": true
+    },
+    {
+      "name": "list-copy-rename-delete",
+      "passed": true,
+      "copiedDocumentIndependent": true,
+      "testResumesDeleted": true
+    }
+  ],
+  "screenshots": [
+    {
+      "name": "01-editor-preview",
+      "path": "browser-artifacts/01-editor-preview.png"
+    },
+    {
+      "name": "02-stale-preview",
+      "path": "browser-artifacts/02-stale-preview.png"
+    },
+    {
+      "name": "03-history-preview",
+      "path": "browser-artifacts/03-history-preview.png"
+    },
+    {
+      "name": "03-history-preview-detail",
+      "path": "browser-artifacts/03-history-preview-detail.png"
+    },
+    {
+      "name": "04-overflow-preserved",
+      "path": "browser-artifacts/04-overflow-preserved.png"
+    },
+    {
+      "name": "05-recovered-preview",
+      "path": "browser-artifacts/05-recovered-preview.png"
+    },
+    {
+      "name": "06-unsaved-navigation",
+      "path": "browser-artifacts/06-unsaved-navigation.png"
+    },
+    {
+      "name": "07-list-copy-renamed",
+      "path": "browser-artifacts/07-list-copy-renamed.png"
+    }
+  ],
+  "downloads": [
+    {
+      "path": "browser-artifacts/01-first-download.pdf",
+      "bytes": 28421,
+      "sha256": "246477d7167239fedbb0e2f0213acb44be6a843eeb3a32e187e1cb4f9681d0bb",
+      "matchesPreview": true
+    },
+    {
+      "path": "browser-artifacts/02-recovered-download.pdf",
+      "bytes": 29011,
+      "sha256": "41832a2a43d6fce58e154f8e6524adf70e616889cb8a20692017cab104807ccb",
+      "matchesPreview": true
+    }
+  ],
+  "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ],
+  "consoleErrorLocations": [
+    {
+      "message": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "location": {
+        "url": "http://127.0.0.1:5175/favicon.ico",
+        "line": 0,
+        "column": 0,
+        "lineNumber": 0,
+        "columnNumber": 0
+      }
+    }
+  ],
+  "failedResources": [],
+  "pageErrors": [],
+  "passed": true,
+  "delayedRealResponses": 1,
+  "exports": [
+    {
+      "exportId": "c0464a3a-59b8-4954-8a57-4bbd5bdb034c",
+      "revision": "bd84b69a-9008-468c-bfbc-96fb558f527f",
+      "status": "SUCCEEDED",
+      "errorCode": null,
+      "scope": "SAVED",
+      "pdfSha256": "246477d7167239fedbb0e2f0213acb44be6a843eeb3a32e187e1cb4f9681d0bb"
+    },
+    {
+      "exportId": "7bf5f1ff-8bb9-49f8-901a-f59f7379b85f",
+      "revision": "8c6c08c1-6bdd-4ad2-a317-cf8967466a4d",
+      "status": "SUCCEEDED",
+      "errorCode": null,
+      "scope": "SAVED",
+      "pdfSha256": "b803ddec1cf5c97e47c61040bafc0d7fb165114f6431c14c0a96c996e44f104a"
+    },
+    {
+      "exportId": "98e15300-2b0c-4467-b3e2-986bf91cb569",
+      "revision": "0ca806dc-5605-49a5-9a8c-85975cc7a577",
+      "status": "SUCCEEDED",
+      "errorCode": null,
+      "scope": "SAVED",
+      "pdfSha256": "b803ddec1cf5c97e47c61040bafc0d7fb165114f6431c14c0a96c996e44f104a"
+    },
+    {
+      "exportId": "65d95d27-6e83-4c64-95b0-273a4868c9ef",
+      "revision": "e184d3aa-5f66-4486-b6aa-6aaddebb85ac",
+      "status": "FAILED",
+      "errorCode": "OVERFLOW",
+      "scope": "SAVED",
+      "pdfSha256": null
+    },
+    {
+      "exportId": "14182b44-dd96-41f6-bd45-2c255e990058",
+      "revision": "32d2fee6-7b5f-4271-bfc1-0afde6283295",
+      "status": "SUCCEEDED",
+      "errorCode": null,
+      "scope": "SAVED",
+      "pdfSha256": "41832a2a43d6fce58e154f8e6524adf70e616889cb8a20692017cab104807ccb"
+    }
+  ],
+  "completedAt": "2026-10-28T12:31:22.159Z",
+  "visualReview": {
+    "passed": true,
+    "historyIframePaintConfirmed": true,
+    "screenshotsReviewed": 8,
+    "downloadPdfsA4SinglePage": 2,
+    "nonBusinessConsole404": "/favicon.ico"
+  }
+}

@@ -1,0 +1,85 @@
+{
+  "stage": "P3",
+  "date": "2026-10-28",
+  "passed": true,
+  "scope": "D manual editor, real A authentication, MySQL, XeLaTeX and private PDF; no real AI or E photo integration",
+  "database": {
+    "product": "MySQL",
+    "version": "8.4.13",
+    "schema": "job_assistant_resume_p2",
+    "migrations": 9,
+    "resumeTables": 6
+  },
+  "backend": {
+    "tests": 325,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "p3Mysql": 16,
+    "p3RendererProtocol": 9,
+    "p3RealXeLaTeX": 5,
+    "jarSha256": "a884219c21b0080a6341d0009cc142fef22c70c15115be6e079ae3a48f7f4d71"
+  },
+  "frontend": {
+    "tests": 113,
+    "testFiles": 17,
+    "newDTests": 23,
+    "typecheck": "passed",
+    "build": "passed"
+  },
+  "httpVerifierTests": 6,
+  "http": {
+    "passed": true,
+    "checks": 206,
+    "requests": 88,
+    "report": "http-verification.json"
+  },
+  "browser": {
+    "passed": true,
+    "scenarios": 13,
+    "screenshots": 8,
+    "downloadPdfs": 2,
+    "report": "browser-verification.json",
+    "pageErrors": 0,
+    "businessResponseFailures": 0,
+    "nonBusinessConsole404": "/favicon.ico"
+  },
+  "visualReview": {
+    "httpSamplePdfs": 4,
+    "browserPdfs": 2,
+    "allA4SinglePage": true,
+    "textAndLayout": "passed",
+    "historyPdfActuallyPainted": true
+  },
+  "cleanup": {
+    "backendStopped": true,
+    "viteStopped": true,
+    "mysqlStopped": true,
+    "testResumesDeleted": true,
+    "temporaryJobDirectories": {
+      ".cache/resume-p3/bridge": 0,
+      ".cache/resume-p1/runtime/jobs": 0
+    },
+    "generatedTargetRestoredToDirectory": true
+  },
+  "remaining": [
+    "P4 targeted AI generation and real validation",
+    "P5 E candidates, scoring and real photo assets",
+    "P6 full cross-module acceptance",
+    "A target deployment isolation and memory limits",
+    "Whole-system account deletion readiness outside D"
+  ],
+  "engineeringChecks": {
+    "ownershipInventory": "passed",
+    "ownershipFiles": 489,
+    "memberDScope": "passed",
+    "worktreeChangedFilesIncludingP0ToP3": 140,
+    "moduleBoundaries": "passed",
+    "toolingTests": 4,
+    "gitDiffCheck": "passed",
+    "localDocumentationLinks": "passed",
+    "artifactHashes": "passed",
+    "outsideDChanges": 0,
+    "p1SourcesAndAppliedP2Migration": "unchanged"
+  }
+}

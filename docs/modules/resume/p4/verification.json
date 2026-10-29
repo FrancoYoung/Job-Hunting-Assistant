@@ -1,0 +1,105 @@
+{
+  "stage": "P4",
+  "date": "2026-10-29",
+  "status": "模块测试通过；待真实联调",
+  "moduleAcceptancePassed": true,
+  "realAiGenerationVerified": false,
+  "p4ExitCriteriaMet": false,
+  "scope": "D first generation implementation, fixtures for model/B/E, real MySQL concurrency, real HTTP dependency denial and manual XeLaTeX regression",
+  "database": {
+    "product": "MySQL",
+    "version": "8.4.13",
+    "schema": "job_assistant_resume_p2",
+    "migrations": 10,
+    "resumeTables": 7
+  },
+  "backend": {
+    "tests": 394,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "newP4Tests": 69,
+    "generationMysql": 21,
+    "pipeline": 33,
+    "providerHttp": 9,
+    "controller": 4,
+    "trustedPdfWorkerNew": 2,
+    "realXeLaTex": 5,
+    "jarSha256": "d743abb7ae29180102bd091798d92c02985dd76efa45b304663d9b5e88235f4c"
+  },
+  "frontend": {
+    "tests": 125,
+    "testFiles": 19,
+    "newP4Tests": 12,
+    "build": "passed",
+    "typecheck": "passed"
+  },
+  "http": {
+    "passed": true,
+    "checks": 48,
+    "requests": 35,
+    "report": "http-verification.json"
+  },
+  "browser": {
+    "passed": true,
+    "scenarios": 6,
+    "generationPosts": 0,
+    "mockedRequests": false,
+    "report": "browser-verification.json",
+    "pageErrors": 0,
+    "nonBusinessConsole404": "/favicon.ico"
+  },
+  "visualReview": {
+    "samples": "fictional manual regression only",
+    "pages": 1,
+    "pageSizePt": [
+      595.28,
+      841.89
+    ],
+    "chineseText": "verified by pypdf and Poppler",
+    "pdfSha256": "04762d9ecd51a86839bd2e3962ae39239d2b1d86f89dc8672e203a7a0bfc8103",
+    "matchesAuthenticatedPreview": true,
+    "screenshotsInspected": 3
+  },
+  "cleanup": {
+    "backendStopped": true,
+    "viteStopped": true,
+    "mysqlStopped": true,
+    "testResumesDeleted": true,
+    "remainingGenerationRows": 0,
+    "remainingActiveDocuments": 0,
+    "remainingExportRows": 0,
+    "remainingRevisionRows": 0,
+    "generatedTargetRestoredToDirectory": true,
+    "temporaryJobDirectories": {
+      ".cache/resume-p3/bridge": 0,
+      ".cache/resume-p1/runtime/jobs": 0
+    }
+  },
+  "blockers": [
+    "B ProfileService.getConfirmedSnapshot still throws ModuleNotReadyException",
+    "E has no public full resume.v1 initial-generation fact validator; no production PASSED bean",
+    "Current test service environment has no model key; real provider not called"
+  ],
+  "engineeringChecks": {
+    "ownershipInventory": "passed",
+    "ownershipFiles": 519,
+    "memberDScope": "passed",
+    "changedFilesIncludingP0ToP4": 171,
+    "p4ChangedOrAddedFiles": 43,
+    "moduleBoundaries": "passed",
+    "toolingTests": 4,
+    "gitDiffCheck": "passed",
+    "localDocumentationLinks": "passed",
+    "artifactHashes": "passed",
+    "outsideDChanges": 0,
+    "p1SourcesAndAppliedMigrations": "unchanged"
+  },
+  "artifacts": {
+    "01-generation-unavailable.png": "4304a5388f2c9c22acd55fa18e1396dc848eaddfc63d83e924fd3e0be0177efd",
+    "manual-regression.png": "0894fea667b8acd02618235928f6875b578172098cc6eef87f278f65a95f1c05",
+    "03-manual-pdf-ready.png": "fa0bb59738204c9fc62559eb68aa23e2c98fa3fd8046f3727c9f82238a45abdb",
+    "manual-regression.pdf": "04762d9ecd51a86839bd2e3962ae39239d2b1d86f89dc8672e203a7a0bfc8103",
+    "02-manual-input-retained.png": "eeb059f2aee694018f83027c2dc0413c43135a027ba48b724946ed0a067a8d22"
+  }
+}

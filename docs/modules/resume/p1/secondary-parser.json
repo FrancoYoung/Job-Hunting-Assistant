@@ -1,0 +1,42 @@
+{
+  "parser": "pypdf",
+  "version": "6.14.2",
+  "passed": true,
+  "results": [
+    {
+      "sample": "standard",
+      "pages": 1,
+      "textMatches": true,
+      "allFontsHaveToUnicode": true,
+      "linksMatch": true
+    },
+    {
+      "sample": "mixed-long-links",
+      "pages": 1,
+      "textMatches": true,
+      "allFontsHaveToUnicode": true,
+      "linksMatch": true
+    },
+    {
+      "sample": "with-photo",
+      "pages": 1,
+      "textMatches": true,
+      "allFontsHaveToUnicode": true,
+      "linksMatch": true
+    },
+    {
+      "sample": "special-characters",
+      "pages": 1,
+      "textMatches": true,
+      "allFontsHaveToUnicode": true,
+      "linksMatch": true
+    },
+    {
+      "sample": "near-capacity",
+      "pages": 1,
+      "textMatches": true,
+      "allFontsHaveToUnicode": true,
+      "linksMatch": true
+    }
+  ]
+}

@@ -1,0 +1,1201 @@
+{
+  "stage": "P2",
+  "date": "2026-10-28",
+  "passed": true,
+  "scope": "Real MySQL persistence and real A login HTTP; no real E candidate producer, PDF download, or whole-system account deletion",
+  "database": {
+    "product": "MySQL",
+    "version": "8.4.13",
+    "schema": "job_assistant_resume_p2",
+    "migrations": 8,
+    "resumeTables": 5,
+    "isolatedFromP0": true
+  },
+  "backend": {
+    "tests": 295,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "p2Mysql": 19,
+    "p2Controller": 7,
+    "p2DeletionBoundary": 6,
+    "deletionBoundaryUses": "H2 transaction with explicit test authority/repository; MySQL cleanup also covered separately"
+  },
+  "frontend": {
+    "tests": 90,
+    "build": "passed"
+  },
+  "httpVerifierTests": 6,
+  "restart": {
+    "oldPid": 85903,
+    "jarSha256": "996c34e64c5d3a22634db76a7259da31bd6bd4ceea498d8db8684391e5450bdd",
+    "oldCommandVerified": true,
+    "portClosedBetweenProcesses": true,
+    "newPid": 86260,
+    "sameJar": true,
+    "finalBackendStopped": true
+  },
+  "http": [
+    {
+      "phase": "run",
+      "passed": true,
+      "startedAt": "2026-10-28T11:47:47.838724+00:00",
+      "finishedAt": "2026-10-28T11:47:48.373975+00:00",
+      "checks": [
+        {
+          "id": "owner-register-csrf-before",
+          "kind": "http",
+          "expectedStatus": 200,
+          "expectedCode": "OK",
+          "actualStatus": 200,
+          "actualCode": "OK",
+          "passed": true
+        },
+        {
+          "id": "owner-register-csrf-before-shape",
+          "kind": "assertion",
+          "passed": true
+        },
+        {
+          "id": "owner-register",
+          "kind": "http",
+          "expectedStatus": 201,
+          "expectedCode": "OK",
+          "actualStatus": 201,
+          "actualCode": "OK",
+          "passed": true
+        },
+        {
+          "id": "owner-register-identity",
+          "kind": "assertion",
+          "passed": true
+        },
+        {
+          "id": "owner-register-csrf-after",
+          "kind": "http",
+          "expectedStatus": 200,
+          "expectedCode": "OK",
+          "actualStatus": 200,
+          "actualCode": "OK",
+          "passed": true
+        },
+        {
+          "id": "owner-register-csrf-after-shape",
+          "kind": "assertion",
+          "passed": true
+        },
+        {
+          "id": "other-register-csrf-before",
+          "kind": "http",
+          "expectedStatus": 200,
+          "expectedCode": "OK",
+          "actualStatus": 200,
+          "actualCode": "OK",
+          "passed": true
+        },
+        {
+          "id": "other-register-csrf-before-shape",
+          "kind": "assertion",
+          "passed": true
+        },
+        {
+          "id": "other-register",
+          "kind": "http",
+          "expectedStatus": 201,
+          "expectedCode": "OK",
+          "actualStatus": 201,
+          "actualCode": "OK",
+          "passed": true
+        },
+        {
+          "id": "other-register-identity",
+          "kind": "assertion",
+          "passed": true
+        },
+        {
+          "id": "other-register-csrf-after",
+          "kind": "http",
+          "expectedStatus": 200,
+          "expectedCode": "OK",
+          "actualStatus": 200,
+          "actualCode": "OK",
+          "passed": true
+        },
+        {
+          "id": "other-register-csrf-after-shape",
+          "kind": "assertion",
+          "passed": true
+        },
+        {
+          "id": "distinct-real-accounts",
+          "kind": "assertion",
+          "passed": true
+        },
+        {
+          "id": "anonymous-list",
+          "kind": "http",
+          "expectedStatus": 401,
+          "expectedCode": "UNAUTHENTICATED",
+          "actualStatus": 401,
+          "actualCode": "UNAUTHENTICATED",
+          "passed": true
+        },
+        {
+          "id": "missing-csrf",
+          "kind": "http",
+          "expectedStatus": 403,
+          "expectedCode": "CSRF_INVALID",
+          "actualStatus": 403,
+          "actualCode": "CSRF_INVALID",
+          "passed": true
+        },
+        {
+          "id": "reject-client-ownerUserId",
+          "kind": "http",
+          "expectedStatus": 400,
+          "expectedCode": "INVALID_CONTENT",
+          "actualStatus": 400,
+          "actualCode": "INVALID_CONTENT",
+          "passed": true
+        },
+        {
+          "id": "reject-client-owner",
+          "kind": "http",
+          "expectedStatus": 400,
+          "expectedCode": "INVALID_CONTENT",
+          "actualStatus": 400,
+          "actualCode": "INVALID_CONTENT",
+          "passed": true
+        },
+        {
+          "id": "reject-client-userId",
+          "kind": "http",
+          "expectedStatus": 400,
+          "expectedCode": "INVALID_CONTENT",
+          "actualStatus": 400,
+          "actualCode": "INVALID_CONTENT",
+          "passed": true
+        },
+        {
+          "id": "list-after-invalid-creates",
+          "kind": "http",
+          "expectedStatus": 200,
+          "expectedCode": "OK",
+          "actualStatus": 200,
+          "actualCode": "OK",
+          "passed": true
+        },
+        {
+          "id": "invalid-creates-made-no-resumes",
+          "kind": "assertion",
+          "passed": true
+        },
+        {
+          "id": "owner-create",
+          "kind": "http",
+          "expectedStatus": 201,
+          "expectedCode": "OK",
+          "actualStatus": 201,
+          "actualCode": "OK",
+          "passed": true
+        },
+        {
+          "id": "owner-empty-receipt",
+          "kind": "assertion",
+          "passed": true
+        },
+        {
+          "id": "create-repeat",
+          "kind": "http",
+          "expectedStatus": 201,
+          "expectedCode": "OK",
+          "actualStatus": 201,
+          "actualCode": "OK",
+          "passed": true
+        },
+        {
+          "id": "create-repeat-receipt",
+          "kind": "assertion",
+          "passed": true
+        },
+        {
+          "id": "empty-draft",
+          "kind": "http",
+          "expectedStatus": 200,
+          "expectedCode": "OK",
+          "actualStatus": 200,
+          "actualCode": "OK",
+          "passed": true
+        },
+        {
+          "id": "empty-draft-shape",
+          "kind": "assertion",
+          "passed": true
+        },
+        {
+          "id": "empty-draft-has-no-content",
+          "kind": "assertion",
+          "passed": true
+        },
+        {
+          "id": "empty-versions",
+          "kind": "http",
+          "expectedStatus": 200,
+          "expectedCode": "OK",
+          "actualStatus": 200,
+          "actualCode": "OK",
+          "passed": true
+        },
+        {
+          "id": "empty-draft-has-no-versions",
+          "kind": "assertion",
+          "passed": true
+        },
+        {
+          "id": "first-save",
+          "kind": "http",
+          "expectedStatus": 200,
+          "expectedCode": "OK",
+          "actualStatus": 200,
+          "actualCode": "OK",
+          "passed": true
+        },
+        {
+          "id": "read-first-save",
+          "kind": "http",
+          "expectedStatus": 200,
+          "expectedCode": "OK",
+          "actualStatus": 200,
+          "actualCode": "OK",
+          "passed": true
+        },
+        {
+          "id": "read-first-save-shape",
+          "kind": "assertion",
+          "passed": true
+        },
+        {
+          "id": "first-save-content",
+          "kind": "assertion",
+          "passed": true
+        },
+        {
+          "id": "owner-from-authentication",
+          "kind": "assertion",
+          "passed": true
+        },
+        {
+          "id": "logout",
+          "kind": "http",
+          "expectedStatus": 200,
+          "expectedCode": "OK",
+          "actualStatus": 200,
+          "actualCode": "OK",
+          "passed": true
+        },
+        {
+          "id": "owner-relogin-csrf-before",
+          "kind": "http",
+          "expectedStatus": 200,
+          "expectedCode": "OK",
+          "actualStatus": 200,
+          "actualCode": "OK",
+          "passed": true
+        },
+        {
+          "id": "owner-relogin-csrf-before-shape",
+          "kind": "assertion",
+          "passed": true
+        },
+        {
+          "id": "owner-relogin",
+          "kind": "http",
+          "expectedStatus": 200,
+          "expectedCode": "OK",
+          "actualStatus": 200,
+          "actualCode": "OK",
+          "passed": true
+        },
+        {
+          "id": "owner-relogin-identity",
+          "kind": "assertion",
+          "passed": true
+        },
+        {
+          "id": "owner-relogin-csrf-after",
+          "kind": "http",
+          "expectedStatus": 200,
+          "expectedCode": "OK",
+          "actualStatus": 200,
+          "actualCode": "OK",
+          "passed": true
+        },
+        {
+          "id": "owner-relogin-csrf-after-shape",
+          "kind": "assertion",
+          "passed": true
+        },
+        {
+          "id": "read-after-relogin",
+          "kind": "http",
+          "expectedStatus": 200,
+          "expectedCode": "OK",
+          "actualStatus": 200,
+          "actualCode": "OK",
+          "passed": true
+        },
+        {
+          "id": "read-after-relogin-shape",
+          "kind": "assertion",
+          "passed": true
+        },
+        {
+          "id": "relogin-preserves-all-content",
+          "kind": "assertion",
+          "passed": true
+        },
+        {
+          "id": "rename",
+          "kind": "http",
+          "expectedStatus": 200,
+          "expectedCode": "OK",
+          "actualStatus": 200,
+          "actualCode": "OK",
+          "passed": true
+        },
+        {
+          "id": "read-renamed",
+          "kind": "http",
+          "expectedStatus": 200,
+          "expectedCode": "OK",
+          "actualStatus": 200,
+          "actualCode": "OK",
+          "passed": true
+        },
+        {
+          "id": "read-renamed-shape",
+          "kind": "assertion",
+          "passed": true
+        },
+        {
+          "id": "rename-keeps-content",
+          "kind": "assertion",
+          "passed": true
+        },
+        {
+          "id": "second-save",
+          "kind": "http",
+          "expectedStatus": 200,
+          "expectedCode": "OK",
+          "actualStatus": 200,
+          "actualCode": "OK",
+          "passed": true
+        },
+        {
+          "id": "manual-save-revises-same-version",
+          "kind": "assertion",
+          "passed": true
+        },
+        {
+          "id": "read-second-save",
+          "kind": "http",
+          "expectedStatus": 200,
+          "expectedCode": "OK",
+          "actualStatus": 200,
+          "actualCode": "OK",
+          "passed": true
+        },
+        {
+          "id": "read-second-save-shape",
+          "kind": "assertion",
+          "passed": true
+        },
+        {
+          "id": "second-save-content",
+          "kind": "assertion",
+          "passed": true
+        },
+        {
+          "id": "save-unchanged-content",
+          "kind": "http",
+          "expectedStatus": 200,
+          "expectedCode": "OK",
+          "actualStatus": 200,
+          "actualCode": "OK",
+          "passed": true
+        },
+        {
+          "id": "unchanged-save-reuses-revision",
+          "kind": "assertion",
+          "passed": true
+        },
+        {
+          "id": "old-successful-operation-repeat",
+          "kind": "http",
+          "expectedStatus": 200,
+          "expectedCode": "OK",
+          "actualStatus": 200,
+          "actualCode": "OK",
+          "passed": true
+        },
+        {
+          "id": "repeat-returns-original-receipt",
+          "kind": "assertion",
+          "passed": true
+        },
+        {
+          "id": "same-operation-different-content",
+          "kind": "http",
+          "expectedStatus": 409,
+          "expectedCode": "IDEMPOTENCY_CONFLICT",
+          "actualStatus": 409,
+          "actualCode": "IDEMPOTENCY_CONFLICT",
+          "passed": true
+        },
+        {
+          "id": "stale-manual-save",
+          "kind": "http",
+          "expectedStatus": 409,
+          "expectedCode": "REVISION_CONFLICT",
+          "actualStatus": 409,
+          "actualCode": "REVISION_CONFLICT",
+          "passed": true
+        },
+        {
+          "id": "save-rejects-client-owner",
+          "kind": "http",
+          "expectedStatus": 400,
+          "expectedCode": "INVALID_CONTENT",
+          "actualStatus": 400,
+          "actualCode": "INVALID_CONTENT",
+          "passed": true
+        },
+        {
+          "id": "restore-old-revision",
+          "kind": "http",
+          "expectedStatus": 200,
+          "expectedCode": "OK",
+          "actualStatus": 200,
+          "actualCode": "OK",
+          "passed": true
+        },
+        {
+          "id": "restore-creates-new-version",
+          "kind": "assertion",
+          "passed": true
+        },
+        {
+          "id": "read-restored",
+          "kind": "http",
+          "expectedStatus": 200,
+          "expectedCode": "OK",
+          "actualStatus": 200,
+          "actualCode": "OK",
+          "passed": true
+        },
+        {
+          "id": "read-restored-shape",
+          "kind": "assertion",
+          "passed": true
+        },
+        {
+          "id": "restored-content",
+          "kind": "assertion",
+          "passed": true
+        },
+        {
+          "id": "versions-after-restore",
+          "kind": "http",
+          "expectedStatus": 200,
+          "expectedCode": "OK",
+          "actualStatus": 200,
+          "actualCode": "OK",
+          "passed": true
+        },
+        {
+          "id": "restore-preserves-original-version",
+          "kind": "assertion",
+          "passed": true
+        },
+        {
+          "id": "read-original-history",
+          "kind": "http",
+          "expectedStatus": 200,
+          "expectedCode": "OK",
+          "actualStatus": 200,
+          "actualCode": "OK",
+          "passed": true
+        },
+        {
+          "id": "read-second-history",
+          "kind": "http",
+          "expectedStatus": 200,
+          "expectedCode": "OK",
+          "actualStatus": 200,
+          "actualCode": "OK",
+          "passed": true
+        },
+        {
+          "id": "both-historical-revisions-preserved",
+          "kind": "assertion",
+          "passed": true
+        },
+        {
+          "id": "restore-repeat",
+          "kind": "http",
+          "expectedStatus": 200,
+          "expectedCode": "OK",
+          "actualStatus": 200,
+          "actualCode": "OK",
+          "passed": true
+        },
+        {
+          "id": "restore-repeat-receipt",
+          "kind": "assertion",
+          "passed": true
+        },
+        {
+          "id": "copy-old-revision",
+          "kind": "http",
+          "expectedStatus": 200,
+          "expectedCode": "OK",
+          "actualStatus": 200,
+          "actualCode": "OK",
+          "passed": true
+        },
+        {
+          "id": "copy-distinct-identity",
+          "kind": "assertion",
+          "passed": true
+        },
+        {
+          "id": "read-copy",
+          "kind": "http",
+          "expectedStatus": 200,
+          "expectedCode": "OK",
+          "actualStatus": 200,
+          "actualCode": "OK",
+          "passed": true
+        },
+        {
+          "id": "read-copy-shape",
+          "kind": "assertion",
+          "passed": true
+        },
+        {
+          "id": "copy-uses-selected-revision",
+          "kind": "assertion",
+          "passed": true
+        },
+        {
+          "id": "copy-versions",
+          "kind": "http",
+          "expectedStatus": 200,
+          "expectedCode": "OK",
+          "actualStatus": 200,
+          "actualCode": "OK",
+          "passed": true
+        },
+        {
+          "id": "copy-has-only-first-version",
+          "kind": "assertion",
+          "passed": true
+        },
+        {
+          "id": "copy-does-not-import-original-revision",
+          "kind": "http",
+          "expectedStatus": 404,
+          "expectedCode": "RESOURCE_NOT_FOUND",
+          "actualStatus": 404,
+          "actualCode": "RESOURCE_NOT_FOUND",
+          "passed": true
+        },
+        {
+          "id": "edit-copy",
+          "kind": "http",
+          "expectedStatus": 200,
+          "expectedCode": "OK",
+          "actualStatus": 200,
+          "actualCode": "OK",
+          "passed": true
+        },
+        {
+          "id": "original-after-copy-edit",
+          "kind": "http",
+          "expectedStatus": 200,
+          "expectedCode": "OK",
+          "actualStatus": 200,
+          "actualCode": "OK",
+          "passed": true
+        },
+        {
+          "id": "original-after-copy-edit-shape",
+          "kind": "assertion",
+          "passed": true
+        },
+        {
+          "id": "copy-edit-is-independent",
+          "kind": "assertion",
+          "passed": true
+        },
+        {
+          "id": "race-one-success-one-conflict",
+          "kind": "assertion",
+          "passed": true
+        },
+        {
+          "id": "race-winner",
+          "kind": "http",
+          "expectedStatus": 200,
+          "expectedCode": "OK",
+          "actualStatus": 200,
+          "actualCode": "OK",
+          "passed": true
+        },
+        {
+          "id": "race-loser",
+          "kind": "http",
+          "expectedStatus": 409,
+          "expectedCode": "REVISION_CONFLICT",
+          "actualStatus": 409,
+          "actualCode": "REVISION_CONFLICT",
+          "passed": true
+        },
+        {
+          "id": "read-after-race",
+          "kind": "http",
+          "expectedStatus": 200,
+          "expectedCode": "OK",
+          "actualStatus": 200,
+          "actualCode": "OK",
+          "passed": true
+        },
+        {
+          "id": "read-after-race-shape",
+          "kind": "assertion",
+          "passed": true
+        },
+        {
+          "id": "race-does-not-lose-winning-write",
+          "kind": "assertion",
+          "passed": true
+        },
+        {
+          "id": "other-create",
+          "kind": "http",
+          "expectedStatus": 201,
+          "expectedCode": "OK",
+          "actualStatus": 201,
+          "actualCode": "OK",
+          "passed": true
+        },
+        {
+          "id": "other-empty-receipt",
+          "kind": "assertion",
+          "passed": true
+        },
+        {
+          "id": "other-list",
+          "kind": "http",
+          "expectedStatus": 200,
+          "expectedCode": "OK",
+          "actualStatus": 200,
+          "actualCode": "OK",
+          "passed": true
+        },
+        {
+          "id": "list-is-owner-scoped",
+          "kind": "assertion",
+          "passed": true
+        },
+        {
+          "id": "foreign-resume",
+          "kind": "http",
+          "expectedStatus": 404,
+          "expectedCode": "RESOURCE_NOT_FOUND",
+          "actualStatus": 404,
+          "actualCode": "RESOURCE_NOT_FOUND",
+          "passed": true
+        },
+        {
+          "id": "foreign-version-list",
+          "kind": "http",
+          "expectedStatus": 404,
+          "expectedCode": "RESOURCE_NOT_FOUND",
+          "actualStatus": 404,
+          "actualCode": "RESOURCE_NOT_FOUND",
+          "passed": true
+        },
+        {
+          "id": "foreign-version",
+          "kind": "http",
+          "expectedStatus": 404,
+          "expectedCode": "RESOURCE_NOT_FOUND",
+          "actualStatus": 404,
+          "actualCode": "RESOURCE_NOT_FOUND",
+          "passed": true
+        },
+        {
+          "id": "swapped-version-parent",
+          "kind": "http",
+          "expectedStatus": 404,
+          "expectedCode": "RESOURCE_NOT_FOUND",
+          "actualStatus": 404,
+          "actualCode": "RESOURCE_NOT_FOUND",
+          "passed": true
+        },
+        {
+          "id": "foreign-task-parent",
+          "kind": "http",
+          "expectedStatus": 404,
+          "expectedCode": "RESOURCE_NOT_FOUND",
+          "actualStatus": 404,
+          "actualCode": "RESOURCE_NOT_FOUND",
+          "passed": true
+        },
+        {
+          "id": "unknown-task",
+          "kind": "http",
+          "expectedStatus": 404,
+          "expectedCode": "RESOURCE_NOT_FOUND",
+          "actualStatus": 404,
+          "actualCode": "RESOURCE_NOT_FOUND",
+          "passed": true
+        },
+        {
+          "id": "foreign-candidate-confirm",
+          "kind": "http",
+          "expectedStatus": 404,
+          "expectedCode": "RESOURCE_NOT_FOUND",
+          "actualStatus": 404,
+          "actualCode": "RESOURCE_NOT_FOUND",
+          "passed": true
+        },
+        {
+          "id": "foreign-save",
+          "kind": "http",
+          "expectedStatus": 404,
+          "expectedCode": "RESOURCE_NOT_FOUND",
+          "actualStatus": 404,
+          "actualCode": "RESOURCE_NOT_FOUND",
+          "passed": true
+        },
+        {
+          "id": "unimplemented-file-download",
+          "kind": "http",
+          "expectedStatus": 404,
+          "expectedCode": "RESOURCE_NOT_FOUND",
+          "actualStatus": 404,
+          "actualCode": "RESOURCE_NOT_FOUND",
+          "passed": true
+        },
+        {
+          "id": "unimplemented-global-file-download",
+          "kind": "http",
+          "expectedStatus": 404,
+          "expectedCode": "RESOURCE_NOT_FOUND",
+          "actualStatus": 404,
+          "actualCode": "RESOURCE_NOT_FOUND",
+          "passed": true
+        },
+        {
+          "id": "delete-copy-before",
+          "kind": "http",
+          "expectedStatus": 200,
+          "expectedCode": "OK",
+          "actualStatus": 200,
+          "actualCode": "OK",
+          "passed": true
+        },
+        {
+          "id": "delete-copy-before-shape",
+          "kind": "assertion",
+          "passed": true
+        },
+        {
+          "id": "delete-copy",
+          "kind": "http",
+          "expectedStatus": 200,
+          "expectedCode": "OK",
+          "actualStatus": 200,
+          "actualCode": "OK",
+          "passed": true
+        },
+        {
+          "id": "delete-copy-repeat",
+          "kind": "http",
+          "expectedStatus": 200,
+          "expectedCode": "OK",
+          "actualStatus": 200,
+          "actualCode": "OK",
+          "passed": true
+        },
+        {
+          "id": "delete-copy-repeat-receipt",
+          "kind": "assertion",
+          "passed": true
+        },
+        {
+          "id": "delete-copy-absent",
+          "kind": "http",
+          "expectedStatus": 404,
+          "expectedCode": "RESOURCE_NOT_FOUND",
+          "actualStatus": 404,
+          "actualCode": "RESOURCE_NOT_FOUND",
+          "passed": true
+        },
+        {
+          "id": "late-save-cannot-revive-deleted-copy",
+          "kind": "http",
+          "expectedStatus": 404,
+          "expectedCode": "RESOURCE_NOT_FOUND",
+          "actualStatus": 404,
+          "actualCode": "RESOURCE_NOT_FOUND",
+          "passed": true
+        },
+        {
+          "id": "delete-other-empty-draft-before",
+          "kind": "http",
+          "expectedStatus": 200,
+          "expectedCode": "OK",
+          "actualStatus": 200,
+          "actualCode": "OK",
+          "passed": true
+        },
+        {
+          "id": "delete-other-empty-draft-before-shape",
+          "kind": "assertion",
+          "passed": true
+        },
+        {
+          "id": "delete-other-empty-draft",
+          "kind": "http",
+          "expectedStatus": 200,
+          "expectedCode": "OK",
+          "actualStatus": 200,
+          "actualCode": "OK",
+          "passed": true
+        },
+        {
+          "id": "delete-other-empty-draft-repeat",
+          "kind": "http",
+          "expectedStatus": 200,
+          "expectedCode": "OK",
+          "actualStatus": 200,
+          "actualCode": "OK",
+          "passed": true
+        },
+        {
+          "id": "delete-other-empty-draft-repeat-receipt",
+          "kind": "assertion",
+          "passed": true
+        },
+        {
+          "id": "delete-other-empty-draft-absent",
+          "kind": "http",
+          "expectedStatus": 404,
+          "expectedCode": "RESOURCE_NOT_FOUND",
+          "actualStatus": 404,
+          "actualCode": "RESOURCE_NOT_FOUND",
+          "passed": true
+        },
+        {
+          "id": "owner-final-list",
+          "kind": "http",
+          "expectedStatus": 200,
+          "expectedCode": "OK",
+          "actualStatus": 200,
+          "actualCode": "OK",
+          "passed": true
+        },
+        {
+          "id": "one-resume-left-for-restart",
+          "kind": "assertion",
+          "passed": true
+        },
+        {
+          "id": "before-process-restart",
+          "kind": "http",
+          "expectedStatus": 200,
+          "expectedCode": "OK",
+          "actualStatus": 200,
+          "actualCode": "OK",
+          "passed": true
+        },
+        {
+          "id": "before-process-restart-shape",
+          "kind": "assertion",
+          "passed": true
+        },
+        {
+          "id": "versions-before-process-restart",
+          "kind": "http",
+          "expectedStatus": 200,
+          "expectedCode": "OK",
+          "actualStatus": 200,
+          "actualCode": "OK",
+          "passed": true
+        }
+      ]
+    },
+    {
+      "phase": "restart-check",
+      "passed": true,
+      "startedAt": "2026-10-28T11:48:30.701359+00:00",
+      "finishedAt": "2026-10-28T11:48:30.947976+00:00",
+      "checks": [
+        {
+          "id": "previous-run-completed",
+          "kind": "assertion",
+          "passed": true
+        },
+        {
+          "id": "fresh-login-after-operator-restart-csrf-before",
+          "kind": "http",
+          "expectedStatus": 200,
+          "expectedCode": "OK",
+          "actualStatus": 200,
+          "actualCode": "OK",
+          "passed": true
+        },
+        {
+          "id": "fresh-login-after-operator-restart-csrf-before-shape",
+          "kind": "assertion",
+          "passed": true
+        },
+        {
+          "id": "fresh-login-after-operator-restart",
+          "kind": "http",
+          "expectedStatus": 200,
+          "expectedCode": "OK",
+          "actualStatus": 200,
+          "actualCode": "OK",
+          "passed": true
+        },
+        {
+          "id": "fresh-login-after-operator-restart-identity",
+          "kind": "assertion",
+          "passed": true
+        },
+        {
+          "id": "fresh-login-after-operator-restart-csrf-after",
+          "kind": "http",
+          "expectedStatus": 200,
+          "expectedCode": "OK",
+          "actualStatus": 200,
+          "actualCode": "OK",
+          "passed": true
+        },
+        {
+          "id": "fresh-login-after-operator-restart-csrf-after-shape",
+          "kind": "assertion",
+          "passed": true
+        },
+        {
+          "id": "read-after-operator-restart",
+          "kind": "http",
+          "expectedStatus": 200,
+          "expectedCode": "OK",
+          "actualStatus": 200,
+          "actualCode": "OK",
+          "passed": true
+        },
+        {
+          "id": "read-after-operator-restart-shape",
+          "kind": "assertion",
+          "passed": true
+        },
+        {
+          "id": "entire-saved-state-survives",
+          "kind": "assertion",
+          "passed": true
+        },
+        {
+          "id": "title-version-revision-survive",
+          "kind": "assertion",
+          "passed": true
+        },
+        {
+          "id": "versions-after-operator-restart",
+          "kind": "http",
+          "expectedStatus": 200,
+          "expectedCode": "OK",
+          "actualStatus": 200,
+          "actualCode": "OK",
+          "passed": true
+        },
+        {
+          "id": "version-history-survives",
+          "kind": "assertion",
+          "passed": true
+        },
+        {
+          "id": "historical-revision-after-restart-1",
+          "kind": "http",
+          "expectedStatus": 200,
+          "expectedCode": "OK",
+          "actualStatus": 200,
+          "actualCode": "OK",
+          "passed": true
+        },
+        {
+          "id": "historical-content-survives-1",
+          "kind": "assertion",
+          "passed": true
+        },
+        {
+          "id": "historical-revision-after-restart-2",
+          "kind": "http",
+          "expectedStatus": 200,
+          "expectedCode": "OK",
+          "actualStatus": 200,
+          "actualCode": "OK",
+          "passed": true
+        },
+        {
+          "id": "historical-content-survives-2",
+          "kind": "assertion",
+          "passed": true
+        },
+        {
+          "id": "only-expected-resume-remains",
+          "kind": "assertion",
+          "passed": true
+        },
+        {
+          "id": "cleanup-restart-resume-before",
+          "kind": "http",
+          "expectedStatus": 200,
+          "expectedCode": "OK",
+          "actualStatus": 200,
+          "actualCode": "OK",
+          "passed": true
+        },
+        {
+          "id": "cleanup-restart-resume-before-shape",
+          "kind": "assertion",
+          "passed": true
+        },
+        {
+          "id": "cleanup-restart-resume",
+          "kind": "http",
+          "expectedStatus": 200,
+          "expectedCode": "OK",
+          "actualStatus": 200,
+          "actualCode": "OK",
+          "passed": true
+        },
+        {
+          "id": "cleanup-restart-resume-repeat",
+          "kind": "http",
+          "expectedStatus": 200,
+          "expectedCode": "OK",
+          "actualStatus": 200,
+          "actualCode": "OK",
+          "passed": true
+        },
+        {
+          "id": "cleanup-restart-resume-repeat-receipt",
+          "kind": "assertion",
+          "passed": true
+        },
+        {
+          "id": "cleanup-restart-resume-absent",
+          "kind": "http",
+          "expectedStatus": 404,
+          "expectedCode": "RESOURCE_NOT_FOUND",
+          "actualStatus": 404,
+          "actualCode": "RESOURCE_NOT_FOUND",
+          "passed": true
+        },
+        {
+          "id": "owner-list-after-cleanup",
+          "kind": "http",
+          "expectedStatus": 200,
+          "expectedCode": "OK",
+          "actualStatus": 200,
+          "actualCode": "OK",
+          "passed": true
+        },
+        {
+          "id": "owner-cleaned",
+          "kind": "assertion",
+          "passed": true
+        },
+        {
+          "id": "other-login-after-restart-csrf-before",
+          "kind": "http",
+          "expectedStatus": 200,
+          "expectedCode": "OK",
+          "actualStatus": 200,
+          "actualCode": "OK",
+          "passed": true
+        },
+        {
+          "id": "other-login-after-restart-csrf-before-shape",
+          "kind": "assertion",
+          "passed": true
+        },
+        {
+          "id": "other-login-after-restart",
+          "kind": "http",
+          "expectedStatus": 200,
+          "expectedCode": "OK",
+          "actualStatus": 200,
+          "actualCode": "OK",
+          "passed": true
+        },
+        {
+          "id": "other-login-after-restart-identity",
+          "kind": "assertion",
+          "passed": true
+        },
+        {
+          "id": "other-login-after-restart-csrf-after",
+          "kind": "http",
+          "expectedStatus": 200,
+          "expectedCode": "OK",
+          "actualStatus": 200,
+          "actualCode": "OK",
+          "passed": true
+        },
+        {
+          "id": "other-login-after-restart-csrf-after-shape",
+          "kind": "assertion",
+          "passed": true
+        },
+        {
+          "id": "other-list-after-cleanup",
+          "kind": "http",
+          "expectedStatus": 200,
+          "expectedCode": "OK",
+          "actualStatus": 200,
+          "actualCode": "OK",
+          "passed": true
+        },
+        {
+          "id": "other-cleaned",
+          "kind": "assertion",
+          "passed": true
+        }
+      ]
+    }
+  ],
+  "limitations": [
+    "Production E candidate validation not integrated; candidate tests explicitly fictional",
+    "D cleanup participant tested, other modules prevent full account-deletion integration",
+    "No production file/PDF endpoint until P3; unavailable paths only checked for denial"
+  ],
+  "ownership": {
+    "files": 437,
+    "changedSinceMain": 84,
+    "owner": "D",
+    "includesPriorP0P1": true,
+    "passed": true
+  },
+  "temporaryServicesStopped": {
+    "backend": true,
+    "mysql": true,
+    "databaseFilesPreserved": true
+  }
+}
