@@ -114,6 +114,17 @@ public class JdbcAccountRepository implements AccountRepository {
     }
 
     @Override
+    public int updatePassword(String userId, String passwordHash, long expectedVersion, Instant now) {
+        return jdbc.sql("""
+            UPDATE account_user
+               SET password_hash = :hash, auth_version = auth_version + 1,
+                   row_version = row_version + 1, updated_at = :now
+             WHERE id = :id AND row_version = :version AND status = 'ACTIVE'
+            """).param("hash", passwordHash).param("now", Timestamp.from(now))
+            .param("id", userId).param("version", expectedVersion).update();
+    }
+
+    @Override
     public void lockAdministratorBootstrap() {
         jdbc.sql("SELECT id FROM account_admin_bootstrap_lock WHERE id = 1 FOR UPDATE").query(Integer.class).single();
     }

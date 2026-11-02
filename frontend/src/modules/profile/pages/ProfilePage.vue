@@ -3,7 +3,6 @@ import { ref, nextTick } from 'vue'
 import { RouterLink } from 'vue-router'
 import ProfileLayout from '../components/ProfileLayout.vue'
 import DraftActions from '../components/DraftActions.vue'
-import GuestSync from '../components/GuestSync.vue'
 import ServerGuestDraft from '../components/ServerGuestDraft.vue'
 import { useProfileDraft } from '../composables/useProfileDraft'
 import { moduleLabels, newExperience } from '../domain/profile'
@@ -71,7 +70,7 @@ function locate(field: string) {
       <div class="actions"><button type="button" class="danger-button" @click="removing = entry.factId">删除此条</button></div>
       <div v-if="removing === entry.factId" class="note" role="alert">确认删除“{{ entry.title || '未命名经历' }}”？<div class="actions"><button class="danger-button" @click="remove(entry.factId)">确认删除</button><button class="secondary-button" @click="removing = null">取消</button></div></div>
     </article>
-    <DraftActions /><ServerGuestDraft @busy="serverDraftBusy = $event" /><GuestSync />
+    <DraftActions /><ServerGuestDraft @busy="serverDraftBusy = $event" />
   </ProfileLayout>
 </template>
 <style scoped>

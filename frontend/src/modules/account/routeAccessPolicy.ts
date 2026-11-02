@@ -2,6 +2,7 @@ import { watch, type Ref } from 'vue'
 import type { RouteLocationNormalized, Router } from 'vue-router'
 import type { CurrentUser, SessionStatus } from './api/types'
 import { isWorkflowId } from './workflowReferences'
+import { requiresFeatureLogin, useFeatureLoginPrompt } from './featureLoginPrompt'
 
 export type RouteAccess = 'PUBLIC' | 'GUEST' | 'USER' | 'ADMIN'
 type AccessRoute = Pick<RouteLocationNormalized, 'path' | 'matched' | 'fullPath' | 'query'> & { name: RouteLocationNormalized['name'] | null }
@@ -16,11 +17,10 @@ export interface AccessSession {
 /** A owns the entry policy; B/C/D/E keep their route definitions and resource authorization. */
 export function routeAccessPolicy(path: string): RouteAccess {
   const normalized = path.replace(/\/+$/, '') || '/'
-  if (normalized === '/ai-tools/photo') return 'PUBLIC' // Placeholder only; E's photo policy is not frozen.
   if (normalized === '/account/continuation') return 'USER'
   if (/^\/admin(?:\/|$)/.test(normalized)) return 'ADMIN'
-  if (/^\/(?:resumes|ai-tools)(?:\/|$)/.test(normalized)) return 'USER'
-  if (/^\/(?:profile|jobs)(?:\/|$)/.test(normalized)) return 'GUEST'
+  if (requiresFeatureLogin(normalized)) return 'USER'
+  if (/^\/jobs(?:\/|$)/.test(normalized)) return 'GUEST'
   return 'PUBLIC'
 }
 
@@ -46,6 +46,14 @@ export function resolveAccountRedirect(router: Router, value: unknown, session: 
   return destination.fullPath
 }
 
+/** Keep the current business page when opening login from the global header. */
+export function accountEntryLocation(route: Pick<RouteLocationNormalized, 'path' | 'fullPath' | 'query'>) {
+  if (route.path === '/account') return { name: 'AccountPage', query: route.query }
+  if (route.path === '/account/continuation' && isWorkflowId(route.query.intentId))
+    return { name: 'AccountPage', query: { intentId: route.query.intentId } }
+  return { name: 'AccountPage', query: /^\/(?:profile|jobs|resumes|ai-tools)(?:\/|$)/.test(route.path) ? { redirect: route.fullPath } : {} }
+}
+
 function accountDestination(route: AccessRoute, reason?: string, preserveDestination = true) {
   if (route.name === 'AccountContinuationPage' && route.query.intentId !== undefined) {
     const valid = isWorkflowId(route.query.intentId)
@@ -59,8 +67,12 @@ function accountDestination(route: AccessRoute, reason?: string, preserveDestina
   }
 }
 
-export function installAccountRouteGuards(router: Router, session: AccessSession): () => void {
-  const removeGuard = router.beforeEach(async (to) => {
+export function installAccountRouteGuards(router: Router, session: AccessSession, prompt = useFeatureLoginPrompt()): () => void {
+  const removeGuard = router.beforeEach(async (to, from) => {
+    if (to.path === '/' && !isNotFound(to)) {
+      await session.initialize()
+      return session.status.value === 'AUTHENTICATED' && session.user.value ? '/profile' : '/jobs'
+    }
     if (isNotFound(to) || routeAccessPolicy(to.path) === 'PUBLIC') return true
     await session.initialize()
     if (canAccessRoute(to, session)) return true
@@ -68,6 +80,11 @@ export function installAccountRouteGuards(router: Router, session: AccessSession
     if (session.status.value === 'DISABLED') return accountDestination(to, 'account-restricted', false)
     const policy = routeAccessPolicy(to.path)
     if (policy === 'ADMIN' && session.status.value === 'AUTHENTICATED') return accountDestination(to, 'forbidden', false)
+    if (policy === 'USER' && requiresFeatureLogin(to.path)) {
+      prompt.open(to.fullPath)
+      if (from.name && canAccessRoute(from, session)) return false
+      return { path: '/jobs', replace: true }
+    }
     if (policy === 'GUEST' && session.status.value === 'ANONYMOUS') {
       try { await session.ensureGuest() }
       catch { return accountDestination(to, 'guest-unavailable') }
@@ -81,6 +98,11 @@ export function installAccountRouteGuards(router: Router, session: AccessSession
     if (session.status.value === 'LOADING') return
     const current = router.currentRoute.value
     if (canAccessRoute(current, session)) return
+    if (requiresFeatureLogin(current.path) && !['ERROR', 'DISABLED'].includes(session.status.value)) {
+      prompt.open(current.fullPath)
+      void router.replace('/jobs').catch(() => {})
+      return
+    }
     const forbidden = routeAccessPolicy(current.path) === 'ADMIN' && session.status.value === 'AUTHENTICATED'
     void router.replace(accountDestination(current, forbidden ? 'forbidden' : undefined, !forbidden)).catch(() => {})
   })

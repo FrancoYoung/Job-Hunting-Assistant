@@ -115,7 +115,20 @@ public class ChatService {
             return publish(owner, () -> { add(fork); return view(fork); });
         }
     }
-    public Conversation get(String owner, String id) { var s = owned(owner, id); synchronized (s) { return view(s); } }
+    public Conversation get(String owner, String id) {
+        var s = owned(owner, id);
+        synchronized (s) {
+            ResumeApi.ProposalAdoption adoption = null;
+            if (s.accountId != null && s.result != null && s.taskId != null) {
+                try { adoption = resumes.getProposalAdoption(s.base.resumeId(), s.taskId); }
+                catch (com.jobassistant.shared.error.ModuleApiException | ModuleNotReadyException e) {
+                    // Missing/deleted/unavailable D resources are not evidence of an unsaved candidate.
+                    adoption = new ResumeApi.ProposalAdoption("UNAVAILABLE", s.base.resumeId(), null, 0, null, null, false);
+                }
+            }
+            return view(s, adoption);
+        }
+    }
     public Conversation analyze(String owner, String id) {
         var s = owned(owner, id);
         synchronized (s) {
@@ -340,7 +353,8 @@ public class ChatService {
         if (s.analysis != null) data.put("experienceAnalysis", s.analysis);
         return mapper.writeValueAsString(data);
     }
-    private Conversation view(Session s) { return new Conversation(s.id, s.state, s.source, s.expires, s.base, List.copyOf(s.turns), s.taskId, s.result, s.errorCode, s.errorMessage, s.scoreOrigin, s.target, s.analysis); }
+    private Conversation view(Session s) { return view(s, null); }
+    private Conversation view(Session s, ResumeApi.ProposalAdoption adoption) { return new Conversation(s.id, s.state, s.source, s.expires, s.base, List.copyOf(s.turns), s.taskId, s.result, s.errorCode, s.errorMessage, s.scoreOrigin, s.target, s.analysis, adoption); }
     private CopilotException stale() { return new CopilotException(409, "STALE_CONTEXT", "简历、经历或目标已更新，请基于新版本开启会话。"); }
     private void fresh(Session s) {
         if (s.accountId != null && (!s.base.equals(resumes.getSnapshot(s.base.resumeId(), s.base.versionId())) || !s.facts.equals(profiles.getConfirmedSnapshot(s.accountId)))) throw stale();

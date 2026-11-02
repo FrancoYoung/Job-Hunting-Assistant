@@ -26,5 +26,6 @@ public final class CopilotModels {
     public record Conversation(String id, String state, String source, Instant expiresAt,
                                ResumeSnapshot base, List<Turn> messages, String taskId,
                                Result result, String errorCode, String errorMessage, ScoreModels.Origin scoreOrigin,
-                               com.jobassistant.modules.jobs.api.JobTargetDetails target, Analysis analysis) { }
+                               com.jobassistant.modules.jobs.api.JobTargetDetails target, Analysis analysis,
+                               com.jobassistant.modules.resume.api.ResumeApi.ProposalAdoption adoption) { }
 }

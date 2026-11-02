@@ -99,7 +99,7 @@ onBeforeUnmount(() => { dialog.value?.close(); deleteDialog.value?.close() })
       </dialog>
       <dialog ref="deleteDialog" class="status-dialog deletion-dialog" aria-labelledby="deletion-dialog-title" aria-describedby="deletion-dialog-description" @cancel.prevent="deletions.closePreview()" @close="deletions.closePreview()">
         <h2 id="deletion-dialog-title">{{ preview ? `删除账号 ${preview.user.username || '已清除账号资料'}` : '账号删除预览' }}</h2>
-        <p id="deletion-dialog-description">确认提交后，账号将停止登录和新增业务任务，再由各数据负责人清理。全部步骤完成后才会显示删除完成。</p>
+        <p id="deletion-dialog-description">确认提交后，账号将停止登录和新增业务任务，系统会逐项清理关联资料。全部步骤完成后才会显示删除完成。</p>
         <p v-if="previewLoading" role="status">正在查询影响范围和清理能力…</p><p v-if="previewError" class="error-message" role="alert">{{ previewError }}</p>
         <template v-if="preview">
           <h3>影响范围</h3><ul><li v-for="category in preview.impactCategories" :key="category">{{ impactLabels[category] || category }}</li></ul>

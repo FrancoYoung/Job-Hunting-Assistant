@@ -74,6 +74,50 @@ class AccountAuthHttpTest {
     }
 
     @Test
+    void changingPasswordVerifiesCurrentPasswordAndRevokesEveryOldSession() throws Exception {
+        var first = register("password_student", PASSWORD);
+        var otherLogin = mvc.perform(write("/api/account/login", csrf(null), Map.of("username", "password_student", "password", PASSWORD)))
+            .andExpect(status().isOk()).andReturn();
+        var other = session(otherLogin);
+        var before = csrf(first);
+        var newPassword = " new secure password with spaces ";
+        mvc.perform(write("/api/account/password", before, Map.of("currentPassword", "wrong secure password", "newPassword", newPassword)))
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("CURRENT_PASSWORD_INCORRECT"));
+        assertIdentity(first, "password_student");
+        mvc.perform(write("/api/account/password", before, Map.of("currentPassword", PASSWORD, "newPassword", PASSWORD)))
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("PASSWORD_UNCHANGED"));
+        mvc.perform(write("/api/account/password", before, Map.of("currentPassword", PASSWORD, "newPassword", newPassword, "userId", "another-account")))
+            .andExpect(status().isBadRequest());
+        var result = mvc.perform(write("/api/account/password", before, Map.of("currentPassword", PASSWORD, "newPassword", newPassword)))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.changed").value(true))
+            .andExpect(jsonPath("$.data.reauthenticationRequired").value(true)).andReturn();
+        assertThat(first.isInvalid()).isTrue();
+        assertThat(result.getResponse().getContentAsString()).doesNotContain(PASSWORD, newPassword);
+        mvc.perform(get("/api/account/me").session(other)).andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("SESSION_EXPIRED"));
+        assertThat(other.isInvalid()).isTrue();
+        mvc.perform(write("/api/account/login", csrf(null), Map.of("username", "password_student", "password", PASSWORD)))
+            .andExpect(status().isUnauthorized());
+        mvc.perform(write("/api/account/login", csrf(null), Map.of("username", "password_student", "password", newPassword)))
+            .andExpect(status().isOk());
+        var hash = jdbc.queryForObject("SELECT password_hash FROM account_user WHERE username_normalized='password_student'", String.class);
+        assertThat(passwords.matches(newPassword, hash)).isTrue();
+        assertThat(jdbc.queryForObject("SELECT auth_version FROM account_user WHERE username_normalized='password_student'", Long.class)).isEqualTo(2L);
+    }
+
+    @Test
+    void passwordChangeRequiresAuthenticationCsrfAndValidNewPassword() throws Exception {
+        mvc.perform(write("/api/account/password", csrf(null), Map.of("currentPassword", PASSWORD, "newPassword", "new secure password")))
+            .andExpect(status().isUnauthorized());
+        var loggedIn = register("password_boundary", PASSWORD);
+        mvc.perform(post("/api/account/password").session(loggedIn).contentType(MediaType.APPLICATION_JSON)
+            .content(json.writeValueAsString(Map.of("currentPassword", PASSWORD, "newPassword", "new secure password"))))
+            .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("CSRF_INVALID"));
+        mvc.perform(write("/api/account/password", csrf(loggedIn), Map.of("currentPassword", PASSWORD, "newPassword", "short")))
+            .andExpect(status().isBadRequest());
+        assertIdentity(loggedIn, "password_boundary");
+    }
+
+    @Test
     void registrationPersistsOnlyAStudentAndAnArgon2HashThenEstablishesTheSession() throws Exception {
         Csrf csrf = csrf(null);
         String previousSessionId = csrf.session().getId();

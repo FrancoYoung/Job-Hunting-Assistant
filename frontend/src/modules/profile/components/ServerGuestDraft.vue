@@ -57,7 +57,7 @@ onUnmounted(() => { model.reset(); emit('busy', false) })
     <p v-if="model.state.busy" class="small" role="status">正在处理服务器草稿，请稍候…</p>
     <p v-if="model.state.error" class="error" role="alert">{{ model.state.error }}</p>
     <p v-if="model.state.message" class="success" role="status">{{ model.state.message }}</p>
-    <p class="small">此流程只迁移经历资料。完整的岗位选择与简历生成接续仍需要相应模块就绪。</p>
+    <p class="small">此入口仅迁移经历资料。岗位目标和简历请在对应页面继续处理。</p>
   </section>
 </template>
 <style scoped>

@@ -50,6 +50,25 @@ class CopilotWorkflowTest {
         assertThatThrownBy(() -> chat.delete("bob", s.id())).isInstanceOf(CopilotException.class);
         verify(ai, times(3)).complete(anyList()); verifyNoInteractions(resumes, profiles, accounts);
     }
+    @Test void formalCandidateReadsAdoptionFromDWithoutRequiringFreshFactsOrCallingAiAgain() {
+        when(accounts.currentUser()).thenReturn(new CurrentUser("u1", "a", "USER"));
+        when(resumes.getSnapshot("r1", "v1")).thenReturn(base()); when(profiles.getConfirmedSnapshot("u1")).thenReturn(facts());
+        replies("{\"reply\":\"可以润色。\"}", edit("承担前端页面开发工作。"), audit("SUPPORTED", "负责前端页面开发。"));
+        var s = chat.start("alice", new Start("r1", "v1", null, null, false, true));
+        chat.message("alice", s.id(), new Message("m1", "润色但不增加事实"));
+        var ended = chat.finish("alice", s.id());
+        var receipt = new ResumeApi.ProposalAdoption("ADOPTED", "r1", "v2", 2, "AI 优化", java.time.Instant.now(), true);
+        when(resumes.getProposalAdoption("r1", ended.taskId())).thenReturn(receipt);
+        when(profiles.getConfirmedSnapshot("u1")).thenThrow(new AssertionError("历史查询不能重新校验事实"));
+        var restarted = new ChatService(ai, new FactCheckService(ai, mapper), mapper, resumes, profiles, accounts, mock(com.jobassistant.modules.jobs.api.JobsApi.class));
+        restarted.setStore(chat.storage());
+        assertThat(restarted.get("alice", s.id()).adoption()).isEqualTo(receipt);
+        when(resumes.getProposalAdoption("r1", ended.taskId())).thenThrow(new com.jobassistant.shared.error.ModuleApiException(404, "RESUME_NOT_FOUND", "不存在"));
+        assertThat(restarted.get("alice", s.id()).adoption().status()).isEqualTo("UNAVAILABLE");
+        when(accounts.currentUser()).thenReturn(new CurrentUser("u2", "b", "USER"));
+        assertThatThrownBy(() -> restarted.get("alice", s.id())).isInstanceOf(CopilotException.class);
+        verify(ai, times(3)).complete(anyList());
+    }
     @Test void evenApprovingModelCannotSneakInVueOrNumbers() {
         replies("{\"reply\":\"不能增加未确认事实。\"}", edit("使用 Vue 开发，效率提高 30%。"), audit("SUPPORTED", "负责前端页面开发。"));
         var s = discussed(); var result = chat.finish("alice", s.id()).result();

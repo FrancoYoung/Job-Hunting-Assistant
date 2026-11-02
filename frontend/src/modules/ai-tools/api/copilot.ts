@@ -22,6 +22,8 @@ export interface CopilotConversation {
   target?: import('@/modules/jobs').JobTargetDetails | null
   analysis?: { gaps: { requirement: string; status: 'COVERED' | 'AVAILABLE' | 'MISSING'; factIds: string[]; reason: string; question: string }[] } | null
   scoreOrigin?: { scoreId: string; suggestionId: string; sectionId: string; dimension: string; target: import('@/modules/jobs').JobTarget | null } | null
+  adoption?: { status: 'ADOPTED' | 'NOT_ADOPTED' | 'UNAVAILABLE'; resumeId: string; versionId: string | null;
+    versionNumber: number; label: string | null; savedAt: string | null; currentVersion: boolean } | null
 }
 const root = '/api/ai-tools/copilot'
 let info: CopilotInfo | null = null

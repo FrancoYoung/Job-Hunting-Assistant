@@ -44,6 +44,8 @@ $env:DEEPSEEK_MODEL = 'deepseek-flash'
 
 ## 接口与状态
 
+2026-11-02 D/E 采纳状态同步：读取正式简历会话 `GET /conversations/{id}` 时，通过 D 的公开 `ResumeApi.getProposalAdoption` 查询持久化回执，附加 `adoption`。`ADOPTED` 展示“已采纳所选修改”、正式版本号及历史版本入口；`NOT_ADOPTED` 才展示尚未保存与审核入口。简历删除或 D 接口不可用显示 `UNAVAILABLE`，不会误称尚未采纳。页面刷新、历史会话恢复、重新激活页面和“刷新采纳状态”均重新查询服务端；部分采纳不表示整个候选全部采纳。状态来源是 D 已提交的版本，不由浏览器伪造，也不重新调用 DeepSeek。
+
 所有端点前缀 `/api/ai-tools/copilot`，在 `local`、`mysql` 与隔离测试模式注册，统一服从 A 的真实登录与 CSRF 策略，没有 E 匿名放行链。MySQL 模式按账号持久化，local 只作内存联调且不具备真实账号写入。
 
 | 方法与路径 | 含义 |

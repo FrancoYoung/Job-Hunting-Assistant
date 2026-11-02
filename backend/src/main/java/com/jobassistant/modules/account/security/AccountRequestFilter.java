@@ -30,7 +30,7 @@ public class AccountRequestFilter extends OncePerRequestFilter {
         String path = request.getServletPath().isEmpty()
             ? request.getRequestURI().substring(request.getContextPath().length()) : request.getServletPath();
         return !"POST".equals(request.getMethod()) || !("/api/account/login".equals(path)
-            || "/api/account/register".equals(path));
+            || "/api/account/register".equals(path) || "/api/account/password".equals(path));
     }
     @Override protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
         throws ServletException, IOException {

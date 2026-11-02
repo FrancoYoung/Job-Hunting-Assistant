@@ -21,6 +21,35 @@ async function createSession(fetchMock: ReturnType<typeof vi.fn>) {
 }
 
 describe('account session', () => {
+  it('clears private identity and rotates CSRF after a confirmed password change', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(csrf()).mockResolvedValueOnce(authenticated())
+      .mockResolvedValueOnce(response({ changed: true, reauthenticationRequired: true })).mockResolvedValueOnce(csrf('after-password'))
+    const { session } = await createSession(fetchMock)
+    await session.initialize()
+    const previousEpoch = session.epoch.value
+    await session.changePassword('old password 123', ' new password 456 ')
+    expect(session.user.value).toBeNull(); expect(session.status.value).toBe('ANONYMOUS')
+    expect(session.epoch.value).toBe(previousEpoch + 1); expect(session.notice.value).toContain('密码已修改')
+    expect(JSON.parse(fetchMock.mock.calls[2]![1].body)).toEqual({ currentPassword: 'old password 123', newPassword: ' new password 456 ' })
+    expect(fetchMock.mock.calls[2]![0]).toBe('/api/account/password')
+  })
+  it('an incorrect current password keeps the session available for a corrected attempt', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(csrf()).mockResolvedValueOnce(authenticated())
+      .mockResolvedValueOnce(response(null, 400, 'CURRENT_PASSWORD_INCORRECT'))
+    const { session } = await createSession(fetchMock)
+    await session.initialize()
+    await expect(session.changePassword('incorrect password', 'new password 123')).rejects.toMatchObject({ code: 'CURRENT_PASSWORD_INCORRECT' })
+    expect(session.status.value).toBe('AUTHENTICATED'); expect(session.busy.value).toBeNull()
+  })
+  it('requires identity recovery when a password change response is lost', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(csrf()).mockResolvedValueOnce(authenticated())
+      .mockRejectedValueOnce(new TypeError('connection lost'))
+    const { session } = await createSession(fetchMock)
+    await session.initialize()
+    await expect(session.changePassword('old password 123', 'new password 456')).rejects.toBeDefined()
+    expect(session.status.value).toBe('ERROR'); expect(session.user.value).toBeNull()
+    expect(session.error.value?.code).toBe('PASSWORD_CHANGE_UNCERTAIN')
+  })
   it('explains unavailable account persistence without exposing the internal English error', async () => {
     const fetchMock = vi.fn().mockResolvedValueOnce(csrf()).mockResolvedValueOnce(new Response(JSON.stringify({
       code: 'NOT_IMPLEMENTED', message: 'guest identity persistence (start with the mysql profile) business feature is not implemented yet', data: null,

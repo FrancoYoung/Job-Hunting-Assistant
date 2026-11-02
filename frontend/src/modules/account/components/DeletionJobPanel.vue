@@ -17,7 +17,7 @@ function time(value: string | null): string { return value ? new Date(value).toL
     <div class="table-scroll"><table><caption>各模块准备与清理步骤</caption><thead><tr><th scope="col">模块</th><th scope="col">阶段</th><th scope="col">状态</th><th scope="col">尝试次数</th><th scope="col">处理原因</th><th scope="col">后续重试</th></tr></thead>
       <tbody><tr v-for="step in job.steps" :key="`${step.module}:${step.phase}`"><th scope="row">{{ cleanupModuleLabels[step.module] }}</th><td>{{ step.phase === 'PREPARE' ? '停止与隔离任务' : '清理数据' }}</td><td>{{ stepStateLabels[step.state] }}</td><td>{{ step.attemptCount }}</td><td>{{ step.errorCode || '—' }}</td><td>{{ step.nextRetryAt ? time(step.nextRetryAt) : step.retryAllowed ? '可手动重试' : '—' }}</td></tr></tbody>
     </table></div>
-    <p v-if="job.state === 'BLOCKED_DEPENDENCY'" class="warning-message">部分数据清理服务尚未接入，需要对应模块负责人完成接入后继续。不会将未接入步骤记为完成。</p>
+    <p v-if="job.state === 'BLOCKED_DEPENDENCY'" class="warning-message">部分数据清理服务暂不可用。已完成的步骤会保留，待服务可用后可继续重试。</p>
     <button v-if="job.retryAllowed && job.state !== 'COMPLETED'" class="primary-button retry-button" type="button" :disabled="busy" @click="$emit('retry')">重试未完成步骤</button>
   </div>
 </template>

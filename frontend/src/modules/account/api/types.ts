@@ -12,7 +12,7 @@ export interface AccountCredentials { username: string; password: string }
 export interface AuthenticationResult { user: CurrentUser; authenticated: boolean }
 export interface LogoutResult { loggedOut: boolean }
 export type SessionStatus = 'LOADING' | 'ANONYMOUS' | 'GUEST' | 'AUTHENTICATED' | 'EXPIRED' | 'DISABLED' | 'ERROR'
-export type AccountOperation = 'LOGIN' | 'REGISTER' | 'LOGOUT' | 'GUEST'
+export type AccountOperation = 'LOGIN' | 'REGISTER' | 'LOGOUT' | 'GUEST' | 'PASSWORD'
 
 export type AccountStatus = 'ACTIVE' | 'DISABLED' | 'DELETING' | 'DELETED'
 export interface AdminUser {

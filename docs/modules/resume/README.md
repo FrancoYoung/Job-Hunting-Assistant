@@ -8,6 +8,8 @@
 
 ## 对外契约
 
+2026-11-02 新增只读 `ResumeApi.getProposalAdoption(resumeId, taskId)`：在当前可信账号归属校验后，查询 D 随正式版本一同持久化的幂等采纳回执。返回 `ADOPTED`（正式版本 ID、序号、标签、保存时间、是否当前版本）或 `NOT_ADOPTED`；资源不存在或不属于本人均返回 404。恢复旧版本不删除回执，复制简历不会继承原任务的采纳记录。E 通过此接口恢复采纳状态，无需跨模块写表或额外数据库迁移。
+
 `ResumeCopilotPanel` 通过 E 的公开入口嵌入；工作台传入正式简历及版本，接收候选事件后由 D 重新读取服务端任务、校验用户选中项并保存。E 独立页面也可选已保存简历，在结束后跳转工作台审核。评分建议继续使用 [E 评分接口](../ai-tools/scoring.md)。
 
 前端从 `@/modules/resume` 引用公开类型。后端从 `com.jobassistant.modules.resume.api` 引用 `ResumeApi` 与 `ResumeSnapshot`。禁止其他模块引用 service、web 或未来的 repository。

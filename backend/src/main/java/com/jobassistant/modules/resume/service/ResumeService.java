@@ -37,6 +37,18 @@ public class ResumeService implements ResumeApi {
     public Version current(Document d) { return d.versions().stream().filter(v -> v.id().equals(d.currentVersionId())).findFirst().orElseThrow(ResumeException::missing); }
     public Version version(String id, String versionId) { return decode(owned(id)).versions().stream().filter(v -> v.id().equals(versionId)).findFirst().orElseThrow(ResumeException::missing); }
     @Override public ResumeSnapshot getSnapshot(String resumeId, String versionId) { return version(resumeId, versionId).snapshot(); }
+    @Override public ProposalAdoption getProposalAdoption(String resumeId, String taskId) {
+        ResumeRules.text(taskId, 100, true);
+        var d = decode(owned(resumeId));
+        var receipt = d.receipts().stream().filter(r -> r.key().equals("proposal:" + taskId)).findFirst();
+        if (receipt.isEmpty()) return new ProposalAdoption("NOT_ADOPTED", resumeId, null, 0, null, null, false);
+        for (int i = 0; i < d.versions().size(); i++) {
+            var v = d.versions().get(i);
+            if (v.id().equals(receipt.get().versionId()))
+                return new ProposalAdoption("ADOPTED", resumeId, v.id(), i + 1, v.label(), v.createdAt(), v.id().equals(d.currentVersionId()));
+        }
+        throw ResumeException.missing();
+    }
     public View create(Create input) {
         if (input == null) throw ResumeException.invalid("请填写简历信息。");
         ResumeRules.text(input.name(), 100, true); ResumeRules.text(input.requestId(), 100, true);

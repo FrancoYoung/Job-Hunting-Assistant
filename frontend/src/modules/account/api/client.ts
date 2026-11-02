@@ -12,6 +12,8 @@ function post<T>(path: string, data: unknown): Promise<T> {
 export const registerAccount = (credentials: AccountCredentials) => post<AuthenticationResult>('/api/account/register', credentials)
 export const loginAccount = (credentials: AccountCredentials) => post<AuthenticationResult>('/api/account/login', credentials)
 export const logoutAccount = () => post<LogoutResult>('/api/account/logout', {})
+export const changeAccountPassword = (currentPassword: string, newPassword: string) =>
+  post<{ changed: boolean; reauthenticationRequired: boolean }>('/api/account/password', { currentPassword, newPassword })
 export const createGuestSession = () => post<GuestSessionResult>('/api/account/guest-session', {})
 
 export function getAdminUsers(filters: AdminUsersQuery): Promise<AdminUsersPage> {

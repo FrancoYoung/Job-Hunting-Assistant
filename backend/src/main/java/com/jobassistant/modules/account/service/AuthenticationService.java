@@ -77,6 +77,26 @@ public class AuthenticationService {
         }
     }
 
+    @org.springframework.transaction.annotation.Transactional
+    public void changePassword(String currentPassword, String newPassword) {
+        var authentication = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null || !authentication.isAuthenticated() || !(authentication.getPrincipal() instanceof AccountPrincipal principal))
+            throw AccountException.unauthenticated();
+        if (!validPassword(currentPassword) || !validPassword(newPassword))
+            throw AccountException.invalidFields(Map.of("password", "密码须为 12–128 个字符，空格会保留"));
+        accounts.requireAvailable();
+        var account = accounts.findByIdForUpdate(principal.userId()).orElseThrow(AccountException::unauthenticated);
+        if (!"ACTIVE".equals(account.status()) || account.authVersion() != principal.authVersion() || !account.role().equals(principal.role()))
+            throw new AccountException(HttpStatus.UNAUTHORIZED, "SESSION_EXPIRED", "登录状态已变化，请重新登录");
+        if (!passwords.matches(currentPassword, account.passwordHash()))
+            throw new AccountException(HttpStatus.BAD_REQUEST, "CURRENT_PASSWORD_INCORRECT", "当前密码不正确，请检查后重试");
+        if (currentPassword.equals(newPassword))
+            throw new AccountException(HttpStatus.BAD_REQUEST, "PASSWORD_UNCHANGED", "新密码须与当前密码不同");
+        var now = Instant.now();
+        if (accounts.updatePassword(account.userId(), passwords.encode(newPassword), account.rowVersion(), now) != 1)
+            throw new AccountException(HttpStatus.CONFLICT, "ACCOUNT_CHANGED", "账号已更新，请重新登录后重试");
+    }
+
     private static AccountException usernameTaken() {
         return new AccountException(HttpStatus.CONFLICT, "USERNAME_TAKEN", "该用户名已被使用", Map.of("username", "该用户名已被使用"));
     }

@@ -194,6 +194,8 @@ A 的完整岗位选择/生成接续仍缺 C `TargetContinuationParticipant`，D
 | `frontend/src/modules/profile/components/ProfileDocumentPreview.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/profile/components/ProfileLayout.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/profile/components/ServerGuestDraft.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/profile/composables/useAccountProfileSave.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/profile/composables/useAccountProfileSave.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/profile/composables/useProfileDraft.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/profile/domain/continuation-navigation.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/profile/domain/continuation-navigation.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |

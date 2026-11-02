@@ -176,6 +176,7 @@
 | `backend/src/main/java/com/jobassistant/modules/account/web/AccountExceptionHandler.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/account/web/CredentialsRequest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/account/web/EmptyAccountRequest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/account/web/PasswordChangeRequest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/account/web/UserAdminController.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/account/web/UserStatusRequest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/shared/api/ApiResponse.java` | 统一 JSON 响应 |
@@ -245,12 +246,16 @@
 | `frontend/src/modules/account/adminUsers.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/api/client.ts` | 本模块 HTTP 调用入口，业务接口由负责人补充 |
 | `frontend/src/modules/account/api/types.ts` | 与后端公开契约对应的类型，修改需协调调用方 |
+| `frontend/src/modules/account/components/AppNavigation.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/components/DeletionJobPanel.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/account/components/FeatureLoginDialog.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/account/components/PasswordChangeForm.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/continuation.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/continuation.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/continuationBridge.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/deletion.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/deletion.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/account/featureLoginPrompt.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/index.ts` | 本模块唯一跨模块公开入口 |
 | `frontend/src/modules/account/pages/AccountPage.vue` | 注册、登录、退出与游客登录续接页面 |
 | `frontend/src/modules/account/pages/ContinuationPage.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |

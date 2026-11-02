@@ -26,7 +26,7 @@ watch([() => route.query.intentId, session.epoch, session.isAuthenticated], ([in
       <template v-if="!hasIntent && !busy">
         <h3>当前没有接续入口</h3><p>此页面只查看已有任务，不会自行创建或迁移资料。请从目标岗位的生成入口发起接续。</p>
         <p class="muted">简历模块需要接入 A 的公开接续能力，当前入口尚未完成联调。</p>
-        <ul v-if="capabilities" class="dependency-list"><li>经历资料服务：{{ capabilities.profileReady ? '已接入' : '等待模块 B 接入' }}</li><li>岗位目标服务：{{ capabilities.targetReady ? '已接入' : '等待模块 C 接入' }}</li></ul>
+        <ul v-if="capabilities" class="dependency-list"><li>经历资料服务：{{ capabilities.profileReady ? '可用' : '暂不可用' }}</li><li>岗位目标服务：{{ capabilities.targetReady ? '可用' : '暂不可用' }}</li></ul>
       </template>
       <template v-if="intent">
         <p class="status-line">{{ intentStateLabels[intent.intentState] }}</p>
@@ -44,7 +44,7 @@ watch([() => route.query.intentId, session.epoch, session.isAuthenticated], ([in
         <h3>已有资料需要你核对</h3>
         <p v-if="transfer.conflictSummary">涉及 {{ transfer.conflictSummary.itemCount }} 项，范围：{{ transfer.conflictSummary.affectedSections.join('、') || '由经历模块提供' }}。</p>
         <p>你仍然已登录。保留或合并资料的具体选择由经历模块提供，当前不会自动覆盖。</p>
-        <RouterLink to="/profile">去经历库核对</RouterLink><span class="muted"> · 冲突处理页面待模块 B 接入，也可以稍后处理。</span>
+        <RouterLink to="/profile">去经历库核对</RouterLink><span class="muted"> · 暂时无法处理冲突时，可以稍后重试。</span>
       </div>
       <p v-if="transfer.inspectionState === 'STALE'" class="warning-message">资料版本或预检已变化，请重新检查后再确认。</p>
       <p v-if="transfer.transferState === 'BLOCKED_DEPENDENCY'" class="warning-message">经历服务尚未就绪，资料接续尚未完成。可稍后刷新或重新检查。</p>

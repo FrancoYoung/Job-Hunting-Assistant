@@ -123,7 +123,7 @@ onUnmounted(() => { bootVersion++; tasksVersion++; model.reset(); if (timer) cle
       <div class="actions"><button type="button" class="secondary-button" :disabled="busy" @click="refresh">重新读取任务</button></div>
     </section>
     <p v-if="model.state.message" :class="review?.completed ? 'success' : 'note'" role="status">{{ model.state.message }}</p>
-    <p class="small">这里仅处理经历资料和原件接续。岗位选择、正式简历生成及完整账号生成接续需要对应模块就绪。</p>
+    <p class="small">本页仅处理经历资料与原始文件的接续。岗位目标及简历请前往对应页面确认。</p>
     <RouterLink to="/profile">返回经历库</RouterLink>
   </ProfileLayout>
 </template>

@@ -1,6 +1,6 @@
 import { computed, readonly, ref } from 'vue'
 import { ApiError, configureRequestSecurity, type CsrfToken, type RequestErrorEvent } from '@/shared/api/http'
-import { createGuestSession, getAccountCsrf, getAccountIdentity, loginAccount, logoutAccount, registerAccount } from './api/client'
+import { changeAccountPassword, createGuestSession, getAccountCsrf, getAccountIdentity, loginAccount, logoutAccount, registerAccount } from './api/client'
 import type { AccountCredentials, AccountOperation, AuthenticationResult, CurrentActor, CurrentUser, SessionStatus } from './api/types'
 import { clearPendingContinuation, reconcilePendingContinuation, rememberExpiredOwner } from './pendingContinuation'
 
@@ -83,7 +83,7 @@ function handleRequestError(event: RequestErrorEvent): void {
   if (event.context !== epoch.value) return
   // Explicit logout owns the identity transition. An older business request must not
   // cancel logout or recreate reauthentication references while its request is pending.
-  if (busy.value === 'LOGOUT' && !['/api/account/csrf', '/api/account/logout'].includes(event.url)) return
+  if (['LOGOUT', 'PASSWORD'].includes(busy.value ?? '') && !['/api/account/csrf', '/api/account/logout', '/api/account/password'].includes(event.url)) return
   if (event.error.code === 'CSRF_INVALID') {
     resetCsrf()
     notice.value = '安全令牌已失效，请再次点击完成原操作。'
@@ -286,6 +286,30 @@ const session = {
   login: (credentials: AccountCredentials) => completeRemoteRefresh(() => authenticate('LOGIN', credentials)),
   register: (credentials: AccountCredentials) => completeRemoteRefresh(() => authenticate('REGISTER', credentials)),
   logout: () => completeRemoteRefresh(logout),
+  changePassword: (currentPassword: string, newPassword: string) => completeRemoteRefresh(async () => {
+    if (busy.value || !isAuthenticated.value) throw new ApiError(0, 'LOGIN_REQUIRED', '请先登录后重试。')
+    busy.value = 'PASSWORD'
+    const requestEpoch = epoch.value
+    try {
+      const result = await changeAccountPassword(currentPassword, newPassword)
+      if (requestEpoch !== epoch.value) throw new ApiError(0, 'SESSION_CHANGED', '登录状态已变化，请重新登录。')
+      if (result?.changed !== true || result.reauthenticationRequired !== true) {
+        const failure = new ApiError(200, 'INVALID_RESPONSE', '无法确认修改结果，请重新登录后检查。')
+        discardIdentity('ERROR', failure)
+        throw failure
+      }
+      clearPendingContinuation(); discardIdentity('ANONYMOUS')
+      notice.value = '密码已修改，请使用新密码重新登录。'
+      await refreshCsrfAfterChange(); broadcastInvalidation()
+    } catch (cause) {
+      // A lost response may follow a committed password update. Require identity recovery.
+      if (requestEpoch === epoch.value && (!(cause instanceof ApiError) || cause.status === 0 || cause.status >= 500)) {
+        discardIdentity('ERROR', new ApiError(0, 'PASSWORD_CHANGE_UNCERTAIN', '无法确认密码修改结果，请重新登录后检查。'))
+        broadcastInvalidation()
+      }
+      throw cause
+    } finally { busy.value = null }
+  }),
   ensureGuest: () => completeRemoteRefresh(ensureGuest),
   clearNotice: () => { notice.value = '' },
 }

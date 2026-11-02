@@ -17,12 +17,12 @@ onMounted(check)
 </script>
 <template>
   <section>
-    <span class="eyebrow">成员 {{ owner }} 负责</span><h1>{{ title }}</h1><p class="muted">{{ description }}</p>
-    <div class="module-card"><h2>模块入口</h2><div class="entry-links"><RouterLink v-for="link in links" :key="link.to" :to="link.to">{{ link.title }} <span aria-hidden="true">↗</span></RouterLink></div></div>
-    <div class="module-card"><div class="status-heading"><h2>前后端连接</h2><button class="primary-button" :disabled="loading" @click="check">{{ loading ? '检查中…' : '重新检查' }}</button></div>
-      <p role="status" aria-live="polite">{{ loading ? '正在请求模块接口…' : error ? '尚未连接：' + error : result ? '已连接 · 成员 ' + result.owner + ' · 开发骨架' : '等待检查' }}</p>
-      <code>{{ endpoint }}</code><p class="muted">此接口只验证模块接入。当前页面为本模块的开发骨架，诊断不会读取或写入个人资料；具体业务需由负责成员接入。</p>
-    </div>
+    <h1>{{ title }}</h1><p class="muted">{{ description }}</p>
+    <div class="module-card"><h2>功能入口</h2><div class="entry-links"><RouterLink v-for="link in links" :key="link.to" :to="link.to">{{ link.title }} <span aria-hidden="true">↗</span></RouterLink></div></div>
+    <details class="module-card"><summary>服务连接状态</summary><div class="status-heading"><button class="primary-button" :disabled="loading" @click="check">{{ loading ? '检查中…' : '重新检查' }}</button></div>
+      <p role="status" aria-live="polite">{{ loading ? '正在检查服务连接…' : error ? '尚未连接：' + error : result ? '服务已连接' : '等待检查' }}</p>
+      <code>{{ endpoint }}</code><p class="muted">此检查只确认服务连接，不代表各项功能均已可用；不会读取或写入个人资料。</p>
+    </details>
     <slot />
   </section>
 </template>

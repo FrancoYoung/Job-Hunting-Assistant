@@ -2,11 +2,14 @@ import { nextTick, ref } from 'vue'
 import { createMemoryHistory, createRouter, type RouteRecordRaw } from 'vue-router'
 import { describe, expect, it, vi } from 'vitest'
 import type { CurrentUser, SessionStatus } from './api/types'
-import { canAccessRoute, installAccountRouteGuards, resolveAccountRedirect, routeAccessPolicy, type AccessSession } from './routeAccessPolicy'
+import { accountEntryLocation, canAccessRoute, installAccountRouteGuards, resolveAccountRedirect, routeAccessPolicy, type AccessSession } from './routeAccessPolicy'
+import { createFeatureLoginPrompt } from './featureLoginPrompt'
 
 const student: CurrentUser = { userId: 'student-demo', username: 'student_1', role: 'STUDENT' }
 const component = { template: '<div />' }
 const routes: RouteRecordRaw[] = [
+  { path: '/', name: 'HomePage', component },
+  { path: '/jobs', name: 'JobsPage', component },
   { path: '/account', name: 'AccountPage', component },
   { path: '/account/continuation', name: 'AccountContinuationPage', component },
   { path: '/profile', name: 'ProfilePage', component },
@@ -28,28 +31,37 @@ function setup(initialStatus: SessionStatus = 'ANONYMOUS', initialUser: CurrentU
   const ensureGuest = vi.fn().mockImplementation(async () => { status.value = 'GUEST'; epoch.value += 1 })
   const session: AccessSession = { status, user, epoch, initialize, ensureGuest }
   const router = createRouter({ history: createMemoryHistory(), routes })
-  const dispose = installAccountRouteGuards(router, session)
-  return { router, status, user, epoch, initialize, ensureGuest, session, dispose }
+  const prompt = createFeatureLoginPrompt()
+  const dispose = installAccountRouteGuards(router, session, prompt)
+  return { router, status, user, epoch, initialize, ensureGuest, session, prompt, dispose }
 }
 
 describe('account route policy', () => {
-  it('covers the module prefixes while keeping the photo placeholder public', () => {
-    expect(routeAccessPolicy('/profile/import')).toBe('GUEST')
+  it('the header preserves business query parameters and never creates an account redirect loop', () => {
+    const { router, dispose } = setup()
+    try {
+      expect(accountEntryLocation(router.resolve('/jobs/jd?targetId=test#details'))).toEqual({ name: 'AccountPage', query: { redirect: '/jobs/jd?targetId=test#details' } })
+      expect(accountEntryLocation(router.resolve('/account?redirect=/jobs/jd'))).toEqual({ name: 'AccountPage', query: { redirect: '/jobs/jd' } })
+      expect(accountEntryLocation(router.resolve('/account'))).toEqual({ name: 'AccountPage', query: {} })
+    } finally { dispose() }
+  })
+  it('requires login for experiences, resumes and all AI tools while jobs remain available to guests', () => {
+    expect(routeAccessPolicy('/profile/import')).toBe('USER')
     expect(routeAccessPolicy('/jobs/jd')).toBe('GUEST')
     expect(routeAccessPolicy('/resumes/editor')).toBe('USER')
     expect(routeAccessPolicy('/ai-tools')).toBe('USER')
     expect(routeAccessPolicy('/admin/jobs')).toBe('ADMIN')
-    expect(routeAccessPolicy('/ai-tools/photo/')).toBe('PUBLIC')
+    expect(routeAccessPolicy('/ai-tools/photo/')).toBe('USER')
     expect(routeAccessPolicy('/account/continuation')).toBe('USER')
   })
 
-  it('creates a guest before entering the questionnaire and never repeats creation for guests', async () => {
+  it('creates a guest before browsing jobs and never repeats creation for guests', async () => {
     const { router, ensureGuest, dispose } = setup()
     try {
-      await router.push('/profile')
-      expect(router.currentRoute.value.name).toBe('ProfilePage')
+      await router.push('/jobs')
+      expect(router.currentRoute.value.name).toBe('JobsPage')
       expect(ensureGuest).toHaveBeenCalledTimes(1)
-      await router.push('/profile/import')
+      await router.push('/jobs/jd')
       expect(ensureGuest).toHaveBeenCalledTimes(1)
     } finally { dispose() }
   })
@@ -58,21 +70,53 @@ describe('account route policy', () => {
     const { router, status, ensureGuest, dispose } = setup()
     ensureGuest.mockImplementation(async () => { status.value = 'ERROR'; throw new Error('local mode') })
     try {
-      await router.push('/profile/import')
+      await router.push('/jobs')
       expect(router.currentRoute.value.name).toBe('AccountPage')
-      expect(router.currentRoute.value.query).toMatchObject({ reason: 'guest-unavailable', redirect: '/profile/import' })
+      expect(router.currentRoute.value.query).toMatchObject({ reason: 'guest-unavailable', redirect: '/jobs' })
     } finally { dispose() }
   })
 
-  it('requires login for resumes and AI without creating a guest or replaying a business action', async () => {
-    const { router, ensureGuest, dispose } = setup('GUEST')
+  it('prompts on all three protected entries, keeps the current page and preserves the selected destination', async () => {
+    const { router, ensureGuest, prompt, session, dispose } = setup('GUEST')
     try {
-      await router.push('/resumes/editor?resumeId=demo')
-      expect(router.currentRoute.value.name).toBe('AccountPage')
-      expect(router.currentRoute.value.query.redirect).toBe('/resumes/editor?resumeId=demo')
-      await router.push('/ai-tools')
-      expect(router.currentRoute.value.name).toBe('AccountPage')
+      await router.push('/jobs/jd?keyword=test')
+      for (const path of ['/profile', '/resumes/editor?resumeId=demo', '/ai-tools']) {
+        await router.push(path)
+        expect(router.currentRoute.value.fullPath).toBe('/jobs/jd?keyword=test')
+        expect(prompt.destination.value).toBe(path)
+        expect(canAccessRoute(router.resolve(path), session)).toBe(false)
+        prompt.close()
+        expect(prompt.destination.value).toBeNull()
+      }
       expect(ensureGuest).not.toHaveBeenCalled()
+    } finally { dispose() }
+  })
+
+  it('opens the jobs page by default when signed out, while signed-in users retain their experience homepage', async () => {
+    for (const authenticated of [false, true]) {
+      const { router, prompt, dispose } = setup(authenticated ? 'AUTHENTICATED' : 'ANONYMOUS', authenticated ? student : null)
+      try {
+        await router.push('/')
+        expect(router.currentRoute.value.path).toBe(authenticated ? '/profile' : '/jobs')
+        expect(prompt.destination.value).toBeNull()
+      } finally { dispose() }
+    }
+  })
+
+  it('protects a direct experience URL and returns to the selected feature after explicit login', async () => {
+    const { router, status, user, prompt, session, dispose } = setup()
+    try {
+      await router.push('/profile/import?source=test')
+      expect(router.currentRoute.value.name).toBe('JobsPage')
+      expect(prompt.destination.value).toBe('/profile/import?source=test')
+      const destination = prompt.destination.value
+      prompt.close()
+      await router.push({ name: 'AccountPage', query: { redirect: destination } })
+      status.value = 'AUTHENTICATED'; user.value = student
+      const redirect = resolveAccountRedirect(router, router.currentRoute.value.query.redirect, session)
+      expect(redirect).toBe('/profile/import?source=test')
+      await router.replace(redirect!)
+      expect(router.currentRoute.value.name).toBe('PdfImportPage')
     } finally { dispose() }
   })
 
@@ -120,27 +164,30 @@ describe('account route policy', () => {
     } finally { dispose() }
   })
 
-  it('leaves the guest questionnaire after logout without immediately creating another guest', async () => {
-    const { router, status, epoch, ensureGuest, dispose } = setup('GUEST')
+  it('hides an open private page on session loss and returns to jobs with a login prompt', async () => {
+    const { router, status, user, epoch, session, prompt, dispose } = setup('AUTHENTICATED', student)
     try {
       await router.push('/profile')
       status.value = 'ANONYMOUS'
+      user.value = null
       epoch.value += 1
+      expect(canAccessRoute(router.currentRoute.value, session)).toBe(false)
       await nextTick()
-      await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('AccountPage'))
-      expect(ensureGuest).not.toHaveBeenCalled()
+      await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('JobsPage'))
+      expect(prompt.destination.value).toBe('/profile')
     } finally { dispose() }
   })
 
-  it('leaves unknown routes on the 404 path and the photo placeholder public', async () => {
-    const { router, initialize, ensureGuest, dispose } = setup()
+  it('leaves unknown routes on the 404 path and requires login for photo tools', async () => {
+    const { router, initialize, prompt, dispose } = setup()
     try {
       await router.push('/resumes/unknown-route')
       expect(router.currentRoute.value.name).toBeUndefined()
+      expect(prompt.destination.value).toBeNull()
       await router.push('/ai-tools/photo')
-      expect(router.currentRoute.value.name).toBe('PhotoPage')
-      expect(initialize).not.toHaveBeenCalled()
-      expect(ensureGuest).not.toHaveBeenCalled()
+      expect(router.currentRoute.value.name).toBe('JobsPage')
+      expect(prompt.destination.value).toBe('/ai-tools/photo')
+      expect(initialize).toHaveBeenCalled()
     } finally { dispose() }
   })
 

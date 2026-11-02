@@ -108,6 +108,16 @@ public class AccountController {
         return new ApiResponse<>("OK", "已退出登录", new LogoutResponse(true));
     }
 
+    @PostMapping("/password")
+    public ApiResponse<PasswordChangeResponse> password(@RequestBody PasswordChangeRequest input,
+        HttpServletRequest request, HttpServletResponse response) {
+        authentication.changePassword(input.getCurrentPassword(), input.getNewPassword());
+        sessions.logout(request, response);
+        return new ApiResponse<>("OK", "密码已修改，请重新登录", new PasswordChangeResponse(true, true));
+    }
+
+    public record PasswordChangeResponse(boolean changed, boolean reauthenticationRequired) { }
+
     public record CsrfResponse(String token, String headerName) { }
     public record IdentityResponse(String kind, CurrentUser user, boolean guestAvailable) { }
     public record AuthenticationResponse(CurrentUser user, boolean authenticated) { }

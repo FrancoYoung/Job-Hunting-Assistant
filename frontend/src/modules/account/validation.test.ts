@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { validateCredentials } from './validation'
+import { validateCredentials, validatePasswordChange } from './validation'
+
+describe('password settings validation', () => {
+  it('requires the old password, a different new password and an exact confirmation', () => {
+    expect(validatePasswordChange('', 'short', 'different')).toEqual({ currentPassword: expect.any(String), newPassword: expect.any(String), confirmation: expect.any(String) })
+    expect(validatePasswordChange('old password 123', 'old password 123', 'old password 123').newPassword).toBeDefined()
+    expect(validatePasswordChange('old password 123', ' new password 123 ', ' new password 123 ')).toEqual({})
+    expect(validatePasswordChange('old password 123', '😀'.repeat(12), '😀'.repeat(12))).toEqual({})
+  })
+})
 
 describe('account form validation', () => {
   it('uses Unicode code points rather than UTF-16 units for password limits', () => {

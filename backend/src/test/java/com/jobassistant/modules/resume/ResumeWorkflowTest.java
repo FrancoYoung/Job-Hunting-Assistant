@@ -63,6 +63,21 @@ class ResumeWorkflowTest {
         assertThatThrownBy(() -> versions.confirm(v.id(), new Confirm(v.revision(), "task", List.of(p.candidate().sections().getFirst().sectionId())))).isInstanceOf(ResumeException.class);
         verify(ai, times(1)).validateFacts(any(), argThat(sections -> sections.size() == 1 && sections.getFirst().sectionId().equals("added")));
     }
+    @Test void adoptionReceiptSurvivesServiceRestartAndRestoreAndIsOwnerScoped() {
+        var v = resumes.create(input("receipt")); proposal(v);
+        assertThat(resumes.getProposalAdoption(v.id(), "task").status()).isEqualTo("NOT_ADOPTED");
+        var accepted = versions.confirm(v.id(), new Confirm(v.revision(), "task", List.of("added")));
+        var restarted = new ResumeService(store, access, profiles, jobs, new ObjectMapper(), new ResumeGenerationService());
+        var receipt = restarted.getProposalAdoption(v.id(), "task");
+        assertThat(receipt.status()).isEqualTo("ADOPTED"); assertThat(receipt.versionNumber()).isEqualTo(2);
+        assertThat(receipt.versionId()).isEqualTo(accepted.currentVersionId()); assertThat(receipt.currentVersion()).isTrue();
+        assertThat(restarted.getProposalAdoption(v.id(), "other-task").status()).isEqualTo("NOT_ADOPTED");
+        resumes.restore(v.id(), new Restore(accepted.revision(), v.currentVersionId(), "restore-receipt"));
+        assertThat(restarted.getProposalAdoption(v.id(), "task").currentVersion()).isFalse();
+        assertThat(restarted.getProposalAdoption(v.id(), "task").versionId()).isEqualTo(receipt.versionId());
+        when(access.owner()).thenReturn("bob");
+        assertThatThrownBy(() -> restarted.getProposalAdoption(v.id(), "task")).isInstanceOf(ResumeException.class);
+    }
     @Test void unsupportedPartialResultNeverWritesAFormalVersion() {
         var v = resumes.create(input("request")); proposal(v);
         when(ai.validateFacts(any(), anyList())).thenReturn(List.of(new CopilotModels.Check("added", "UNSUPPORTED", List.of(), "证据不足", List.of())));

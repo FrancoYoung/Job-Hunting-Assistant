@@ -10,6 +10,7 @@ import { getContinuationCapabilities } from '../api/client'
 import type { ContinuationCapabilities } from '../api/types'
 import { resumePendingContinuation } from '../continuation'
 import { readPendingContinuation, usePendingContinuation } from '../pendingContinuation'
+import PasswordChangeForm from '../components/PasswordChangeForm.vue'
 
 const session = useAccountSession()
 const { status, user, error, notice, busy, isAuthenticated, guestAvailable } = session
@@ -153,9 +154,9 @@ onBeforeUnmount(() => { password.value = ''; confirmPassword.value = ''; clearIn
 
 <template>
   <section class="account-page">
-    <span class="eyebrow">账号与登录</span>
-    <h1>{{ isAuthenticated ? '我的账号' : '让你的经历走向合适的岗位' }}</h1>
-    <p class="muted">整理经历、选择目标岗位，登录后继续生成与优化简历。</p>
+    <span class="eyebrow">{{ isAuthenticated ? '账号与安全' : '账号与登录' }}</span>
+    <h1>{{ isAuthenticated ? '账号设置' : '让你的经历走向合适的岗位' }}</h1>
+    <p class="muted">{{ isAuthenticated ? '管理登录密码和账号会话。' : '整理经历、选择目标岗位，登录后继续生成与优化简历。' }}</p>
 
     <div class="account-grid">
       <div class="module-card account-card" :aria-busy="Boolean(busy) || status === 'LOADING'">
@@ -190,12 +191,13 @@ onBeforeUnmount(() => { password.value = ''; confirmPassword.value = ''; clearIn
             <RouterLink to="/jobs">查看岗位匹配</RouterLink>
             <RouterLink v-if="user.role === 'ADMIN'" to="/admin/users">用户管理</RouterLink>
           </div>
+          <PasswordChangeForm />
           <button class="secondary-button sign-out" type="button" :disabled="Boolean(busy)" @click="signOut">{{ busy === 'LOGOUT' ? '正在退出…' : '退出登录' }}</button>
         </div>
         <template v-else>
           <p v-if="status === 'EXPIRED'" class="warning-message" role="alert">登录已过期，请重新登录。之前的操作需要由你重新确认。</p>
           <p v-if="status === 'DISABLED'" class="error-message" role="alert">{{ error?.message || '账号暂不可用，请联系管理员。' }}</p>
-          <p v-if="status === 'GUEST'" class="purpose-message">当前以游客身份浏览。生成简历和 AI 问答需要登录。</p>
+          <p v-if="status === 'GUEST'" class="purpose-message">当前以游客身份浏览。个人经历、简历和 AI 工具需登录后使用。</p>
           <p v-if="validIntentId" class="purpose-message">登录后核对原经历资料和目标岗位的接续。</p>
           <p v-if="route.query.redirect" class="purpose-message">登录后返回原页面继续操作。</p>
           <div class="mode-switch" aria-label="选择登录或注册">
@@ -224,7 +226,7 @@ onBeforeUnmount(() => { password.value = ''; confirmPassword.value = ''; clearIn
             <p v-if="formNotice" class="success-message" role="status">{{ formNotice }}</p>
             <button class="primary-button submit-button" type="submit" :disabled="formDisabled">{{ submitLabel }}</button>
           </form>
-          <p class="guest-link"><RouterLink to="/profile">先填写经历</RouterLink><span> · </span><RouterLink to="/jobs">查看岗位</RouterLink></p>
+          <p class="guest-link"><RouterLink to="/jobs">先浏览岗位</RouterLink><span> · </span><RouterLink to="/jobs/recruitment">查看公司职位</RouterLink></p>
           <button v-if="status === 'GUEST'" class="secondary-button guest-sign-out" type="button" :disabled="Boolean(busy)" @click="signOut">{{ busy === 'LOGOUT' ? '正在退出…' : '退出游客' }}</button>
         </template>
         <p v-if="notice" class="warning-message" role="status">{{ notice }}</p>
@@ -234,7 +236,7 @@ onBeforeUnmount(() => { password.value = ''; confirmPassword.value = ''; clearIn
       <aside class="module-card journey-card" aria-label="求职准备流程">
         <h2>从经历到一份新简历</h2>
         <ol><li>填写经历并自检</li><li>查看匹配岗位</li><li>为目标岗位生成简历</li><li>通过问答进一步优化</li><li>确认修改并导出</li></ol>
-        <p class="muted">可以先填写经历、查看岗位；生成简历和 AI 问答需要登录。</p>
+        <p class="muted">可以先浏览岗位方向和公司职位；登录后填写经历、创建简历并使用 AI 优化工具。</p>
         <p v-if="continuationCapabilities && !continuationCapabilities.ready" class="warning-message">游客资料自动接续暂不可用。你仍可正常登录；登录不会自动迁移游客资料。</p>
         <p v-if="capabilityError" class="warning-message">{{ capabilityError }}</p>
       </aside>

@@ -1,59 +1,32 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
-import { ApiError } from '@/shared/api/http'
-import { previewMigration, confirmMigration } from '../api/client'
-import type { MigrationPreview } from '../api/types'
+import { useAccountSession } from '@/modules/account'
+import { previewMigration, confirmMigration, saveProfile } from '../api/client'
 import { useProfileDraft } from '../composables/useProfileDraft'
+import { createAccountProfileSave } from '../composables/useAccountProfileSave'
 import ProfileDocumentPreview from './ProfileDocumentPreview.vue'
-const { state, copy } = useProfileDraft()
-const preview = ref<MigrationPreview | null>(null)
-const strategy = ref<'MERGE' | 'REPLACE'>('MERGE')
-const busy = ref(false)
-const message = ref('')
-const error = ref('')
-watch(() => [state.document.profileId, state.document.revision, state.dirty, state.externalChanged], () => { preview.value = null })
-function failure(e: unknown) {
-  if (e instanceof ApiError && [401, 403, 501].includes(e.status)) return '账号同步暂不可用。请完成登录后重试；本机草稿仍保留。'
-  return e instanceof Error ? e.message : '同步失败，请重试。'
-}
-async function inspect() {
-  error.value = ''; message.value = ''; busy.value = true; preview.value = null
-  try {
-    const draft = copy()
-    const result = await previewMigration(draft)
-    if (state.dirty || state.externalChanged || state.document.profileId !== draft.profileId || state.document.revision !== draft.revision)
-      throw new Error('草稿已经变化，请保存并重新预览。')
-    preview.value = result; strategy.value = 'MERGE'
-  }
-  catch (e) { error.value = failure(e) }
-  finally { busy.value = false }
-}
-async function sync() {
-  if (!preview.value) return
-  busy.value = true; error.value = ''
-  try {
-    const guest = preview.value.guest
-    const saved = await confirmMigration({ draft: guest, expectedRevision: preview.value.account.revision, strategy: strategy.value,
-      idempotencyKey: `guest:${guest.profileId}:${guest.revision}` })
-    message.value = `已同步到账号 · 修订 ${saved.revision}。本机草稿保留，重复同步不会重复创建。`; preview.value = null
-  } catch (e) { error.value = failure(e) }
-  finally { busy.value = false }
-}
+const account = useAccountSession()
+const draft = useProfileDraft()
+const { state } = draft
+const { preview, busy, message, error, save, confirm, cancel } = createAccountProfileSave(draft,
+  { preview: previewMigration, save: saveProfile, merge: confirmMigration },
+  () => account.isAuthenticated.value ? account.epoch.value : null)
+const strategy = ref<'MERGE' | 'REPLACE'>('REPLACE')
+watch(account.epoch, cancel)
+watch(() => [state.document, state.document.revision, state.dirty, state.externalChanged], () => { preview.value = null; if (state.dirty) message.value = '' })
+async function saveAccount() { strategy.value = 'REPLACE'; await save() }
 </script>
 <template>
-  <div class="card">
-    <h2>本机草稿手工同步</h2><p class="small">先保存本机草稿，再预览与已登录账号的差异并确认同步。登录前准备的服务器资料请到专用接续页面核对。</p>
-    <button class="secondary-button" :disabled="busy || state.busy || state.dirty || state.externalChanged || !state.saved" @click="inspect">{{ busy ? '处理中…' : '预览账号同步' }}</button>
-    <div v-if="preview" class="note">
-      <p>本次同步本机修订 {{ preview.guest.revision }}，共 {{ preview.guest.experiences.length }} 条经历。</p>
-      <template v-if="preview.conflict">
-        <p>账号已有修订 {{ preview.account.revision }}，共 {{ preview.account.experiences.length }} 条经历，姓名：{{ preview.account.basics.name || '未填写' }}。</p>
-        <details><summary>查看账号已有资料</summary><ProfileDocumentPreview :document="preview.account" label="账号已有资料" /></details>
-        <label class="check"><input v-model="strategy" type="radio" value="MERGE">保留账号基本信息和偏好，只合并新增经历</label>
-        <label class="check"><input v-model="strategy" type="radio" value="REPLACE">用本机资料替换账号当前资料（历史修订保留）</label>
-      </template>
-      <p v-else>账号尚无已保存资料，将建立新档案。</p>
-      <div class="actions"><button class="primary-button" :disabled="busy || state.busy || state.dirty || state.externalChanged || state.document.profileId !== preview.guest.profileId || state.document.revision !== preview.guest.revision" @click="sync">确认同步</button><button class="secondary-button" :disabled="busy" @click="preview = null">取消</button></div>
+  <div v-if="account.isAuthenticated.value">
+    <h2>保存个人资料</h2>
+    <p class="small">保存到账号后，岗位匹配和简历工作台才能使用这些已确认资料。保存时会先保留一份本机备份；账号已有资料时，先核对再确认。</p>
+    <button type="button" class="primary-button" :disabled="busy || state.busy || state.externalChanged" @click="saveAccount">{{ busy ? '保存中…' : '保存到账号' }}</button>
+    <div v-if="preview" class="note" role="region" aria-label="核对账号资料">
+      <p>账号已有修订 {{ preview.account.revision }}，共 {{ preview.account.experiences.length }} 条经历。请核对本次 {{ preview.guest.experiences.length }} 条经历及保存方式。</p>
+      <details><summary>查看账号已有资料</summary><ProfileDocumentPreview :document="preview.account" label="账号已有资料" /></details>
+      <label class="check"><input v-model="strategy" type="radio" value="REPLACE">将当前表单保存为账号资料（替换当前资料，历史修订保留）</label>
+      <label class="check"><input v-model="strategy" type="radio" value="MERGE">保留账号基本信息和偏好，只合并新增经历</label>
+      <div class="actions"><button type="button" class="primary-button" :disabled="busy || state.busy || state.dirty || state.externalChanged" @click="confirm(strategy)">确认保存到账号</button><button type="button" class="secondary-button" :disabled="busy" @click="cancel">取消</button></div>
     </div>
     <p v-if="error" class="error" role="alert">{{ error }}</p><p v-if="message" class="success" role="status">{{ message }}</p>
   </div>

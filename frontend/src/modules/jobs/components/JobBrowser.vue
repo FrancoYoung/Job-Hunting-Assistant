@@ -99,7 +99,7 @@ watch(() => props.kind, () => { page.value = 1; void load() })
       <a v-if="selected.value.sourceUrl" :href="selected.value.sourceUrl" target="_blank" rel="noopener noreferrer">查看原始来源</a>
       <details v-if="selected.value.rawJd"><summary>{{ selected.value.sourceEvidence ? '查看采集整理摘要' : '查看 JD 原文' }}</summary><p class="text">{{ selected.value.rawJd }}</p></details>
       <div class="actions"><button :disabled="busy || !canMatch" :title="matchingMessage" @click="match">分析匹配</button><button :disabled="busy || !signedIn" @click="latest">最近分析</button><button :disabled="busy || !signedIn" @click="select">保存为岗位目标</button></div>
-      <p>保存目标不要求先完成匹配；生成简历还需要简历模块接入。</p>
+      <p>保存目标后，可以前往简历工作台，选用已确认经历创建定向简历。</p>
       <TargetSavedNotice :id="snapshotId" :title="selected.value.title" />
       <MatchResultPanel :view="view" @supplement="router.push('/profile')" />
     </section><p v-else>点击左侧岗位名称，查看完整要求和可执行的下一步。</p></div>
