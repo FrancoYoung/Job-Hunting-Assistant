@@ -1,0 +1,45 @@
+package com.jobassistant.modules.resume;
+
+import com.jobassistant.modules.resume.api.*;
+import com.jobassistant.modules.resume.api.ResumeModels.*;
+import com.jobassistant.modules.resume.service.*;
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.rendering.PDFRenderer;
+import org.apache.pdfbox.text.PDFTextStripper;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Assumptions;
+import java.nio.file.*;
+import java.time.Instant;
+import java.util.*;
+import static org.assertj.core.api.Assertions.*;
+
+class PdfExportTest {
+    @Test void sixTemplatesKeepChineseTextAndPaginateLongEntries() throws Exception {
+        String font = System.getProperty("resume.qa.font", "C:/Windows/Fonts/simhei.ttf");
+        Assumptions.assumeTrue(Files.isRegularFile(Path.of(font)), "Set -Dresume.qa.font to an embeddable Chinese TTF font for Chinese PDF verification");
+        String destination = System.getProperty("resume.qa.directory", "");
+        for (String template : ResumeRules.TEMPLATES.stream().sorted().toList()) {
+            var sections = List.of(new ResumeSnapshot.Section("s1", "课程开发项目", "负责页面开发、接口联调和错误处理。\n".repeat(75) + "项目经历结尾标识", List.of("f1"), "PROJECT", "虚构课程组", "2025-01", "2025-06"),
+                    new ResumeSnapshot.Section("s2", "专业技能", "已确认的 Java 与 SQL 基础。\n".repeat(15) + "技能结尾标识", List.of("f2"), "SKILL", "", "", ""));
+            var snapshot = new ResumeSnapshot("r", "v", "rev", "zh-CN", "", "", "1", sections);
+            var version = new Version("v", "虚构验收", Instant.EPOCH, snapshot, new Contact("测试同学", "", "fictional@example.test", "上海"), new Design(template, 1, "#24594b", 11, 1.6, 18), null);
+            byte[] bytes = new PdfExportService(font).render(version);
+            try (var document = Loader.loadPDF(bytes)) {
+                assertThat(document.getNumberOfPages()).isBetween(2, 6);
+                String text = new PDFTextStripper().getText(document);
+                assertThat(text).contains("测试同学", "课程开发项目", "项目经历结尾标识", "技能结尾标识", "fictional@example.test");
+                if (!destination.isBlank()) {
+                    var directory = Path.of(destination); Files.createDirectories(directory); Files.write(directory.resolve(template + ".pdf"), bytes);
+                    var renderer = new PDFRenderer(document);
+                    for (int p = 0; p < document.getNumberOfPages(); p++) javax.imageio.ImageIO.write(renderer.renderImageWithDPI(p, 96), "png", directory.resolve(template + "-" + (p + 1) + ".png").toFile());
+                }
+            }
+        }
+    }
+    @Test void invalidDesignCannotBeExportedAsAFakeSuccess() {
+        // Portable invalid-design check runs even when this host has no CJK font.
+        var s = new ResumeSnapshot("r", "v", "rev", "zh-CN", "", "", "1", List.of(new ResumeSnapshot.Section("s1", "项目", "负责开发", List.of("f1"))));
+        var v = new Version("v", "测试", Instant.EPOCH, s, new Contact("测试", "", "", ""), new Design("unknown", 1, "#24594b", 11, 1.6, 18), null);
+        assertThatThrownBy(() -> new PdfExportService("").render(v)).isInstanceOf(ResumeException.class);
+    }
+}

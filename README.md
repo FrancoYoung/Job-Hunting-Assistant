@@ -84,7 +84,7 @@ docker compose up -d mysql
 docker compose ps
 ```
 
-在运行后端的终端设置环境变量。**Spring Boot 不会自动读取根目录 `.env`**；`DB_PASSWORD` 应与 `.env` 中应用用户密码一致。
+`start-dev.ps1` 和 `dev-backend.ps1` 会读取根目录 `.env` 中的数据库/模型设置，且不覆盖终端已有的环境变量。运行模式优先级为显式 `-Profile`、终端 `SPRING_PROFILES_ACTIVE`、`.env` 中的 `SPRING_PROFILES_ACTIVE`，均未配置才使用 `local`。启用注册登录请在 `.env` 设置 `SPRING_PROFILES_ACTIVE=mysql` 和有效数据库配置。直接运行 Java/Maven 时，Spring Boot 本身仍不会自动读取根目录 `.env`，需在终端设置变量；`DB_PASSWORD` 应与数据库应用用户密码一致。
 
 ```powershell
 $env:SPRING_PROFILES_ACTIVE = 'mysql'

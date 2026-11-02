@@ -235,7 +235,7 @@ onBeforeUnmount(() => { password.value = ''; confirmPassword.value = ''; clearIn
         <h2>从经历到一份新简历</h2>
         <ol><li>填写经历并自检</li><li>查看匹配岗位</li><li>为目标岗位生成简历</li><li>通过问答进一步优化</li><li>确认修改并导出</li></ol>
         <p class="muted">可以先填写经历、查看岗位；生成简历和 AI 问答需要登录。</p>
-        <p v-if="continuationCapabilities && !continuationCapabilities.ready" class="warning-message">资料接续尚未就绪：{{ !continuationCapabilities.profileReady ? '等待经历模块 B 接入' : '' }}{{ !continuationCapabilities.profileReady && !continuationCapabilities.targetReady ? '；' : '' }}{{ !continuationCapabilities.targetReady ? '等待岗位模块 C 接入' : '' }}{{ continuationCapabilities.profileReady && continuationCapabilities.targetReady ? '接续存储服务未就绪，请确认 MySQL 模式' : '' }}。登录成功不会被当作资料已迁入。</p>
+        <p v-if="continuationCapabilities && !continuationCapabilities.ready" class="warning-message">游客资料自动接续暂不可用。你仍可正常登录；登录不会自动迁移游客资料。</p>
         <p v-if="capabilityError" class="warning-message">{{ capabilityError }}</p>
       </aside>
     </div>

@@ -128,6 +128,7 @@
 | `backend/src/test/java/com/jobassistant/modules/aitools/AiToolsAccountAccessTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/test/java/com/jobassistant/modules/aitools/AiToolsHttpTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/test/java/com/jobassistant/modules/aitools/AiToolsModuleTest.java` | 本模块测试入口，保证骨架不会返回虚假业务成功 |
+| `backend/src/test/java/com/jobassistant/modules/aitools/CompanyExperienceTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/test/java/com/jobassistant/modules/aitools/CopilotHttpTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/test/java/com/jobassistant/modules/aitools/CopilotPersistenceTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/test/java/com/jobassistant/modules/aitools/CopilotRestrictedProfileTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |

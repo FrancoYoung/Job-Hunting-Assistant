@@ -4,15 +4,15 @@
 
 ## 当前可运行接口
 
-`GET /api/resume/status` 返回统一响应与 `SCAFFOLD` 状态，仅验证接入，不代表业务完成。所有业务方法尚待实现；未完成的公开 Java API 抛出 ModuleNotReadyException。
+2026-11-02 已实现从已确认经历创建简历、编辑当前修订、复制/删除、模板切换、AI 候选逐项确认、历史恢复和文字 PDF 导出。完整协议、配置与限制见 [工作台说明](workbench-20261102.md)。`GET /api/resume/status` 暂保留旧骨架诊断契约供原有集成使用，实际能力查询 `/api/resume/capabilities`。
 
 ## 对外契约
 
-2026-10-27 按用户授权调整工作台的 E 组件接入：`ResumeCopilotPanel` 内已组合评分与对话，不再额外渲染独立评分占位。单项评分建议可开启独立优化会话并返回候选，使用说明见 [E 评分接口](../ai-tools/scoring.md)。未传正式简历版本时显示本地手动联调入口；此接入不代表 D 的正式读取、编辑、保存和版本管理已完成。
+`ResumeCopilotPanel` 通过 E 的公开入口嵌入；工作台传入正式简历及版本，接收候选事件后由 D 重新读取服务端任务、校验用户选中项并保存。E 独立页面也可选已保存简历，在结束后跳转工作台审核。评分建议继续使用 [E 评分接口](../ai-tools/scoring.md)。
 
 前端从 `@/modules/resume` 引用公开类型。后端从 `com.jobassistant.modules.resume.api` 引用 `ResumeApi` 与 `ResumeSnapshot`。禁止其他模块引用 service、web 或未来的 repository。
 
-数据字段已形成初始骨架，业务开发前与调用方确认必填、空值、权限和错误码。当前契约不能当成完整业务需求。
+`ResumeSnapshot.Section` 兼容原四字段构造，新增 `kind/organization/startDate/endDate`。旧记录默认 CUSTOM 和空元数据；事实引用和正文保留。模板及联系资料保存在 D 的版本中，AI 不得覆盖这些字段。
 
 ## 开发入口
 

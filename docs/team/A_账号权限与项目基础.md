@@ -181,6 +181,7 @@
 | `backend/src/main/java/com/jobassistant/shared/api/ApiResponse.java` | 统一 JSON 响应 |
 | `backend/src/main/java/com/jobassistant/shared/api/ModuleStatus.java` | 无用户数据的模块状态响应 |
 | `backend/src/main/java/com/jobassistant/shared/error/GlobalExceptionHandler.java` | 统一未实现错误，避免用成功响应伪装业务 |
+| `backend/src/main/java/com/jobassistant/shared/error/ModuleApiException.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/shared/error/ModuleNotReadyException.java` | 未完成业务的明确异常 |
 | `backend/src/main/java/com/jobassistant/shared/web/HealthController.java` | 应用存活接口，不伪装成数据库健康检查 |
 | `backend/src/main/resources/application-account-admin-bootstrap.yml` | 一次性管理员初始化配置，不启动网页服务 |
@@ -229,6 +230,7 @@
 | `docs/modules/account/main-integration-20261028.md` | 项目文档 |
 | `docs/modules/account/orchestration-handoff.md` | 项目文档 |
 | `docs/modules/account/orchestration-verification.md` | 项目文档 |
+| `docs/modules/account/startup-and-database-recovery-20261102.md` | 项目文档 |
 | `docs/team/A_账号权限与项目基础.md` | 本成员分工、验收与文件清单 |
 | `docs/verification.md` | 框架验证结果与未验证限制 |
 | `docs/《软件工程实践》-需求分析.docx` | 项目文档 |
@@ -283,6 +285,7 @@
 | `scripts/start-dev.ps1` | 一键检查依赖、构建并在后台启动前后端 |
 | `scripts/stop-dev.ps1` | 仅停止身份验证匹配的本项目进程树 |
 | `scripts/tests/collaboration.test.mjs` | 验证越界、重命名和内部导入被拒绝 |
+| `scripts/tests/dev-environment.test.ps1` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `scripts/tests/dev-processes.test.ps1` | Windows 生命周期与防误杀保护测试 |
 
 <!-- ownership:end -->

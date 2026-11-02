@@ -1,15 +1,142 @@
 package com.jobassistant.modules.resume.service;
 
+import com.jobassistant.modules.resume.api.*;
+import com.jobassistant.modules.resume.api.ResumeModels.*;
+import com.jobassistant.modules.resume.repository.ResumeStore;
+import com.jobassistant.modules.profile.api.*;
+import com.jobassistant.modules.jobs.api.JobsApi;
 import org.springframework.stereotype.Service;
-import com.jobassistant.modules.resume.api.ResumeApi;
-import com.jobassistant.modules.resume.api.ResumeSnapshot;
-import com.jobassistant.shared.error.ModuleNotReadyException;
+import tools.jackson.databind.ObjectMapper;
+import java.time.Instant;
+import java.util.*;
 
-/** Owner D: 正式简历内容的读取与保存. Business implementation pending. */
+/** D alone publishes formal resumes. E depends only on this read-only ResumeApi. */
 @Service
 public class ResumeService implements ResumeApi {
-    @Override
-    public ResumeSnapshot getSnapshot(String resumeId, String versionId) {
-        throw new ModuleNotReadyException("resume");
+    public record Receipt(String key, String fingerprint, String versionId) { }
+    public record Document(String name, String currentVersionId, List<Version> versions, List<Receipt> receipts) { }
+    private final ResumeStore store;
+    private final ResumeAccess access;
+    private final ProfileApi profiles;
+    private final JobsApi jobs;
+    private final ObjectMapper mapper;
+    private final ResumeGenerationService generation;
+    public ResumeService(ResumeStore store, ResumeAccess access, ProfileApi profiles, JobsApi jobs, ObjectMapper mapper, ResumeGenerationService generation) {
+        this.store = store; this.access = access; this.profiles = profiles; this.jobs = jobs; this.mapper = mapper;
+        this.generation = generation;
     }
+    public String mode() { return store.mode(); }
+    public String owner() { return access.owner(); }
+    public ConfirmedProfile facts() { return profiles.getConfirmedDetails(owner()); }
+    public List<Summary> list() {
+        return store.list(owner()).stream().map(e -> { var d = decode(e); return new Summary(e.id(), d.name(), d.currentVersionId(), e.revision(), e.updatedAt(), mode()); }).toList();
+    }
+    public View get(String id) { return view(owned(id)); }
+    public ResumeStore.Entry owned(String id) { return store.find(id, owner()).orElseThrow(ResumeException::missing); }
+    public Document decode(ResumeStore.Entry entry) { return mapper.readValue(entry.payload(), Document.class); }
+    public Version current(Document d) { return d.versions().stream().filter(v -> v.id().equals(d.currentVersionId())).findFirst().orElseThrow(ResumeException::missing); }
+    public Version version(String id, String versionId) { return decode(owned(id)).versions().stream().filter(v -> v.id().equals(versionId)).findFirst().orElseThrow(ResumeException::missing); }
+    @Override public ResumeSnapshot getSnapshot(String resumeId, String versionId) { return version(resumeId, versionId).snapshot(); }
+    public View create(Create input) {
+        if (input == null) throw ResumeException.invalid("请填写简历信息。");
+        ResumeRules.text(input.name(), 100, true); ResumeRules.text(input.requestId(), 100, true);
+        if (!Set.of("zh-CN", "en").contains(input.language() == null ? "" : input.language()) || input.factIds() == null || input.factIds().isEmpty()
+                || input.factIds().size() > 20 || new HashSet<>(input.factIds()).size() != input.factIds().size()) throw ResumeException.invalid("请选择 1–20 条已确认经历和简历语言。");
+        var design = ResumeRules.design(input.design()); String owner = owner();
+        String id = UUID.nameUUIDFromBytes((owner + "|create|" + input.requestId()).getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
+        String fingerprint = mapper.writeValueAsString(input);
+        return access.write(owner, () -> {
+            var existing = store.find(id, owner);
+            if (existing.isPresent()) {
+                if (!decode(existing.get()).receipts().getFirst().fingerprint().equals(fingerprint)) throw ResumeException.conflict();
+                return view(existing.get());
+            }
+            if (store.list(owner).size() >= 100) throw ResumeException.invalid("最多保存 100 份简历，请先整理旧简历。");
+            var facts = profiles.getConfirmedDetails(owner);
+            var sections = generation.assemble(facts, input.factIds());
+            String targetId = input.targetId() == null ? "" : input.targetId();
+            var target = targetId.isBlank() ? null : jobs.getTarget(targetId);
+            String versionId = UUID.randomUUID().toString();
+            var snapshot = new ResumeSnapshot(id, versionId, UUID.randomUUID().toString(), input.language(), targetId, target == null ? "" : target.revision(), facts.revision(), sections);
+            ResumeRules.snapshot(snapshot);
+            var basic = facts.basics(); var contact = new Contact(basic.name(), basic.phone(), basic.email(), basic.city());
+            var version = new Version(versionId, "初始版本", Instant.now(), snapshot, contact, design, null);
+            return view(store.save(id, owner, 0, mapper.writeValueAsString(new Document(input.name().trim(), versionId, List.of(version), List.of(new Receipt("create", fingerprint, versionId))))));
+        });
+    }
+    public View save(String id, Save input) {
+        if (input == null) throw ResumeException.invalid("保存内容不能为空。");
+        ResumeRules.text(input.name(), 100, true); ResumeRules.snapshot(input.snapshot()); ResumeRules.contact(input.contact()); var design = ResumeRules.design(input.design());
+        String owner = owner();
+        return access.write(owner, () -> {
+            var entry = owned(id); var d = decode(entry); var old = current(d);
+            if (entry.revision() != input.baseRevision() || !id.equals(input.snapshot().resumeId()) || !old.id().equals(input.snapshot().versionId()) || !old.snapshot().revision().equals(input.snapshot().revision())) throw ResumeException.conflict();
+            var currentFacts = profiles.getConfirmedSnapshot(owner);
+            if (!currentFacts.revision().equals(input.snapshot().profileRevision())) throw ResumeException.conflict();
+            Set<String> validIds = new HashSet<>(); currentFacts.facts().stream().filter(ProfileSnapshot.Fact::confirmed).forEach(f -> validIds.add(f.factId()));
+            if (input.snapshot().sections().stream().anyMatch(s -> !validIds.containsAll(s.factIds()))) throw ResumeException.invalid("存在无效的事实引用。");
+            var target = input.snapshot().targetId().isBlank() ? null : jobs.getTarget(input.snapshot().targetId());
+            var s = input.snapshot();
+            var updated = new ResumeSnapshot(id, old.id(), UUID.randomUUID().toString(), s.language(), s.targetId(), target == null ? "" : target.revision(), currentFacts.revision(), List.copyOf(s.sections()));
+            var replacement = new Version(old.id(), old.label(), old.createdAt(), updated, input.contact(), design, old.taskId());
+            return persist(entry, new Document(input.name().trim(), d.currentVersionId(), d.versions().stream().map(v -> v.id().equals(old.id()) ? replacement : v).toList(), d.receipts()));
+        });
+    }
+    public View publishCandidate(String id, long revision, String taskId, String fingerprint, ResumeSnapshot candidate) {
+        String owner = owner();
+        return access.write(owner, () -> {
+            var entry = owned(id); var d = decode(entry);
+            var receipt = d.receipts().stream().filter(r -> r.key().equals("proposal:" + taskId)).findFirst();
+            if (receipt.isPresent()) { if (!receipt.get().fingerprint().equals(fingerprint)) throw ResumeException.conflict(); return view(entry); }
+            var old = current(d).snapshot();
+            if (entry.revision() != revision || !old.versionId().equals(candidate.versionId()) || !old.revision().equals(candidate.revision()) || !id.equals(candidate.resumeId()) || !old.targetId().equals(candidate.targetId()) || !old.targetRevision().equals(candidate.targetRevision())) throw ResumeException.conflict();
+            if (!profiles.getConfirmedSnapshot(owner).revision().equals(candidate.profileRevision())) throw ResumeException.conflict();
+            if (!candidate.targetId().isBlank() && !jobs.getTarget(candidate.targetId()).revision().equals(candidate.targetRevision())) throw ResumeException.conflict();
+            return append(entry, d, candidate, current(d).contact(), current(d).design(), "AI 优化", "proposal:" + taskId, fingerprint, taskId);
+        });
+    }
+    public Optional<View> confirmed(String id, String taskId, String fingerprint) {
+        var entry = owned(id); var receipt = decode(entry).receipts().stream().filter(r -> r.key().equals("proposal:" + taskId)).findFirst();
+        if (receipt.isEmpty()) return Optional.empty();
+        if (!receipt.get().fingerprint().equals(fingerprint)) throw ResumeException.conflict();
+        return Optional.of(view(entry));
+    }
+    public View restore(String id, Restore input) {
+        if (input == null) throw ResumeException.invalid("请选择版本。");
+        ResumeRules.text(input.requestId(), 100, true); String owner = owner();
+        return access.write(owner, () -> {
+            var e = owned(id); var d = decode(e); String fingerprint = input.versionId();
+            var receipt = d.receipts().stream().filter(r -> r.key().equals("restore:" + input.requestId())).findFirst();
+            if (receipt.isPresent()) { if (!receipt.get().fingerprint().equals(fingerprint)) throw ResumeException.conflict(); return view(e); }
+            if (e.revision() != input.baseRevision()) throw ResumeException.conflict();
+            var old = d.versions().stream().filter(v -> v.id().equals(input.versionId())).findFirst().orElseThrow(ResumeException::missing);
+            return append(e, d, old.snapshot(), old.contact(), old.design(), "恢复历史版本", "restore:" + input.requestId(), fingerprint, null);
+        });
+    }
+    public View copy(String id, Copy input) {
+        if (input == null) throw ResumeException.invalid("复制请求无效。");
+        ResumeRules.text(input.requestId(), 100, true); String owner = owner();
+        String newId = UUID.nameUUIDFromBytes((owner + "|copy|" + id + "|" + input.requestId()).getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
+        return access.write(owner, () -> {
+            var source = owned(id); var existing = store.find(newId, owner); if (existing.isPresent()) return view(existing.get());
+            if (source.revision() != input.baseRevision()) throw ResumeException.conflict();
+            if (store.list(owner).size() >= 100) throw ResumeException.invalid("最多保存 100 份简历。");
+            var d = decode(source); var old = current(d); var s = old.snapshot(); String versionId = UUID.randomUUID().toString();
+            var snapshot = new ResumeSnapshot(newId, versionId, UUID.randomUUID().toString(), s.language(), s.targetId(), s.targetRevision(), s.profileRevision(), s.sections());
+            var version = new Version(versionId, "复制版本", Instant.now(), snapshot, old.contact(), old.design(), null);
+            String name = d.name().length() > 95 ? d.name().substring(0, 95) : d.name();
+            return view(store.save(newId, owner, 0, mapper.writeValueAsString(new Document(name + " 副本", versionId, List.of(version), List.of()))));
+        });
+    }
+    public void delete(String id, long revision) { String owner = owner(); access.write(owner, () -> { owned(id); store.delete(id, owner, revision); return null; }); }
+    private View append(ResumeStore.Entry e, Document d, ResumeSnapshot s, Contact contact, Design design, String label, String key, String fingerprint, String taskId) {
+        if (d.versions().size() >= 100) throw ResumeException.invalid("此简历已达 100 个版本，请复制后继续。");
+        String versionId = UUID.randomUUID().toString();
+        var snapshot = new ResumeSnapshot(e.id(), versionId, UUID.randomUUID().toString(), s.language(), s.targetId(), s.targetRevision(), s.profileRevision(), s.sections()); ResumeRules.snapshot(snapshot);
+        var versions = new ArrayList<>(d.versions()); versions.add(new Version(versionId, label, Instant.now(), snapshot, contact, design, taskId));
+        var receipts = new ArrayList<>(d.receipts()); receipts.add(new Receipt(key, fingerprint, versionId));
+        return persist(e, new Document(d.name(), versionId, List.copyOf(versions), List.copyOf(receipts)));
+    }
+    private View persist(ResumeStore.Entry e, Document d) { return view(store.save(e.id(), e.owner(), e.revision(), mapper.writeValueAsString(d))); }
+    private View view(ResumeStore.Entry e) { var d = decode(e); return new View(e.id(), d.name(), d.currentVersionId(), e.revision(), d.versions(), mode()); }
 }

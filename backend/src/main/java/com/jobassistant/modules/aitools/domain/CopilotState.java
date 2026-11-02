@@ -22,6 +22,9 @@ public final class CopilotState {
         public ProfileSnapshot facts;
         public Result result;
         public Origin scoreOrigin;
+        public com.jobassistant.modules.jobs.api.JobTargetDetails target;
+        public Analysis analysis;
+        public List<com.jobassistant.modules.profile.api.ProfileDocument.Experience> experiences = List.of();
         public List<Turn> turns = new ArrayList<>();
         public Map<String, String> requests = new HashMap<>();
         @JsonIgnore public long revision;

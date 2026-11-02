@@ -38,6 +38,8 @@
 
 ## API 与权限
 
+2026-11-02 新增公司目标公开详情 `JobsApi.getTargetDetails(targetId)` 与 `GET /api/jobs/target-snapshots/{id}/details`，返回原有 JobTarget、公司、职责、JD、来源 URL 和核验时间。继续校验目标所有者；原 JobTarget 字段不变。前端从 `@/modules/jobs` 导出 JobsTargetPicker 和 getTargetDetails，供 D/E 选择公司职位。保存目标后可直接进入定向简历或 AI 优化。
+
 统一响应：`{ code, message, data }`。资源响应：`{ id, revision, updatedAt, value }`。修改体：`{ baseRevision, value }`。列表返回 `{ items, total, page, size }`，page 从1开始，size 为1～100。
 
 以下均以 `/api/jobs` 为前缀。A 的安全配置已允许可信游客或登录用户访问 C 业务路径，后台仍要求 ADMIN；C 继续在服务层校验登录与所有者。认证及 CSRF 保持启用。

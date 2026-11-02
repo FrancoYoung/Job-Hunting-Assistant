@@ -1,0 +1,74 @@
+package com.jobassistant.modules.aitools;
+
+import com.jobassistant.modules.aitools.api.CopilotModels.*;
+import com.jobassistant.modules.aitools.service.*;
+import com.jobassistant.modules.account.api.*;
+import com.jobassistant.modules.profile.api.*;
+import com.jobassistant.modules.resume.api.*;
+import com.jobassistant.modules.jobs.api.*;
+import org.junit.jupiter.api.*;
+import tools.jackson.databind.ObjectMapper;
+import java.util.*;
+import static org.assertj.core.api.Assertions.*;
+import static org.mockito.Mockito.*;
+import static org.mockito.ArgumentMatchers.*;
+
+class CompanyExperienceTest {
+    final ObjectMapper mapper = new ObjectMapper();
+    final DeepSeekClient ai = mock(DeepSeekClient.class);
+    final ResumeApi resumes = mock(ResumeApi.class);
+    final ProfileApi profiles = mock(ProfileApi.class);
+    final AccountApi accounts = mock(AccountApi.class);
+    final JobsApi jobs = mock(JobsApi.class);
+    final ChatService chat = new ChatService(ai, new FactCheckService(ai, mapper), mapper, resumes, profiles, accounts, jobs);
+    final ResumeSnapshot base = new ResumeSnapshot("r", "v", "rev", "zh-CN", "t", "1", "1", List.of(new ResumeSnapshot.Section("s1", "页面项目", "负责页面开发。", List.of("f1"))));
+    final String evidence = "接口项目 课程组 2025-01 2025-06 负责接口联调。";
+    final ProfileSnapshot facts = new ProfileSnapshot("p", "1", List.of(new ProfileSnapshot.Fact("f1", "PROJECT", "页面项目 负责页面开发。", true), new ProfileSnapshot.Fact("f2", "PROJECT", evidence, true)));
+    final JobTargetDetails target = new JobTargetDetails(new JobTarget("t", "1", "前端实习", "RECRUITMENT", List.of("接口联调"), List.of()), "虚构公司", "页面与接口协作", "岗位要求：接口联调", "https://example.test/jobs", null);
+    @BeforeEach void setup() {
+        when(accounts.currentUser()).thenReturn(new CurrentUser("alice", "test", "STUDENT"));
+        when(resumes.getSnapshot("r", "v")).thenReturn(base); when(profiles.getConfirmedSnapshot("alice")).thenReturn(facts);
+        when(jobs.getTargetDetails("t")).thenReturn(target);
+        var entry = new ProfileDocument.Experience("f2", ProfileDocument.Module.PROJECT, "", "接口项目", "课程组", "2025-01", "2025-06", "负责接口联调。", true, ProfileDocument.Mastery.UNSPECIFIED, new ProfileDocument.Source(ProfileDocument.Origin.MANUAL, "负责接口联调。"));
+        when(profiles.getConfirmedDetails("alice")).thenReturn(new ConfirmedProfile("p", "1", ProfileDocument.empty().basics(), List.of(entry), ProfileDocument.empty().preferences(), new ProfileCheck(false, List.of())));
+    }
+    Conversation start() { return chat.start("USER:alice", new Start("r", "v", null, null, false, true, "t")); }
+    void replies(String... json) {
+        var index = new java.util.concurrent.atomic.AtomicInteger(); doAnswer(call -> mapper.readTree(json[index.getAndIncrement()])).when(ai).complete(anyList());
+    }
+    @Test void analysisCarriesFrozenCompanyAndValidUnusedFactIds() {
+        replies("{\"gaps\":[{\"requirement\":\"接口联调\",\"status\":\"AVAILABLE\",\"factIds\":[\"f2\"],\"reason\":\"确认经历有接口协作\",\"question\":\"\"}]}");
+        var s = start(); var analyzed = chat.analyze("USER:alice", s.id());
+        assertThat(analyzed.analysis().gaps().getFirst().factIds()).containsExactly("f2"); assertThat(analyzed.target()).isEqualTo(target);
+        assertThat(chat.analyze("USER:alice", s.id()).analysis()).isEqualTo(analyzed.analysis());
+        var capture = org.mockito.ArgumentCaptor.forClass(List.class); verify(ai).complete(capture.capture());
+        assertThat(capture.getValue().toString()).contains("虚构公司", "岗位要求：接口联调");
+    }
+    @Test void fabricatedOrAlreadyUsedEvidenceCannotBeRecommendedAsOmitted() {
+        replies("{\"gaps\":[{\"requirement\":\"接口联调\",\"status\":\"AVAILABLE\",\"factIds\":[\"invented\"],\"reason\":\"错误\",\"question\":\"\"}]}");
+        var s = start(); assertThatThrownBy(() -> chat.analyze("USER:alice", s.id())).isInstanceOf(CopilotException.class);
+        assertThat(chat.get("USER:alice", s.id()).analysis()).isNull(); assertThat(chat.get("USER:alice", s.id()).state()).isEqualTo("OPEN");
+        replies("{\"gaps\":[{\"requirement\":\"接口联调\",\"status\":\"AVAILABLE\",\"factIds\":[\"f1\"],\"reason\":\"错误\",\"question\":\"\"}]}");
+        assertThatThrownBy(() -> chat.analyze("USER:alice", s.id())).isInstanceOf(CopilotException.class);
+    }
+    @Test void newExperienceRetainsConfirmedMetadataAndNeverWritesResume() {
+        String audit = mapper.writeValueAsString(Map.of("checks", List.of(Map.of("sectionId", "new", "status", "SUPPORTED", "reason", "事实支持", "evidence", List.of(Map.of("factId", "f2", "quote", evidence))))));
+        replies("{\"reply\":\"可以补入已确认经历。\"}", "{\"requirements\":[\"补入接口经历\"],\"conflicts\":[],\"edits\":[{\"operation\":\"ADD\",\"sectionId\":\"new\",\"title\":\"不可信模型标题\",\"content\":\"承担接口联调工作。\",\"factIds\":[\"f2\"],\"reason\":\"对应岗位接口要求\"}]}", audit);
+        var s = start(); chat.message("USER:alice", s.id(), new Message("m1", "补入已确认接口经历"));
+        var result = chat.finish("USER:alice", s.id()).result(); assertThat(result.status()).isEqualTo("READY");
+        var added = result.proposal().candidate().sections().getLast(); assertThat(added.title()).isEqualTo("接口项目"); assertThat(added.organization()).isEqualTo("课程组"); assertThat(added.startDate()).isEqualTo("2025-01");
+        assertThat(result.proposal().candidate().sections()).hasSize(2); assertThat(chat.get("USER:alice", s.id()).base()).isEqualTo(base);
+    }
+    @Test void changedTargetIsRejectedBeforeSendingAnyMorePrivateText() {
+        var s = start(); when(jobs.getTargetDetails("t")).thenReturn(new JobTargetDetails(new JobTarget("t", "2", "更新岗位", "RECRUITMENT", List.of("不同要求"), List.of()), "虚构公司", "", "", "", null));
+        assertThatThrownBy(() -> chat.analyze("USER:alice", s.id())).isInstanceOfSatisfying(CopilotException.class, e -> assertThat(e.code()).isEqualTo("STALE_CONTEXT"));
+        verifyNoInteractions(ai);
+    }
+    @Test void changedFactsDuringAnalysisNeverPublishAnOutdatedRecommendation() {
+        var s = start(); when(ai.complete(anyList())).thenAnswer(call -> {
+            when(profiles.getConfirmedSnapshot("alice")).thenReturn(new ProfileSnapshot("p", "2", facts.facts()));
+            return mapper.readTree("{\"gaps\":[{\"requirement\":\"接口联调\",\"status\":\"MISSING\",\"factIds\":[],\"reason\":\"缺少证据\",\"question\":\"是否参与过接口联调？\"}]}");
+        });
+        assertThatThrownBy(() -> chat.analyze("USER:alice", s.id())).isInstanceOf(CopilotException.class); assertThat(chat.get("USER:alice", s.id()).analysis()).isNull();
+    }
+}

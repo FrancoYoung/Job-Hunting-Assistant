@@ -4,6 +4,50 @@ $devRepoRoot = [IO.Path]::GetFullPath((Split-Path -Parent $PSScriptRoot))
 $devRuntime = Join-Path $devRepoRoot '.cache/dev-runtime'
 $devStatePath = Join-Path $devRuntime 'processes.json'
 
+function Import-DevEnvironment([string]$Path) {
+    # Parse data only: no Invoke-Expression, substitutions, or output of credentials.
+    $loaded = @{}
+    if (-not (Test-Path -LiteralPath $Path)) { return $loaded }
+    $allowed = @('DB_URL', 'DB_USER', 'DB_PASSWORD', 'SPRING_PROFILES_ACTIVE',
+        'DEEPSEEK_API_KEY', 'DEEPSEEK_MODEL', 'RESUME_PDF_FONT',
+        'JOBS_AI_ENDPOINT', 'JOBS_AI_MODEL', 'JOBS_AI_KEY', 'JOBS_RECRUITMENT_SOURCE', 'JOBS_RECRUITMENT_ENDPOINT')
+    $values = @{}
+    $lineNumber = 0
+    foreach ($line in Get-Content -LiteralPath $Path -Encoding UTF8) {
+        $lineNumber++
+        if ([string]::IsNullOrWhiteSpace($line) -or $line.TrimStart().StartsWith('#')) { continue }
+        if ($line -notmatch '^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$') { throw "Invalid .env assignment on line $lineNumber. Use KEY=value." }
+        $key = $Matches[1]
+        if ($key -notin $allowed) { continue }
+        $value = $Matches[2]
+        if ($value.StartsWith('"') -or $value.StartsWith("'")) {
+            if ($value.Length -lt 2 -or $value[$value.Length - 1] -ne $value[0]) { throw "Unclosed .env quote on line $lineNumber." }
+            $value = $value.Substring(1, $value.Length - 2)
+        }
+        $values[$key] = $value
+    }
+    foreach ($key in $values.Keys) {
+        $existing = [Environment]::GetEnvironmentVariable($key, 'Process')
+        if ([string]::IsNullOrEmpty($existing)) {
+            $loaded[$key] = $existing
+            [Environment]::SetEnvironmentVariable($key, $values[$key], 'Process')
+        }
+    }
+    return $loaded
+}
+
+function Restore-DevEnvironment([hashtable]$Loaded) {
+    foreach ($key in $Loaded.Keys) { [Environment]::SetEnvironmentVariable($key, $Loaded[$key], 'Process') }
+}
+
+function Resolve-DevProfile([string]$ExplicitProfile) {
+    if ($ExplicitProfile) { return $ExplicitProfile }
+    $configured = [Environment]::GetEnvironmentVariable('SPRING_PROFILES_ACTIVE', 'Process')
+    if ([string]::IsNullOrWhiteSpace($configured)) { return 'local' }
+    if ($configured -notin @('local', 'mysql')) { throw 'SPRING_PROFILES_ACTIVE must be local or mysql for the development launcher; alternatively pass -Profile explicitly.' }
+    return $configured
+}
+
 function Invoke-DevCommand([string]$Executable, [string[]]$Arguments, [string]$LogFile) {
     # Windows PowerShell 5 turns native stderr (including npm notices) into errors.
     # Preserve the log, but use the actual exit code to judge command success.
@@ -43,9 +87,12 @@ function Save-DevState($State) {
 function Get-OwnedDevProcess($Record) {
     $process = Get-Process -Id $Record.ProcessId -ErrorAction SilentlyContinue
     if (-not $process) { return $null }
+    # A process can exit between discovery and metadata lookup (notably just after taskkill).
+    try { $observedStart = $process.StartTime; $observedPath = $process.Path } catch { return $null }
+    if ($null -eq $observedStart -or [string]::IsNullOrWhiteSpace($observedPath)) { return $null }
     # A PID can be reused. Never stop a process on the strength of a PID alone.
-    if ([string]$process.StartTime.ToUniversalTime().Ticks -ne [string]$Record.StartTimeTicks -or
-        $process.Path -ne $Record.ExecutablePath) { return $null }
+    if ([string]$observedStart.ToUniversalTime().Ticks -ne [string]$Record.StartTimeTicks -or
+        $observedPath -ne $Record.ExecutablePath) { return $null }
     $details = Get-CimInstance Win32_Process -Filter "ProcessId = $($process.Id)"
     if (-not $details -or $details.CommandLine -cne $Record.CommandLine) { return $null }
     $expected = if ($Record.Name -eq 'Backend') {

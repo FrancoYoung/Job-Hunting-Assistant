@@ -8,6 +8,7 @@ export interface ConversationSummary { id: string; state: string; source: string
 export interface CopilotStart {
   resumeId?: string; versionId?: string; localResume?: ResumeSnapshot; localFacts?: ProfileSnapshot
   localConfirmed: boolean; externalProcessingConsent: boolean
+  targetId?: string
 }
 export interface CopilotResult {
   status: 'READY' | 'BLOCKED'; source: string; requirements: string[]
@@ -18,6 +19,8 @@ export interface CopilotConversation {
   id: string; state: 'OPEN' | 'CHATTING' | 'ENDING' | 'END_FAILED' | 'ENDED'; source: string; expiresAt: string
   base: ResumeSnapshot; messages: { role: string; content: string }[]; taskId: string | null
   result: CopilotResult | null; errorCode: string | null; errorMessage: string | null
+  target?: import('@/modules/jobs').JobTargetDetails | null
+  analysis?: { gaps: { requirement: string; status: 'COVERED' | 'AVAILABLE' | 'MISSING'; factIds: string[]; reason: string; question: string }[] } | null
   scoreOrigin?: { scoreId: string; suggestionId: string; sectionId: string; dimension: string; target: import('@/modules/jobs').JobTarget | null } | null
 }
 const root = '/api/ai-tools/copilot'
@@ -33,5 +36,6 @@ export const listConversations = () => request<ConversationSummary[]>(`${root}/c
 export const sendCopilotMessage = (id: string, requestId: string, content: string) =>
   mutate<CopilotConversation>(`/conversations/${encodeURIComponent(id)}/messages`, { requestId, content })
 export const endCopilot = (id: string) => mutate<CopilotConversation>(`/conversations/${encodeURIComponent(id)}/end`)
+export const analyzeExperiences = (id: string) => mutate<CopilotConversation>(`/conversations/${encodeURIComponent(id)}/analysis`)
 export const deleteConversation = (id: string) => mutate<void>(`/conversations/${encodeURIComponent(id)}`, undefined, 'DELETE')
 export const getProposal = (taskId: string) => request<ChangeProposal>(`${root}/proposals/${encodeURIComponent(taskId)}`)

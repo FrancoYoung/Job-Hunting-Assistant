@@ -9,6 +9,10 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+    @ExceptionHandler(ModuleApiException.class)
+    public ResponseEntity<ApiResponse<Void>> moduleApi(ModuleApiException e) {
+        return ResponseEntity.status(e.httpStatus()).body(ApiResponse.error(e.errorCode(), e.getMessage()));
+    }
     @ExceptionHandler({NoHandlerFoundException.class, NoResourceFoundException.class})
     public ResponseEntity<ApiResponse<Void>> missingRoute(Exception ignored) {
         return ResponseEntity.status(404).body(ApiResponse.error("RESOURCE_NOT_FOUND", "接口或资源不存在"));

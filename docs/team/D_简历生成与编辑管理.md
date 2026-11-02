@@ -92,22 +92,44 @@
 | 文件 | 职责 |
 |---|---|
 | `backend/src/main/java/com/jobassistant/modules/resume/api/ResumeApi.java` | 本模块公开 Java 接口，业务实现尚未完成 |
+| `backend/src/main/java/com/jobassistant/modules/resume/api/ResumeModels.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/resume/api/ResumeSnapshot.java` | 跨模块数据契约，字段变更需通知调用方 |
+| `backend/src/main/java/com/jobassistant/modules/resume/repository/MemoryResumeStore.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/resume/repository/MysqlResumeStore.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/resume/repository/ResumeStore.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/resume/service/PdfExportService.java` | 所选已保存版本的 PDF 渲染与导出，预留业务实现位置 |
+| `backend/src/main/java/com/jobassistant/modules/resume/service/ResumeAccess.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/resume/service/ResumeAccountDeletionParticipant.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/resume/service/ResumeException.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/resume/service/ResumeGenerationService.java` | 基于 B 与 C 数据生成中英文简历，并调用 E 校验，预留业务实现位置 |
+| `backend/src/main/java/com/jobassistant/modules/resume/service/ResumeRules.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/resume/service/ResumeService.java` | 正式简历内容的读取与保存，当前调用明确返回未实现错误 |
 | `backend/src/main/java/com/jobassistant/modules/resume/service/ResumeVersionService.java` | 幂等确认、修订冲突检查与版本恢复，预留业务实现位置 |
+| `backend/src/main/java/com/jobassistant/modules/resume/web/ResumeCacheFilter.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/resume/web/ResumeController.java` | 简历工作台 HTTP 控制器，当前仅公开开发状态 |
+| `backend/src/main/java/com/jobassistant/modules/resume/web/ResumeExceptionHandler.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/resources/db/migration/resume/README.md` | 本模块 SQL 迁移位置及命名规则 |
+| `backend/src/main/resources/db/migration/resume/V202611021900004__resume_documents.sql` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/test/java/com/jobassistant/modules/resume/MysqlResumeStoreTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/test/java/com/jobassistant/modules/resume/PdfExportTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/test/java/com/jobassistant/modules/resume/ResumeHttpContractTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/test/java/com/jobassistant/modules/resume/ResumeModuleTest.java` | 本模块测试入口，保证骨架不会返回虚假业务成功 |
+| `backend/src/test/java/com/jobassistant/modules/resume/ResumeWorkflowTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `docs/modules/resume/README.md` | 本模块接口、示例及开发说明 |
+| `docs/modules/resume/workbench-20261102.md` | 项目文档 |
 | `docs/team/D_简历生成与编辑管理.md` | 本成员分工、验收与文件清单 |
 | `frontend/src/modules/resume/api/client.ts` | 本模块 HTTP 调用入口，业务接口由负责人补充 |
 | `frontend/src/modules/resume/api/types.ts` | 与后端公开契约对应的类型，修改需协调调用方 |
+| `frontend/src/modules/resume/components/ResumeLayout.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/resume/components/ResumePreview.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/resume/components/TemplateGallery.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/resume/index.ts` | 本模块唯一跨模块公开入口 |
+| `frontend/src/modules/resume/model/templates.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/resume/model/templates.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/resume/pages/ResumeEditorPage.vue` | 编辑、AI 候选预览及确认保存页面 |
 | `frontend/src/modules/resume/pages/ResumeListPage.vue` | 新建、复制、重命名与删除页面 |
 | `frontend/src/modules/resume/pages/ResumeVersionsPage.vue` | 查看历史、恢复与 PDF 导出页面 |
 | `frontend/src/modules/resume/routes.ts` | 本模块路由，可独立增加页面 |
+| `frontend/src/modules/resume/workspace.css` | 按文件名承担对应工程职责；变更由所属成员审核 |
 
 <!-- ownership:end -->

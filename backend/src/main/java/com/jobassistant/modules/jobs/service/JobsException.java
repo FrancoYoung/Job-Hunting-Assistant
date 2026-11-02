@@ -1,9 +1,9 @@
 package com.jobassistant.modules.jobs.service;
 
-public class JobsException extends RuntimeException {
+public class JobsException extends com.jobassistant.shared.error.ModuleApiException {
     private final int status;
     private final String code;
-    public JobsException(int status, String code, String message) { super(message); this.status = status; this.code = code; }
+    public JobsException(int status, String code, String message) { super(status, code, message); this.status = status; this.code = code; }
     public int status() { return status; }
     public String code() { return code; }
     public static JobsException missing() { return new JobsException(404, "JOBS_NOT_FOUND", "记录不存在或不可访问"); }

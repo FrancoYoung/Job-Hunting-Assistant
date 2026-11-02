@@ -2,11 +2,11 @@ package com.jobassistant.modules.profile.service;
 
 import org.springframework.http.HttpStatus;
 
-public class ProfileException extends RuntimeException {
+public class ProfileException extends com.jobassistant.shared.error.ModuleApiException {
     private final HttpStatus status;
     private final String code;
     public ProfileException(HttpStatus status, String code, String message) {
-        super(message); this.status = status; this.code = code;
+        super(status.value(), code, message); this.status = status; this.code = code;
     }
     public HttpStatus status() { return status; }
     public String code() { return code; }

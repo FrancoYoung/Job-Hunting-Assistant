@@ -69,10 +69,10 @@ class CopilotHttpTest {
         mvc.perform(delete(root).session(alice).with(csrf())).andExpect(status().isOk());
         mvc.perform(get(root).session(alice)).andExpect(status().isNotFound());
     }
-    @Test void unfinishedAccountProviderFailsExplicitlyAndMalformedContextIs400() throws Exception {
+    @Test void missingFormalResumeFailsExplicitlyAndMalformedContextIs400() throws Exception {
         mvc.perform(post("/api/ai-tools/copilot/conversations").session(AccountTestLogin.register(mvc)).with(csrf()).contentType("application/json")
             .content("{\"resumeId\":\"r1\",\"versionId\":\"v1\",\"externalProcessingConsent\":true}"))
-            .andExpect(status().isNotImplemented()).andExpect(jsonPath("$.code").value("NOT_IMPLEMENTED"));
+            .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("RESUME_NOT_FOUND"));
         mvc.perform(post("/api/ai-tools/copilot/conversations").session(AccountTestLogin.register(mvc)).with(csrf()).contentType("application/json").content("{broken"))
             .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_CONTEXT"));
     }

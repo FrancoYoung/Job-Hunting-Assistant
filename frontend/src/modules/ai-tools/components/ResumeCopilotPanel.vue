@@ -1,26 +1,34 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, nextTick, watch } from 'vue'
 import { useAccountSession } from '@/modules/account'
+import { JobsTargetPicker, type JobTargetDetails } from '@/modules/jobs'
+import { listResumes, getResume, type ResumeSummary } from '@/modules/resume'
+import { useRoute } from 'vue-router'
 import ResumeScorePanel from './ResumeScorePanel.vue'
 import { ApiError } from '@/shared/api/http'
 import { openCopilotSession, startCopilot, getConversation, listConversations, sendCopilotMessage, endCopilot, deleteConversation,
-  type CopilotInfo, type CopilotConversation, type CopilotStart, type CopilotResult, type ConversationSummary } from '../api/copilot'
+  analyzeExperiences, type CopilotInfo, type CopilotConversation, type CopilotStart, type CopilotResult, type ConversationSummary } from '../api/copilot'
 const props = defineProps<{ resumeId?: string; versionId?: string }>()
 const emit = defineEmits<{ proposal: [value: CopilotResult] }>()
 const info = ref<CopilotInfo | null>(null), current = ref<CopilotConversation | null>(null)
 const history = ref<ConversationSummary[]>([])
 const busy = ref(false), error = ref(''), message = ref('')
 const scoringRequests = ref(0), discussion = ref<HTMLElement | null>(null)
-const source = ref<'local' | 'module'>(props.resumeId ? 'module' : 'local')
+const source = ref<'local' | 'module'>('module')
 const resumeId = ref(props.resumeId ?? ''), versionId = ref(props.versionId ?? '')
 const title = ref('项目经历'), content = ref(''), facts = ref('')
 const confirmed = ref(false), consent = ref(false)
 const storageKey = 'ai-tools.copilot.conversation'
 const account = useAccountSession()
+const route = useRoute()
+const resumes = ref<ResumeSummary[]>([]), targetId = ref(''), savedTargetId = ref('')
+const chosenTarget = ref<JobTargetDetails | null>(null)
+const targetNeedsSave = computed(() => source.value === 'module' && targetId.value !== savedTargetId.value)
 watch(account.epoch, () => {
   current.value = null; message.value = ''; content.value = ''; facts.value = ''; consent.value = false; confirmed.value = false
   pendingMessage = null; error.value = ''; sessionStorage.removeItem(storageKey)
   history.value = []
+  resumes.value = []; targetId.value = ''; savedTargetId.value = ''; chosenTarget.value = null
 })
 let pendingMessage: { id: string; text: string } | null = null
 const processing = computed(() => busy.value || scoringRequests.value > 0 || ['CHATTING', 'ENDING'].includes(current.value?.state ?? ''))
@@ -38,8 +46,13 @@ async function restore() {
   await run(async () => {
     info.value = await openCopilotSession()
     history.value = await listConversations()
-    const id = current.value?.id ?? sessionStorage.getItem(storageKey)
-    if (id) current.value = await getConversation(id)
+    resumes.value = await listResumes()
+    const id = current.value?.id ?? (typeof route.query.conversationId === 'string' ? route.query.conversationId : sessionStorage.getItem(storageKey))
+    if (id) {
+      const value = await getConversation(id)
+      if (!props.resumeId || (value.base.resumeId === props.resumeId && value.base.versionId === props.versionId)) current.value = value
+    }
+    if (props.resumeId) await readResumeTarget()
   })
 }
 onMounted(restore)
@@ -53,9 +66,19 @@ function newConversation() {
   current.value = null; pendingMessage = null; message.value = ''; error.value = ''
   sessionStorage.removeItem(storageKey)
 }
+async function readResumeTarget() {
+  if (!resumeId.value) { savedTargetId.value = ''; return }
+  const value = await getResume(resumeId.value)
+  const version = value.versions.find(v => v.id === (props.versionId ?? value.currentVersionId))!
+  versionId.value = version.id; savedTargetId.value = version.snapshot.targetId
+  targetId.value = typeof route.query.targetId === 'string' ? route.query.targetId : savedTargetId.value
+}
+async function chooseResume() { await run(readResumeTarget) }
+function chooseTarget(value: JobTargetDetails | null) { chosenTarget.value = value; targetId.value = value?.target.targetId ?? '' }
 async function start() {
   await run(async () => {
-    const input: CopilotStart = { localConfirmed: confirmed.value, externalProcessingConsent: consent.value }
+    if (targetNeedsSave.value) throw new Error('请先在简历工作台保存所选公司岗位，再开启优化。')
+    const input: CopilotStart = { localConfirmed: confirmed.value, externalProcessingConsent: consent.value, ...(targetId.value ? { targetId: targetId.value } : {}) }
     if (source.value === 'module') { input.resumeId = resumeId.value.trim(); input.versionId = versionId.value.trim() }
     else {
       const rows = facts.value.split('\n').map(value => value.trim()).filter(Boolean)
@@ -90,6 +113,12 @@ async function end() {
     history.value = await listConversations()
   })
 }
+async function analyze() { if (!current.value) return; await run(async () => { current.value = await analyzeExperiences(current.value!.id) }) }
+function supplement(requirement: string, factIds: string[]) {
+  message.value = `针对岗位要求“${requirement}”，请从已确认经历 ${factIds.join('、')} 中补入当前简历遗漏的真实经历，保留单位和日期，不添加未经证实的技能或成果。`
+  void nextTick(() => discussion.value?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+}
+watch(() => current.value?.result, value => { if (value) emit('proposal', value) })
 async function clear() {
   if (!current.value) return
   await run(async () => {
@@ -118,7 +147,7 @@ function download() {
 
 <template>
   <section class="copilot">
-    <header><div><p class="eyebrow">RESUME COPILOT · 基础版</p><h2>先讨论，再生成修改候选</h2></div><RouterLink to="/ai-tools/photo">证件照工具 →</RouterLink></header>
+    <header><div><p class="eyebrow">RESUME COPILOT · 定向优化</p><h2>让真实经历，对应目标岗位</h2></div><RouterLink to="/ai-tools/photo">证件照工具 →</RouterLink></header>
     <p class="notice">登录账号内隔离 · <template v-if="info?.storageMode === 'MYSQL'">对话、评分与修改候选保存到 MySQL，保留 {{ info.retentionDays }} 天，重启后可从历史记录继续查看。</template><template v-else>当前为内存联调存储，记录保留 2 小时，重启后失效。</template>候选需交给简历工作台确认保存。</p>
     <p v-if="info && !info.configured" class="notice warning">DeepSeek API 密钥尚未配置。可以准备资料、开启会话；发送消息和生成候选会明确提示未配置。</p>
     <p v-else-if="info" class="provider">模型：{{ info.model }} · 服务端调用 DeepSeek</p>
@@ -131,7 +160,7 @@ function download() {
     </details>
     <div v-if="!current" class="setup">
       <h3>1. 准备当前简历与事实依据</h3>
-      <label>资料来源<select v-model="source" :disabled="busy"><option value="local">手动提供本地资料</option><option value="module">按 ID 从简历工作台读取</option></select></label>
+      <label v-if="!props.resumeId">资料来源<select v-model="source" :disabled="busy"><option value="module">选择已保存简历</option><option value="local">手动提供本地资料</option></select></label>
       <template v-if="source === 'local'">
         <p class="muted">手动资料由你自行核对，不代表已通过 B 的事实库确认。基础页面支持一个段落，接口支持多个段落。</p>
         <label>段落标题<input v-model="title" maxlength="100" :disabled="busy"></label>
@@ -141,15 +170,22 @@ function download() {
         <button type="button" class="secondary" :disabled="busy" @click="example">填入虚构联调样例</button>
       </template>
       <template v-else>
-        <p class="muted">依赖 A 的可信身份、B 的事实库和 D 的版本接口。接口未完成时会明确失败，不替换为示例数据。</p>
-        <label>简历 ID<input v-model="resumeId" :disabled="busy"></label><label>版本 ID<input v-model="versionId" :disabled="busy"></label>
+        <p class="muted">从账号读取已保存简历和确认经历，优化结果由工作台审核后保存。</p>
+        <label v-if="!props.resumeId">选择简历<select v-model="resumeId" :disabled="busy" @change="chooseResume"><option value="">请选择一份简历</option><option v-for="item in resumes" :key="item.id" :value="item.id">{{ item.name }}</option></select></label>
+        <p v-if="!props.resumeId && !resumes.length" class="muted">还没有已保存简历。<RouterLink to="/resumes?new=1">从经历库创建 →</RouterLink></p>
       </template>
+      <JobsTargetPicker :target-id="targetId" :disabled="busy" @select="chooseTarget" />
+      <p v-if="targetNeedsSave" class="notice">所选目标与当前简历不同。<RouterLink :to="{ path: '/resumes/editor', query: { id: resumeId, targetId } }">先在工作台保存此目标 →</RouterLink></p>
+      <p v-else-if="!targetId" class="muted">未指定目标时可进行通用润色；定向经历分析需要选择具体岗位或核对后的 JD。</p>
       <label class="check"><input v-model="consent" type="checkbox" :disabled="busy">允许将本轮简历、事实资料和消息发送至 DeepSeek 处理</label>
-      <button class="primary" :disabled="busy || !consent || (source === 'local' && !confirmed)" @click="start">{{ busy ? '正在开启…' : '开启本轮讨论' }}</button>
+      <button class="primary" :disabled="busy || !consent || targetNeedsSave || (source === 'local' ? !confirmed : !resumeId)" @click="start">{{ busy ? '正在开启…' : '开启定向优化' }}</button>
     </div>
     <template v-else>
       <div class="session-bar"><span>{{ statusLabel }} · {{ current.source === 'LOCAL_USER_SUPPLIED' ? '手动核对资料' : '模块快照' }}</span><div><button class="secondary" :disabled="busy" @click="restore">刷新状态</button><button class="secondary" :disabled="processing" @click="clear">删除本轮记录</button></div></div>
       <details><summary>本轮基准简历 · {{ current.base.revision }}</summary><article v-for="section in current.base.sections" :key="section.sectionId"><h4>{{ section.title }}</h4><p class="text">{{ section.content }}</p></article></details>
+      <section v-if="current.target" class="target-analysis"><p class="eyebrow">目标公司与岗位</p><h3>{{ current.target.company || '公司未说明' }} · {{ current.target.target.title }}</h3><p class="muted">按当前岗位要求分析已确认经历，不推断公司隐藏偏好。</p><button class="primary" :disabled="processing || current.state !== 'OPEN'" @click="analyze">{{ current.analysis ? '查看经历分析' : '分析可补充的经历' }}</button>
+        <article v-for="(gap, index) in current.analysis?.gaps" :key="index" class="gap"><span :class="['gap-status', gap.status]">{{ { COVERED: '简历已覆盖', AVAILABLE: '经历库可补入', MISSING: '需要补充事实' }[gap.status] }}</span><h4>{{ gap.requirement }}</h4><p>{{ gap.reason }}</p><p v-if="gap.question">{{ gap.question }}</p><button v-if="gap.status === 'AVAILABLE'" class="secondary" :disabled="!canSend" @click="supplement(gap.requirement, gap.factIds)">带入讨论，生成补入候选</button><RouterLink v-if="gap.status === 'MISSING'" to="/profile">去经历库补充并确认 →</RouterLink></article>
+      </section>
       <ResumeScorePanel :key="current.id" :conversation="current" :configured="info?.configured" :disabled="busy || ['CHATTING', 'ENDING'].includes(current.state)" @busy="scoringRequests = Math.max(0, scoringRequests + ($event ? 1 : -1))" @optimize="acceptSuggestion" />
       <h3 ref="discussion">2. 讨论修改需求</h3>
       <p v-if="current.scoreOrigin" class="notice">已带入评分建议（{{ current.scoreOrigin.sectionId }}）。下面第一条消息是你选中的优化需求；可以继续讨论，也可结束生成候选，仍会进行事实校验。</p>
@@ -166,7 +202,8 @@ function download() {
         <ul class="checks"><li v-for="check in result.checks" :key="check.sectionId">{{ check.sectionId }} · {{ check.status === 'SUPPORTED' ? '一致' : '未通过' }}：{{ check.reason }}<small>事实引用：{{ check.factIds.join('、') || '无有效引用' }}</small><blockquote v-for="(evidence, index) in check.evidence" :key="index">{{ evidence.factId }}：“{{ evidence.quote }}”</blockquote></li></ul>
         <ul v-if="result.proposal.conflicts.length" class="error"><li v-for="item in result.proposal.conflicts" :key="item">{{ item }}</li></ul>
         <div v-if="result.proposal.candidate" class="comparisons"><article v-for="section in result.proposal.candidate.sections" :key="section.sectionId"><h4>{{ section.title }}</h4><div class="comparison"><div><strong>修改前</strong><p class="text">{{ current.base.sections.find(item => item.sectionId === section.sectionId)?.content }}</p></div><div><strong>候选内容</strong><p class="text">{{ section.content }}</p></div></div></article></div>
-        <button v-if="result.status === 'READY'" class="primary" @click="download">下载候选 JSON，交给工作台确认</button>
+        <RouterLink v-if="result.status === 'READY' && current.source === 'MODULE_SNAPSHOT' && !props.resumeId" :to="{ path: '/resumes/editor', query: { id: current.base.resumeId, conversationId: current.id } }">前往工作台审核并保存 →</RouterLink>
+        <button v-if="result.status === 'READY' && current.source === 'LOCAL_USER_SUPPLIED'" class="secondary" @click="download">下载手动资料候选 JSON</button>
         <p class="muted">任务 {{ result.proposal.taskId }} · 基准版本 {{ result.proposal.baseVersionId }}。尚未保存为正式简历；一致性校验不能证明现实经历真实发生。</p>
       </section>
     </template>
@@ -175,6 +212,7 @@ function download() {
 
 <style scoped>
 .copilot { max-width: 1000px; margin: 24px auto; padding: 28px; border: 1px solid #dbe6df; border-radius: 20px; background: #fff; color: #213f32; }
+.target-analysis{border:1px solid #dbe6df;padding:18px;border-radius:12px;background:#f8fbf8;margin:20px 0}.target-analysis h3{margin:6px 0}.gap{border-top:1px solid #dce6df;padding:18px 0;font-size:13px;line-height:1.8}.gap h4{margin:8px 0}.gap-status{display:inline-block;border-radius:4px;padding:3px 8px;font-size:11px;background:#e8f2eb;color:#3b7350}.gap-status.MISSING{background:#fff0d6;color:#8a6a35}.gap-status.AVAILABLE{background:#e7f0fa;color:#426b95}
 header, .session-bar, .actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .eyebrow { font-size: 11px; letter-spacing: 1.8px; color: #597d6a; } h2 { margin: 6px 0 12px; font-size: 26px; } h3 { margin-top: 28px; } h4 { margin-bottom: 8px; }
 .notice { background: #f0f6f2; padding: 14px; border-radius: 10px; font-size: 14px; line-height: 1.7; }.warning { background: #fff6e4; color: #795a20; }.muted, small, .provider { color: #66786e; font-size: 13px; line-height: 1.7; }

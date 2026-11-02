@@ -70,6 +70,7 @@ public class JobsBusinessController {
     @PostMapping("/jd-analyses/{id}/confirm") public ApiResponse<?> confirmJd(@PathVariable String id, @RequestBody Edit<Posting> edit) { return ApiResponse.ok(jd.confirm(id, edit.baseRevision(), edit.value())); }
     @PostMapping("/target-snapshots") public ApiResponse<?> select(@RequestBody Selection input) { return ApiResponse.ok(jobs.select(input.sourceType(), input.sourceId(), input.sourceRevision())); }
     @GetMapping("/target-snapshots/{id}") public ApiResponse<?> snapshot(@PathVariable String id) { return ApiResponse.ok(jobs.snapshot(id)); }
+    @GetMapping("/target-snapshots/{id}/details") public ApiResponse<?> targetDetails(@PathVariable String id) { return ApiResponse.ok(jobs.getTargetDetails(id)); }
     @GetMapping("/profile-revision") public ApiResponse<?> profileRevision() { return ApiResponse.ok(Map.of("revision", jobs.profileRevision())); }
     @GetMapping("/profile-readiness") public ApiResponse<?> profileReadiness() { return ApiResponse.ok(jobs.profileReadiness()); }
     @PostMapping("/matches") public ApiResponse<?> match(@RequestBody MatchInput input) { return ApiResponse.ok(jobs.match(input.snapshotId(), input.expectedProfileRevision())); }

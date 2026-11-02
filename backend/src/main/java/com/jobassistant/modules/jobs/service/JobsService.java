@@ -3,6 +3,7 @@ package com.jobassistant.modules.jobs.service;
 import org.springframework.stereotype.Service;
 import com.jobassistant.modules.jobs.api.JobsApi;
 import com.jobassistant.modules.jobs.api.JobTarget;
+import com.jobassistant.modules.jobs.api.JobTargetDetails;
 import com.jobassistant.modules.jobs.domain.*;
 import com.jobassistant.modules.jobs.domain.JobModels.*;
 import com.jobassistant.modules.profile.api.ProfileApi;
@@ -29,6 +30,12 @@ public class JobsService implements JobsApi {
         return new JobTarget(snapshot.id(), Long.toString(snapshot.revision()), target.title(), snapshot.value().sourceType(),
                 target.requirements().stream().filter(r -> r.group() == Requirement.Group.CORE).map(Requirement::label).toList(),
                 target.requirements().stream().filter(r -> r.group() == Requirement.Group.BONUS).map(Requirement::label).toList());
+    }
+    @Override
+    public JobTargetDetails getTargetDetails(String targetId) {
+        var value = snapshot(targetId).value().target();
+        return new JobTargetDetails(getTarget(targetId), value.company(), value.responsibilities(),
+                value.rawJd(), value.sourceUrl(), value.sourceEvidence() == null ? null : value.sourceEvidence().retrievedAt());
     }
     public Resource<Snapshot> select(String sourceType, String sourceId, long revision) {
         String owner = access.owner();

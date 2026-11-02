@@ -39,6 +39,8 @@ public class CopilotController {
     public ApiResponse<Conversation> message(HttpServletRequest request, @PathVariable String id, @RequestBody Message message) { return ApiResponse.ok(chat.message(owner(request), id, message)); }
     @PostMapping("/conversations/{id}/end")
     public ApiResponse<Conversation> finish(HttpServletRequest request, @PathVariable String id) { return ApiResponse.ok(chat.finish(owner(request), id)); }
+    @PostMapping("/conversations/{id}/analysis")
+    public ApiResponse<Conversation> analyze(HttpServletRequest request, @PathVariable String id) { return ApiResponse.ok(chat.analyze(owner(request), id)); }
     @GetMapping("/proposals/{taskId}")
     public ApiResponse<ChangeProposal> proposal(HttpServletRequest request, @PathVariable String taskId) { return ApiResponse.ok(chat.proposal(owner(request), taskId)); }
     @DeleteMapping("/conversations/{id}")

@@ -1,3 +1,5 @@
 export { jobsRoutes } from './routes'
 export * from './api/types'
 export { getModuleStatus } from './api/client'
+export { default as JobsTargetPicker } from './components/JobsTargetPicker.vue'
+export { getTargetDetails } from './api/business'

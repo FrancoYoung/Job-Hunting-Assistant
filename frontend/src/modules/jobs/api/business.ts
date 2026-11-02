@@ -39,6 +39,7 @@ export const getJd = (id: string) => request<Resource<Draft>>(`${root}/jd-analys
 export const parseJd = (draft: Resource<Draft>) => write<Resource<Draft>>(`/jd-analyses/${encode(draft.id)}/parse`, 'POST', { baseRevision: draft.revision })
 export const confirmJd = (draft: Resource<Draft>, value: Posting) => write<Resource<Draft>>(`/jd-analyses/${encode(draft.id)}/confirm`, 'POST', { baseRevision: draft.revision, value })
 export const selectTarget = (sourceType: string, sourceId: string, sourceRevision: number) => write<Resource<Snapshot>>('/target-snapshots', 'POST', { sourceType, sourceId, sourceRevision })
+export const getTargetDetails = (id: string) => request<import('./types').JobTargetDetails>(`${root}/target-snapshots/${encode(id)}/details`)
 export const profileRevision = () => request<{ revision: string }>(root + '/profile-revision')
 export const matchTarget = (snapshotId: string, expectedProfileRevision: string) => write<Resource<Assessment>>('/matches', 'POST', { snapshotId, expectedProfileRevision })
 export async function analyzeTarget(sourceType: string, sourceId: string, sourceRevision: number) {

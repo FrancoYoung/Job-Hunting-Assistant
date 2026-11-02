@@ -9,7 +9,11 @@ import java.util.List;
 public final class CopilotModels {
     private CopilotModels() { }
     public record Start(String resumeId, String versionId, ResumeSnapshot localResume,
-                        ProfileSnapshot localFacts, Boolean localConfirmed, Boolean externalProcessingConsent) { }
+                        ProfileSnapshot localFacts, Boolean localConfirmed, Boolean externalProcessingConsent, String targetId) {
+        public Start(String resumeId, String versionId, ResumeSnapshot localResume, ProfileSnapshot localFacts, Boolean localConfirmed, Boolean externalProcessingConsent) {
+            this(resumeId, versionId, localResume, localFacts, localConfirmed, externalProcessingConsent, null);
+        }
+    }
     public record Message(String requestId, String content) { }
     public record Turn(String role, String content) { }
     public record ConversationSummary(String id, String state, String source, Instant createdAt, Instant expiresAt, String title) { }
@@ -17,7 +21,10 @@ public final class CopilotModels {
     public record Check(String sectionId, String status, List<String> factIds, String reason, List<Evidence> evidence) { }
     public record Result(String status, String source, List<String> requirements,
                          List<Check> checks, ChangeProposal proposal) { }
+    public record Gap(String requirement, String status, List<String> factIds, String reason, String question) { }
+    public record Analysis(List<Gap> gaps) { }
     public record Conversation(String id, String state, String source, Instant expiresAt,
                                ResumeSnapshot base, List<Turn> messages, String taskId,
-                               Result result, String errorCode, String errorMessage, ScoreModels.Origin scoreOrigin) { }
+                               Result result, String errorCode, String errorMessage, ScoreModels.Origin scoreOrigin,
+                               com.jobassistant.modules.jobs.api.JobTargetDetails target, Analysis analysis) { }
 }

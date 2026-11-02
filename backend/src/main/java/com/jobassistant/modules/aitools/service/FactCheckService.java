@@ -59,7 +59,7 @@ public class FactCheckService {
                 else { ids.add(id); evidence.add(new Evidence(id, quote)); }
             }
             if (ids.isEmpty()) errors.add("缺少可核对的事实原文引用");
-            var added = atoms(section.content()); added.removeAll(atoms(evidenceText.toString()));
+            var added = atoms(section.title() + "\n" + section.organization() + "\n" + section.startDate() + "\n" + section.endDate() + "\n" + section.content()); added.removeAll(atoms(evidenceText.toString()));
             if (!added.isEmpty()) errors.add("事实未支持的技能、名称或数字：" + String.join("、", added));
             if ("UNSUPPORTED".equals(status)) errors.add(reason);
             checks.add(new Check(section.sectionId(), errors.isEmpty() ? "SUPPORTED" : "UNSUPPORTED",

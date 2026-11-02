@@ -15,6 +15,9 @@ jobs:
       - name: Check Windows process lifecycle guards
         shell: powershell
         run: ./scripts/tests/dev-processes.test.ps1
+      - name: Check development environment loading
+        shell: powershell
+        run: ./scripts/tests/dev-environment.test.ps1
   frontend-and-ownership:
     runs-on: ubuntu-latest
     steps:

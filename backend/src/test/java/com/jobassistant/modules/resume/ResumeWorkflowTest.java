@@ -1,0 +1,103 @@
+package com.jobassistant.modules.resume;
+
+import com.jobassistant.modules.account.api.*;
+import com.jobassistant.modules.resume.api.*;
+import com.jobassistant.modules.resume.api.ResumeModels.*;
+import com.jobassistant.modules.resume.repository.*;
+import com.jobassistant.modules.resume.service.*;
+import com.jobassistant.modules.profile.api.*;
+import com.jobassistant.modules.jobs.api.*;
+import com.jobassistant.modules.aitools.api.*;
+import org.junit.jupiter.api.*;
+import tools.jackson.databind.ObjectMapper;
+import java.util.*;
+import java.util.function.Supplier;
+import static org.mockito.Mockito.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.assertj.core.api.Assertions.*;
+
+class ResumeWorkflowTest {
+    final ResumeAccess access = mock(ResumeAccess.class);
+    final ProfileApi profiles = mock(ProfileApi.class);
+    final JobsApi jobs = mock(JobsApi.class);
+    final AiToolsApi ai = mock(AiToolsApi.class);
+    final ResumeStore store = new MemoryResumeStore();
+    final ResumeService resumes = new ResumeService(store, access, profiles, jobs, new ObjectMapper(), new ResumeGenerationService());
+    final ResumeVersionService versions = new ResumeVersionService(resumes, ai, profiles);
+    final Design design = new Design("campus", 1, "#24594b", 11, 1.6, 18);
+    ProfileDocument.Experience fact(String id, String title) { return new ProfileDocument.Experience(id, ProfileDocument.Module.PROJECT, "", title, "课程项目", "2025-01", "2025-06", "负责页面开发与接口联调。", true, ProfileDocument.Mastery.UNSPECIFIED, new ProfileDocument.Source(ProfileDocument.Origin.MANUAL, "负责页面开发与接口联调。")); }
+    @BeforeEach void setup() {
+        when(access.owner()).thenReturn("alice");
+        doAnswer(call -> ((Supplier<?>)call.getArgument(1)).get()).when(access).write(eq("alice"), any());
+        when(profiles.getConfirmedDetails("alice")).thenReturn(new ConfirmedProfile("p", "1", new ProfileDocument.Basics("测试同学", "", "test@example.test", "上海", true), List.of(fact("f1", "课程开发"), fact("f2", "接口联调")), ProfileDocument.empty().preferences(), new ProfileCheck(false, List.of())));
+        when(profiles.getConfirmedSnapshot("alice")).thenReturn(new ProfileSnapshot("p", "1", List.of(new ProfileSnapshot.Fact("f1", "PROJECT", "负责页面开发与接口联调。", true), new ProfileSnapshot.Fact("f2", "PROJECT", "负责页面开发与接口联调。", true))));
+        when(jobs.getTarget("target")).thenReturn(new JobTarget("target", "1", "前端实习", "RECRUITMENT", List.of("页面开发"), List.of()));
+        when(ai.validateFacts(any(), anyList())).thenAnswer(call -> ((List<ResumeSnapshot.Section>)call.getArgument(1)).stream().map(s -> new CopilotModels.Check(s.sectionId(), "SUPPORTED", s.factIds(), "原文支持", List.of())).toList());
+    }
+    Create input(String requestId) { return new Create("测试简历", "target", List.of("f1"), "zh-CN", design, requestId); }
+    ResumeSnapshot snapshot(View v) { return resumes.getSnapshot(v.id(), v.currentVersionId()); }
+    Save save(View v, ResumeSnapshot s) { var version = v.versions().stream().filter(x -> x.id().equals(v.currentVersionId())).findFirst().orElseThrow(); return new Save(v.revision(), v.name(), s, version.contact(), version.design()); }
+    ChangeProposal proposal(View v) {
+        var s = snapshot(v); var old = s.sections().getFirst();
+        var updated = new ResumeSnapshot.Section(old.sectionId(), old.title(), "承担页面开发与接口联调工作。", old.factIds(), old.kind(), old.organization(), old.startDate(), old.endDate());
+        var added = new ResumeSnapshot.Section("added", "接口联调", "负责页面开发与接口联调。", List.of("f2"), "PROJECT", "课程项目", "2025-01", "2025-06");
+        var candidate = new ResumeSnapshot(s.resumeId(), s.versionId(), s.revision(), s.language(), s.targetId(), s.targetRevision(), s.profileRevision(), List.of(updated, added));
+        var p = new ChangeProposal("task", s.versionId(), s.revision(), candidate, List.of("补入经历"), List.of()); when(ai.getProposal("task")).thenReturn(p); return p;
+    }
+    @Test void createIsIdempotentAndDoesNotInventOrShareFacts() {
+        var v = resumes.create(input("request")); assertThat(resumes.create(input("request"))).isEqualTo(v);
+        assertThat(snapshot(v).sections().getFirst().content()).isEqualTo(fact("f1", "课程开发").originalText());
+        assertThat(snapshot(v).sections().getFirst().organization()).isEqualTo("课程项目");
+        assertThatThrownBy(() -> resumes.create(new Create("其他内容", "target", List.of("f1"), "zh-CN", design, "request"))).isInstanceOf(ResumeException.class);
+        assertThatThrownBy(() -> resumes.create(new Create("错误引用", "target", List.of("unknown"), "zh-CN", design, "unknown"))).isInstanceOf(ResumeException.class);
+        when(access.owner()).thenReturn("bob"); assertThat(resumes.list()).isEmpty();
+        assertThatThrownBy(() -> resumes.get(v.id())).isInstanceOf(ResumeException.class);
+        verifyNoInteractions(ai);
+    }
+    @Test void partialAdoptionRevalidatesSelectionAndRetryCreatesOnlyOneVersion() {
+        var v = resumes.create(input("request")); var p = proposal(v);
+        var accepted = versions.confirm(v.id(), new Confirm(v.revision(), "task", List.of("added")));
+        assertThat(accepted.versions()).hasSize(2); assertThat(snapshot(accepted).sections()).hasSize(2);
+        assertThat(snapshot(accepted).sections().getFirst().content()).isEqualTo(snapshot(v).sections().getFirst().content());
+        assertThat(versions.confirm(v.id(), new Confirm(v.revision(), "task", List.of("added")))).isEqualTo(accepted);
+        assertThatThrownBy(() -> versions.confirm(v.id(), new Confirm(v.revision(), "task", List.of(p.candidate().sections().getFirst().sectionId())))).isInstanceOf(ResumeException.class);
+        verify(ai, times(1)).validateFacts(any(), argThat(sections -> sections.size() == 1 && sections.getFirst().sectionId().equals("added")));
+    }
+    @Test void unsupportedPartialResultNeverWritesAFormalVersion() {
+        var v = resumes.create(input("request")); proposal(v);
+        when(ai.validateFacts(any(), anyList())).thenReturn(List.of(new CopilotModels.Check("added", "UNSUPPORTED", List.of(), "证据不足", List.of())));
+        assertThatThrownBy(() -> versions.confirm(v.id(), new Confirm(v.revision(), "task", List.of("added")))).isInstanceOfSatisfying(ResumeException.class, e -> assertThat(e.code).isEqualTo("RESUME_FACT_CHECK_FAILED"));
+        assertThat(resumes.get(v.id())).isEqualTo(v);
+    }
+    @Test void editDuringSlowValidationCannotBeOverwritten() {
+        var v = resumes.create(input("request")); proposal(v); var before = snapshot(v);
+        when(ai.validateFacts(any(), anyList())).thenAnswer(call -> {
+            resumes.save(v.id(), save(v, before));
+            return List.of(new CopilotModels.Check("added", "SUPPORTED", List.of("f2"), "支持", List.of()));
+        });
+        assertThatThrownBy(() -> versions.confirm(v.id(), new Confirm(v.revision(), "task", List.of("added")))).isInstanceOf(ResumeException.class);
+        var after = resumes.get(v.id()); assertThat(after.versions()).hasSize(1); assertThat(snapshot(after).revision()).isNotEqualTo(before.revision());
+    }
+    @Test void changedFactsOrTargetBlockPublication() {
+        var v = resumes.create(input("request")); proposal(v);
+        when(profiles.getConfirmedSnapshot("alice")).thenReturn(new ProfileSnapshot("p", "2", List.of()));
+        assertThatThrownBy(() -> versions.confirm(v.id(), new Confirm(v.revision(), "task", List.of("added")))).isInstanceOf(ResumeException.class);
+        assertThat(resumes.get(v.id()).versions()).hasSize(1);
+    }
+    @Test void restoreRetainsOriginalAndDesignAndCopyIsIndependent() {
+        var v = resumes.create(input("request")); var p = proposal(v);
+        var accepted = versions.confirm(v.id(), new Confirm(v.revision(), "task", List.of("added")));
+        var restored = resumes.restore(v.id(), new Restore(accepted.revision(), v.currentVersionId(), "restore"));
+        assertThat(restored.versions()).hasSize(3); assertThat(snapshot(restored).sections()).hasSize(1);
+        assertThat(restored.versions().getLast().design()).isEqualTo(design);
+        assertThat(resumes.restore(v.id(), new Restore(accepted.revision(), v.currentVersionId(), "restore"))).isEqualTo(restored);
+        var copy = resumes.copy(v.id(), new Copy(restored.revision(), "copy")); assertThat(copy.id()).isNotEqualTo(v.id());
+        resumes.delete(copy.id(), copy.revision()); assertThat(resumes.get(v.id())).isEqualTo(restored);
+    }
+    @Test void invalidStylesAndEmptyBodiesFailBeforeWrites() {
+        assertThatThrownBy(() -> resumes.create(new Create("测试", "target", List.of("f1"), "zh-CN", new Design("minimal", 1, "url(x)", 11, 1.6, 18), "request"))).isInstanceOf(ResumeException.class);
+        var v = resumes.create(input("request")); var s = snapshot(v);
+        assertThatThrownBy(() -> resumes.save(v.id(), save(v, new ResumeSnapshot(s.resumeId(), s.versionId(), s.revision(), s.language(), s.targetId(), s.targetRevision(), s.profileRevision(), List.of())))).isInstanceOf(ResumeException.class);
+        assertThat(resumes.get(v.id())).isEqualTo(v);
+    }
+}

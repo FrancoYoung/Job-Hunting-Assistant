@@ -42,6 +42,9 @@ $record = [pscustomobject]@{
     ExecutablePath = 'C:\jdk\bin\java.exe'; CommandLine = $script:mockCommand
 }
 Assert-True ($null -ne (Get-OwnedDevProcess $record)) 'Matching PID time executable and checkout are recognized'
+$script:mockProcess.StartTime = $null
+Assert-True ($null -eq (Get-OwnedDevProcess $record)) 'An exiting process with missing metadata is safely treated as stopped'
+$script:mockProcess.StartTime = $script:mockTime
 $record.StartTimeTicks = '1'
 Stop-OwnedDevProcesses @($record)
 Assert-True (-not $script:killCalled) 'Reused PID is never killed'

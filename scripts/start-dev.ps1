@@ -1,6 +1,6 @@
 param(
     [ValidateSet('local', 'mysql')]
-    [string]$Profile = 'local',
+    [string]$Profile,
     [ValidateRange(5, 600)]
     [int]$TimeoutSeconds = 120
 )
@@ -10,8 +10,12 @@ $operationLock = $null
 $started = @()
 $oldJavaHome = $env:JAVA_HOME
 $state = $null
+$loadedEnvironment = @{}
 
 try {
+    $loadedEnvironment = Import-DevEnvironment (Join-Path $devRepoRoot '.env')
+    $Profile = Resolve-DevProfile $Profile
+    Write-Host "Starting profile: $Profile"
     $operationLock = Enter-DevLock
     $previous = Read-DevState
     if ($previous) {
@@ -112,6 +116,7 @@ try {
     Write-Error $reason -ErrorAction Continue
     exit 1
 } finally {
+    Restore-DevEnvironment $loadedEnvironment
     $env:JAVA_HOME = $oldJavaHome
     if ($operationLock) { $operationLock.Dispose() }
 }

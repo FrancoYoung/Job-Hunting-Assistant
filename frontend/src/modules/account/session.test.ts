@@ -21,6 +21,16 @@ async function createSession(fetchMock: ReturnType<typeof vi.fn>) {
 }
 
 describe('account session', () => {
+  it('explains unavailable account persistence without exposing the internal English error', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(csrf()).mockResolvedValueOnce(new Response(JSON.stringify({
+      code: 'NOT_IMPLEMENTED', message: 'guest identity persistence (start with the mysql profile) business feature is not implemented yet', data: null,
+    }), { status: 501, headers: { 'Content-Type': 'application/json' } }))
+    const { session } = await createSession(fetchMock)
+    await session.initialize()
+    expect(session.status.value).toBe('ERROR')
+    expect(session.error.value?.message).toContain('MySQL')
+    expect(session.error.value?.message).not.toContain('business feature')
+  })
   it('recognizes a server-confirmed guest without exposing a guest identifier', async () => {
     const fetchMock = vi.fn().mockResolvedValueOnce(csrf()).mockResolvedValueOnce(response({ kind: 'GUEST', user: null, guestAvailable: true }))
     const { session } = await createSession(fetchMock)

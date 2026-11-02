@@ -51,6 +51,9 @@ async function getCsrfToken(): Promise<CsrfToken> {
 }
 
 function asApiError(cause: unknown): ApiError {
+  if (cause instanceof ApiError && cause.status === 501 && cause.code === 'NOT_IMPLEMENTED') {
+    return new ApiError(501, cause.code, '当前后端未启用账号数据库。请使用 MySQL 模式启动后，点击“重新连接”。', cause.data)
+  }
   return cause instanceof ApiError ? cause : new ApiError(0, 'REQUEST_FAILED', '请求未完成，请重试。')
 }
 

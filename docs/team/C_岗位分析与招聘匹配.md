@@ -97,6 +97,7 @@
 | 文件 | 职责 |
 |---|---|
 | `backend/src/main/java/com/jobassistant/modules/jobs/api/JobTarget.java` | 跨模块数据契约，字段变更需通知调用方 |
+| `backend/src/main/java/com/jobassistant/modules/jobs/api/JobTargetDetails.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/jobs/api/JobsApi.java` | 本模块公开 Java 接口，业务实现尚未完成 |
 | `backend/src/main/java/com/jobassistant/modules/jobs/api/JobsDataLifecycleApi.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/jobs/domain/CampusCollectionModels.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
@@ -160,6 +161,7 @@
 | `frontend/src/modules/jobs/components/JobBrowser.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/jobs/components/JobsAvailabilityNotice.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/jobs/components/JobsNavigation.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/jobs/components/JobsTargetPicker.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/jobs/components/MatchResultPanel.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/jobs/components/MatchResultPanel.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/jobs/components/PostingEditor.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
