@@ -1,82 +1,98 @@
 <script setup lang="ts">
-import { ref, nextTick } from 'vue'
-import { RouterLink } from 'vue-router'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { RouterLink, useRoute } from 'vue-router'
+import { useAccountSession } from '@/modules/account'
+import { getTargetDetails, type JobTargetDetails } from '@/modules/jobs'
 import ProfileLayout from '../components/ProfileLayout.vue'
 import DraftActions from '../components/DraftActions.vue'
 import ServerGuestDraft from '../components/ServerGuestDraft.vue'
+import ExperienceEditor from '../components/ExperienceEditor.vue'
 import { useProfileDraft } from '../composables/useProfileDraft'
 import { moduleLabels, newExperience } from '../domain/profile'
-import type { ExperienceModule } from '../api/types'
-const { state, completeness, touch } = useProfileDraft()
-const module = ref<ExperienceModule>('PROJECT')
-const removing = ref<string | null>(null)
-const serverDraftBusy = ref(false)
+import { filterExperiences, usableExperience, type LibraryFilter, type ReviewFilter } from '../domain/library'
+import type { Experience, ExperienceModule } from '../api/types'
+const { state, completeness, touch } = useProfileDraft(), account = useAccountSession()
+const route = useRoute(), target = ref<JobTargetDetails | null>(null), targetError = ref('')
+let targetRequest = 0
+const resumeLocation = computed(() => ({ path: '/resumes', query: { new: '1', ...(target.value ? { targetId: target.value.target.targetId } : {}) } }))
+const importLocation = computed(() => ({ path: '/profile/import', query: typeof route.query.targetId === 'string' ? { targetId: route.query.targetId } : {} }))
+watch(() => [route.query.targetId, account.epoch.value], async () => {
+  const run = ++targetRequest; target.value = null; targetError.value = ''
+  if (typeof route.query.targetId !== 'string') return
+  try { const value = await getTargetDetails(route.query.targetId); if (run === targetRequest) target.value = value }
+  catch { if (run === targetRequest) targetError.value = '此前选择的目标暂不可用，请重新选择岗位。' }
+}, { immediate: true })
+onBeforeUnmount(() => { targetRequest++ })
+const category = ref<LibraryFilter>('ALL'), review = ref<ReviewFilter>('ALL'), query = ref('')
+const editing = ref<Experience | null>(null), isNew = ref(false), removing = ref<Experience | null>(null)
+const editorTrigger = ref<HTMLElement | null>(null), serverDraftBusy = ref(false), expanded = ref<string[]>([])
+const basicOpen = ref(false)
+const draftActions = ref<InstanceType<typeof DraftActions> | null>(null)
+function readAccount() { saveLocation(); void draftActions.value?.readAccount() }
+const ready = computed(() => state.document.experiences.filter(usableExperience).length)
+const pending = computed(() => state.document.experiences.filter(e => !e.confirmed).length)
+const visible = computed(() => filterExperiences(state.document.experiences, query.value, category.value, review.value))
+const categories = computed(() => Object.entries(moduleLabels).map(([key, label]) => ({ key: key as ExperienceModule, label, count: state.document.experiences.filter(e => e.module === key).length })))
+const progress = computed(() => Math.round((5 - completeness.value.missing.length) / 5 * 100))
+const preferred = ['EDUCATION', 'PROJECT', 'INTERNSHIP', 'SKILL', 'CAMPUS', 'COMPETITION'] as ExperienceModule[]
 function editBasic() { state.document.basics.confirmed = false; touch() }
-async function add() {
+function open(entry: Experience, creating = false) { editorTrigger.value = document.activeElement as HTMLElement; isNew.value = creating; editing.value = JSON.parse(JSON.stringify(entry)) }
+function add(module: ExperienceModule = 'PROJECT') {
   if (state.document.experiences.length >= 200) { state.error = '最多保存 200 条经历。'; return }
-  const entry = newExperience(module.value); state.document.experiences.push(entry); touch()
-  await nextTick(); document.getElementById(`entry-${entry.factId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-  document.getElementById(`title-${entry.factId}`)?.focus()
+  open(newExperience(module), true)
 }
-function remove(id: string) { state.document.experiences = state.document.experiences.filter(e => e.factId !== id); removing.value = null; touch() }
+function closeEditor() { editing.value = null; void nextTick(() => editorTrigger.value?.focus()) }
+function complete(entry: Experience) {
+  const index = state.document.experiences.findIndex(e => e.factId === entry.factId)
+  if (index < 0) state.document.experiences.push(entry); else state.document.experiences[index] = entry
+  touch(); category.value = 'ALL'; review.value = 'ALL'; query.value = ''; closeEditor()
+}
+function remove() { if (!removing.value) return; state.document.experiences = state.document.experiences.filter(e => e.factId !== removing.value!.factId); removing.value = null; touch() }
+function toggle(id: string) { expanded.value = expanded.value.includes(id) ? expanded.value.filter(v => v !== id) : [...expanded.value, id] }
 function locate(field: string) {
-  const target = ['contact', 'basics'].includes(field) ? 'basics' : 'experiences'
-  document.getElementById(target)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  document.getElementById(target)?.querySelector<HTMLElement>('input,select,button')?.focus()
+  if (field === 'basics' || field === 'contact') { basicOpen.value = true; void nextTick(() => document.getElementById('basics')?.querySelector('input')?.focus()) }
+  else add(field === 'education' ? 'EDUCATION' : 'PROJECT')
 }
+function saveLocation() { document.getElementById('profile-save')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); document.getElementById('profile-save')?.querySelector('button')?.focus({ preventScroll: true }) }
 </script>
 <template>
-  <ProfileLayout title="个人经历库" description="把真实经历整理成可核对的事实。没有实习经历，也可以从课程项目开始。" :pending-content="serverDraftBusy">
-    <p class="note">有现成简历？<RouterLink to="/profile/import">导入文字并核对</RouterLink>。也可以直接填写下方表单。修改已确认内容后，需要重新确认。</p>
-    <section class="card" aria-labelledby="check-title">
-      <h2 id="check-title">资料完整性 <span class="small">{{ completeness.complete ? '必填类别已齐全' : `还需补充 ${completeness.missing.length} 项` }}</span></h2>
-      <p v-if="completeness.complete" class="success">已确认基本信息、联系方式、教育、求职方向和展示经历。</p>
-      <ul v-else><li v-for="item in completeness.missing" :key="item.field">
-        <RouterLink v-if="item.field === 'preferences'" to="/profile/preferences">{{ item.message }}</RouterLink>
-        <button v-else type="button" class="locate-button" @click="locate(item.field)">{{ item.message }}</button>
-      </li></ul>
+  <ProfileLayout title="个人经历库" description="把做过的事存下来，申请不同岗位时，随时挑选、组合成简历。" :pending-content="serverDraftBusy || !!editing">
+    <template #actions><button type="button" class="secondary-button" @click="saveLocation">{{ state.dirty ? '有修改待保存' : '保存与备份' }}</button><button type="button" class="primary-button" :disabled="state.busy" @click="add()">＋ 添加经历</button></template>
+    <nav class="journey" aria-label="从经历到简历的步骤"><div class="current"><span>1</span><div><strong>整理经历</strong><small>你的简历素材库</small></div></div><i aria-hidden="true">→</i><RouterLink to="/jobs"><span>2</span><div><strong>选择目标岗位</strong><small>发现适合的机会</small></div></RouterLink><i aria-hidden="true">→</i><RouterLink :to="resumeLocation"><span>3</span><div><strong>生成简历</strong><small>选择经历与模板</small></div></RouterLink><i aria-hidden="true">→</i><RouterLink to="/ai-tools"><span>4</span><div><strong>AI 定向优化</strong><small>优化后审核保存</small></div></RouterLink></nav>
+    <section class="start-options" aria-label="选择开始方式">
+      <RouterLink :to="importLocation" class="start-card import-start"><span class="start-icon" aria-hidden="true">↥</span><div><small>已经有简历</small><h2>导入简历，快速建立经历库</h2><p>上传 PDF 或粘贴文字，提取后由你核对。</p></div><span aria-hidden="true">↗</span></RouterLink>
+      <div class="start-card"><span class="start-icon pale" aria-hidden="true">＋</span><div><small>还没有简历</small><h2>从一段经历开始记录</h2><p>课程项目、社团活动也值得写进简历。</p></div><button type="button" class="text-button" @click="add('EDUCATION')">开始填写 →</button></div>
     </section>
-    <form id="basics" class="card" @submit.prevent>
-      <h2>基本信息与联系方式</h2>
-      <div class="grid">
-        <label>姓名<input v-model="state.document.basics.name" autocomplete="name" maxlength="100" @input="editBasic"></label>
-        <label>所在城市（选填）<input v-model="state.document.basics.city" maxlength="100" @input="editBasic"></label>
-        <label>联系电话<input v-model="state.document.basics.phone" type="tel" autocomplete="tel" maxlength="100" @input="editBasic"></label>
-        <label>邮箱<input v-model="state.document.basics.email" type="email" autocomplete="email" maxlength="200" @input="editBasic"></label>
+    <div class="library-layout">
+      <div class="library-main">
+        <section class="library-panel" aria-labelledby="library-title">
+          <div class="panel-heading"><div><h2 id="library-title">我的经历 <span>{{ state.document.experiences.length }}</span></h2><p>一段经历记录一次，可用于多份简历。</p></div><span class="draft-status">{{ state.dirty ? '草稿有未保存修改' : state.saved ? '本机草稿已保存' : '开始积累你的经历' }}</span></div>
+          <div class="filter-row"><label class="search"><span class="sr-only">搜索经历</span><input v-model="query" type="search" placeholder="搜索经历、学校或公司"></label><label><span class="sr-only">按核对状态筛选</span><select v-model="review"><option value="ALL">全部状态</option><option value="PENDING">待核对</option><option value="READY">可用于简历</option></select></label></div>
+          <div class="category-tabs" aria-label="按经历类别筛选"><button type="button" :aria-pressed="category === 'ALL'" @click="category = 'ALL'">全部 {{ state.document.experiences.length }}</button><button v-for="item in categories.filter(c => c.count || preferred.includes(c.key))" :key="item.key" type="button" :aria-pressed="category === item.key" @click="category = item.key">{{ item.label }} <span v-if="item.count">{{ item.count }}</span></button></div>
+          <div v-if="!state.document.experiences.length" class="library-empty"><div class="empty-pages" aria-hidden="true"><span></span><span><b></b><i></i><i></i><i></i></span></div><h3>你的下一份简历，从这里开始</h3><p>先记录一段教育经历，再添加一个你做过的项目。<br>不需要一次写完，随时回来补充。</p><button type="button" class="primary-button" @click="add('EDUCATION')">＋ 添加第一段经历</button><RouterLink :to="importLocation">或导入已有简历</RouterLink><button v-if="account.isAuthenticated.value" type="button" class="text-button empty-account-read" @click="readAccount">以前保存过？读取账号中的经历 →</button></div>
+          <div v-else-if="!visible.length" class="no-results"><h3>没有找到对应经历</h3><p>试试其他关键词，或查看全部经历。</p><button class="secondary-button" @click="query = ''; category = 'ALL'; review = 'ALL'">清除筛选</button></div>
+          <div v-else class="experience-list">
+            <article v-for="entry in visible" :key="entry.factId" class="experience-card">
+              <div class="entry-top"><span class="category-label">{{ entry.module === 'CUSTOM' ? entry.customModule : moduleLabels[entry.module] }}</span><span class="review-label" :class="{ ready: usableExperience(entry) }">{{ usableExperience(entry) ? '✓ 可用于简历' : entry.confirmed ? entry.originalText.length > 6000 ? '已确认 · 描述需精简' : entry.module === 'SKILL' && entry.mastery === 'NOT_MASTERED' ? '明确不会 · 不用于简历' : '已确认 · 待补描述' : '待核对' }}</span></div>
+              <h3>{{ entry.title }}</h3><p class="entry-meta">{{ entry.organization || '未填写学校或组织' }}<span v-if="entry.startDate || entry.endDate"> · {{ entry.startDate || '未填起始时间' }} — {{ entry.endDate || '至今' }}</span></p>
+              <p class="entry-description" :class="{ expanded: expanded.includes(entry.factId) }">{{ entry.originalText || '还没有描述，点击编辑补充你做过的事。' }}</p>
+              <div class="entry-bottom"><span>{{ entry.source.origin === 'MANUAL' ? '手动记录' : entry.source.origin === 'PDF_IMPORT' ? '从 PDF 导入' : '从文字导入' }}</span><div><button v-if="entry.originalText.length > 120" class="text-button" @click="toggle(entry.factId)">{{ expanded.includes(entry.factId) ? '收起' : '展开全文' }}</button><button class="text-button" :aria-label="`编辑${entry.title}`" :disabled="state.busy" @click="open(entry)">{{ entry.confirmed ? '编辑' : '核对与编辑' }}</button><button class="delete-button" :aria-label="`删除${entry.title}`" :disabled="state.busy" @click="removing = entry">删除</button></div></div>
+              <div v-if="removing?.factId === entry.factId" class="delete-confirm" role="alert"><p>确认删除“{{ entry.title }}”？保存经历库后生效。</p><button class="secondary-button" @click="removing = null">取消</button> <button class="danger-button" @click="remove">确认删除</button></div>
+            </article>
+          </div>
+          <div v-if="state.document.experiences.length" class="add-types"><span>继续积累</span><button v-for="key in preferred" :key="key" class="text-button" :disabled="state.busy" @click="add(key)">＋ {{ moduleLabels[key] }}</button><button class="text-button" :disabled="state.busy" @click="add('CUSTOM')">其他经历</button></div>
+        </section>
+        <details id="basics" class="library-panel basics-panel" :open="basicOpen" @toggle="basicOpen = ($event.target as HTMLDetailsElement).open"><summary><span>基本信息与联系方式<small>{{ state.document.basics.name || '用于简历页眉' }}</small></span><span class="summary-status">{{ state.document.basics.confirmed ? '已核对' : '去完善' }}</span></summary><form @submit.prevent><p class="small">至少填写姓名和一种联系方式，核对后可用于生成简历。</p><div class="grid"><label>姓名<input v-model="state.document.basics.name" autocomplete="name" maxlength="100" @input="editBasic"></label><label>所在城市 · 选填<input v-model="state.document.basics.city" maxlength="100" @input="editBasic"></label><label>联系电话<input v-model="state.document.basics.phone" type="tel" autocomplete="tel" maxlength="100" @input="editBasic"></label><label>邮箱<input v-model="state.document.basics.email" type="email" autocomplete="email" maxlength="200" @input="editBasic"></label></div><label class="check"><input v-model="state.document.basics.confirmed" type="checkbox" @change="touch">我已核对基本信息与联系方式</label></form></details>
+        <div id="profile-save"><DraftActions ref="draftActions" /></div>
+        <details class="advanced"><summary>登录前的资料接续</summary><ServerGuestDraft @busy="serverDraftBusy = $event" /></details>
       </div>
-      <label class="check"><input v-model="state.document.basics.confirmed" type="checkbox" @change="touch">我已核对基本信息与联系方式</label>
-    </form>
-    <section id="experiences" class="card" aria-labelledby="experience-title">
-      <h2 id="experience-title">经历条目 <span class="small">{{ state.document.experiences.length }} / 200</span></h2>
-      <p class="small">教育、技能、课程项目、实习和自定义模块均可独立管理。原文未提供的内容留空。</p>
-      <div class="add-row"><label>新增类别<select v-model="module"><option v-for="(label, key) in moduleLabels" :key="key" :value="key">{{ label }}</option></select></label><button type="button" class="primary-button" @click="add">新增经历</button></div>
-      <p v-if="!state.document.experiences.length" class="note">还没有经历。先添加教育经历，再记录一项课程项目即可。</p>
-    </section>
-    <article v-for="(entry, index) in state.document.experiences" :id="`entry-${entry.factId}`" :key="entry.factId" class="card">
-      <div class="entry-heading"><h2>{{ index + 1 }}. {{ moduleLabels[entry.module] }}</h2><span class="small">{{ entry.confirmed ? '已确认' : '待核对' }}</span></div>
-      <div class="grid" @input="entry.confirmed = false; touch()">
-        <label>模块类别<select v-model="entry.module" @change="entry.confirmed = false; touch()"><option v-for="(label, key) in moduleLabels" :key="key" :value="key">{{ label }}</option></select></label>
-        <label v-if="entry.module === 'CUSTOM'">自定义模块名称<input v-model="entry.customModule" maxlength="100"></label>
-        <label>标题（必填）<input :id="`title-${entry.factId}`" v-model="entry.title" maxlength="200" :placeholder="entry.module === 'EDUCATION' ? '例如：软件工程本科' : '填写真实的项目或经历名称'"></label>
-        <label>学校 / 组织（选填）<input v-model="entry.organization" maxlength="200"></label>
-        <label>开始时间（选填）<input v-model="entry.startDate" type="month"></label>
-        <label>结束时间（选填，进行中留空）<input v-model="entry.endDate" type="month"></label>
-        <label v-if="entry.module === 'SKILL'">掌握状态<select v-model="entry.mastery" @change="entry.confirmed = false; touch()"><option value="UNSPECIFIED">未提供证据 / 尚未说明</option><option value="MASTERED">确认掌握</option><option value="NOT_MASTERED">明确不会</option></select></label>
-        <label class="full">事实描述<textarea v-model="entry.originalText" rows="5" maxlength="10000" placeholder="记录你实际做过的工作、学习和成果。缺失信息可以留空。"></textarea></label>
-      </div>
-      <details v-if="entry.source.origin !== 'MANUAL'"><summary>查看{{ entry.source.origin === 'PDF_IMPORT' ? 'PDF 提取' : '文字导入' }}原文</summary><pre>{{ entry.source.excerpt }}</pre></details>
-      <p v-else class="small">来源：手工填写</p>
-      <label class="check"><input v-model="entry.confirmed" type="checkbox" @change="touch">我已核对，确认以上内容为真实经历</label>
-      <div class="actions"><button type="button" class="danger-button" @click="removing = entry.factId">删除此条</button></div>
-      <div v-if="removing === entry.factId" class="note" role="alert">确认删除“{{ entry.title || '未命名经历' }}”？<div class="actions"><button class="danger-button" @click="remove(entry.factId)">确认删除</button><button class="secondary-button" @click="removing = null">取消</button></div></div>
-    </article>
-    <DraftActions /><ServerGuestDraft @busy="serverDraftBusy = $event" />
+      <aside class="library-aside">
+        <section class="progress-panel"><span class="aside-kicker">经历库概览</span><div class="ready-count"><strong>{{ ready }}</strong><span>条经历可用于简历</span></div><div class="mini-counts"><span><b>{{ pending }}</b> 待核对</span><span><b>{{ categories.filter(c => c.count).length }}</b> 类经历</span></div><div class="completion-heading"><strong>资料准备度</strong><span>{{ progress }}%</span></div><progress :value="progress" max="100" aria-label="资料准备度"></progress><p class="small">按 5 项基础资料统计，不代表简历质量评分。</p><ul class="checklist"><li v-for="item in completeness.missing" :key="item.field"><RouterLink v-if="item.field === 'preferences'" to="/profile/preferences">○ {{ item.message }} <span>→</span></RouterLink><button v-else type="button" @click="locate(item.field)">○ {{ item.message }} <span>→</span></button></li><li v-if="completeness.complete" class="complete">✓ 基础资料已准备好</li></ul></section>
+        <section class="next-panel"><span class="aside-kicker">接下来</span><h2>让经历用起来</h2><p v-if="target" class="target-context"><small>已选择目标岗位</small><strong>{{ target.company }} · {{ target.target.title }}</strong><span>补齐经历后，可带着这个目标生成简历。</span></p><p v-if="targetError" class="small" role="alert">{{ targetError }}</p><RouterLink to="/jobs" class="next-link"><span><strong>还没确定方向？</strong><small>按经历与偏好寻找岗位</small></span><b aria-hidden="true">→</b></RouterLink><RouterLink to="/jobs/jd" class="next-link"><span><strong>已有心仪岗位？</strong><small>粘贴 JD，明确目标要求</small></span><b aria-hidden="true">→</b></RouterLink><RouterLink :to="resumeLocation" class="create-resume">选择模板，生成简历 →</RouterLink><p class="small">{{ account.isAuthenticated.value ? '先保存到账号，简历才能读取已确认经历。' : '可先整理经历；生成简历和 AI 优化需要登录。' }}</p></section>
+        <div class="tip-panel"><strong>经历越完整，表达越有底气</strong><p>记录“背景 → 我的行动 → 实际结果”。没有实习？课程设计、竞赛、社团经历都可以成为亮点。</p><RouterLink to="/ai-tools/photo">制作证件照 · 可选 →</RouterLink><small>照片在独立工具中管理。</small></div>
+      </aside>
+    </div>
+    <ExperienceEditor v-if="editing" :key="editing.factId" :entry="editing" :is-new="isNew" @complete="complete" @close="closeEditor" />
   </ProfileLayout>
 </template>
-<style scoped>
-.locate-button { background: none; border: 0; padding: 6px 0; color: #126c65; text-decoration: underline; text-align: left; }
-.entry-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.add-row { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
-.add-row label { min-width: 220px; flex: 1; }
-li { margin: 6px 0; }
-</style>
+<style scoped src="../library.css"></style>

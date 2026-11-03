@@ -129,6 +129,8 @@
 | `frontend/src/modules/resume/index.ts` | 本模块唯一跨模块公开入口 |
 | `frontend/src/modules/resume/model/blankDraft.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/resume/model/blankDraft.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/resume/model/copilotReview.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/resume/model/copilotReview.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/resume/model/creationNavigation.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/resume/model/creationNavigation.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/resume/model/resumeSearch.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |

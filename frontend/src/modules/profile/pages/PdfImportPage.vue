@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
-import { useRouter, RouterLink } from 'vue-router'
+import { useRoute, useRouter, RouterLink } from 'vue-router'
 import ProfileLayout from '../components/ProfileLayout.vue'
 import { useProfileDraft } from '../composables/useProfileDraft'
 import { parseText, applyPreview, selectAll, type ImportSelection } from '../domain/text-import'
@@ -10,7 +10,8 @@ import { ApiError, request } from '@/shared/api/http'
 import { useAccountSession } from '@/modules/account'
 import { uploadPdf, loadOriginals, deleteOriginal, originalDownloadUrl } from '../api/client'
 import type { ImportPreview, PdfOriginal } from '../api/types'
-const router = useRouter()
+const router = useRouter(), route = useRoute()
+const libraryLocation = () => ({ path: '/profile', query: typeof route.query.targetId === 'string' ? { targetId: route.query.targetId } : {} })
 const account = useAccountSession()
 let active = true
 onBeforeUnmount(() => { active = false })
@@ -98,7 +99,7 @@ async function apply() {
   if (!preview.value || !selectedCount.value || busy.value) return
   try {
     const next = applyPreview(copy(), preview.value, selection.value)
-    replace(next); accepted.value = true; await router.push('/profile')
+    replace(next); accepted.value = true; await router.push(libraryLocation())
   }
   catch (e) { error.value = e instanceof Error ? e.message : '加入草稿失败' }
 }
@@ -111,19 +112,20 @@ async function restore(event: Event) {
     const parsed = await readBackup(file)
     if (!active) return
     const current = copy(); replace({ ...parsed, profileId: current.profileId, revision: current.revision, migrationKeys: [] })
-    accepted.value = true; await router.push('/profile')
+    accepted.value = true; await router.push(libraryLocation())
   } catch (e) { error.value = e instanceof Error ? e.message : '备份读取失败，当前草稿未修改。' }
   finally { input.value = ''; busy.value = false }
 }
 </script>
 <template>
-  <ProfileLayout title="导入与核对" description="选择要保留的候选，再加入草稿。经历在你逐项核对确认后才会作为事实使用。" :pending-content="pendingContent">
+  <ProfileLayout title="把已有简历，变成可复用的经历" description="上传 PDF 或粘贴文字 → 选择保留的内容 → 回到经历库逐项核对。" :pending-content="pendingContent">
     <p v-if="loadingCapabilities" class="note" role="status">正在确认 PDF 导入服务…</p>
-    <p v-else-if="!pdfReady" class="note">当前无法使用 PDF 导入服务。可以粘贴简历文字或<RouterLink to="/profile">直接填写经历</RouterLink>，已有草稿会保留。</p>
+    <p v-else-if="!pdfReady" class="note">当前无法使用 PDF 导入服务。可以粘贴简历文字或<RouterLink :to="libraryLocation()">直接填写经历</RouterLink>，已有草稿会保留。</p>
     <p v-else class="note">可以上传文字型 PDF，提取结果会先作为待核对候选。原文未明确的信息留空，勾选导入后仍需逐项确认。</p>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
-    <div class="card">
-      <h2>上传 PDF 到{{ account.isAuthenticated.value ? '当前账号' : '游客空间' }}</h2>
+    <div class="import-options">
+    <div class="card pdf-upload">
+      <span class="method-label">方式一 · 推荐</span><h2>上传 PDF 到{{ account.isAuthenticated.value ? '当前账号' : '游客空间' }}</h2>
       <p class="small">文字型 PDF，最多 10 MiB、20 页。原件保存在当前{{ account.isAuthenticated.value ? '账号' : '游客空间，资料迁移成功后归属登录账号' }}；扫描或加密文件请手工填写。</p>
       <label class="check"><input v-model="uploadConfirmed" type="checkbox" :disabled="busy || !pdfReady">我同意将所选 PDF 上传并保存在当前资料空间</label>
       <label class="file-label">选择 PDF<input type="file" accept=".pdf,application/pdf" :disabled="!uploadConfirmed || busy || !pdfReady" @change="selectPdf"></label>
@@ -131,23 +133,11 @@ async function restore(event: Event) {
       <p v-for="warning in uploadWarnings" :key="warning" class="note">{{ warning }}</p>
     </div>
     <div class="card">
-      <h2>粘贴简历文字</h2>
+      <span class="method-label">方式二</span><h2>粘贴简历文字</h2>
       <p class="small">独立一行写“教育背景”“课程项目”“项目经历”等标题；姓名、电话和邮箱使用“姓名：…”这样的标记。未明确的字段留空，文字只在本机处理。</p>
-      <label>简历原文<textarea v-model="text" :disabled="busy" rows="12" maxlength="30000" placeholder="姓名：虚构同学&#10;邮箱：student@example.invalid&#10;教育背景&#10;示例大学 软件工程本科&#10;课程项目&#10;课程选课系统&#10;负责前端页面。" @input="preview = null; loadedFromPdf = false; selection = { basics: [], factIds: [] }"></textarea></label>
+      <label>简历原文<textarea v-model="text" :disabled="busy" rows="8" maxlength="30000" placeholder="姓名：虚构同学&#10;邮箱：student@example.invalid&#10;教育背景&#10;示例大学 软件工程本科&#10;课程项目&#10;课程选课系统&#10;负责前端页面。" @input="preview = null; loadedFromPdf = false; selection = { basics: [], factIds: [] }"></textarea></label>
       <div class="actions"><button class="primary-button" :disabled="!text.trim() || busy" @click="parse">生成待核对候选</button><span class="small">{{ text.length }} / 30000 字</span></div>
     </div>
-    <div class="card">
-      <h2>当前空间原文件</h2><p class="small">删除原件后，已保存的经历及历史依据仍保留。仅当前账号或游客空间可以读取或删除原件。</p>
-      <button class="secondary-button" :disabled="busy" @click="refreshOriginals">读取当前原文件</button>
-      <p v-if="originals?.length === 0" class="small">当前资料空间没有保存的原文件。</p>
-      <article v-for="original in originals" :key="original.importId">
-        <h3>{{ original.fileName }}</h3><p class="small">{{ original.pageCount }} 页 · {{ (original.size / 1024).toFixed(1) }} KiB</p>
-        <div class="actions"><a :href="originalDownloadUrl(original.importId)">下载原件</a><button class="danger-button" :disabled="busy" @click="deleting = original.importId">删除原件</button></div>
-        <div v-if="deleting === original.importId" class="note">
-          <p>确认删除“{{ original.fileName }}”？删除后无法恢复原文件，经历内容仍保留。</p>
-          <div class="actions"><button class="danger-button" :disabled="busy" @click="removeOriginal(original.importId)">确认删除原件</button><button class="secondary-button" :disabled="busy" @click="deleting = null">取消</button></div>
-        </div>
-      </article>
     </div>
     <div v-if="preview" class="card">
       <h2>核对解析结果</h2><p v-for="warning in preview.warnings" :key="warning" class="note">{{ warning }}</p>
@@ -164,15 +154,29 @@ async function restore(event: Event) {
       <p class="small">仅补齐选择的空白基本信息，保留已有内容。相同事实不会重复添加；所有新增候选保持待核对状态。</p>
       <div class="actions"><button class="primary-button" :disabled="!selectedCount || busy" @click="apply">导入所选 {{ selectedCount }} 项并核对</button><button class="secondary-button" :disabled="busy" @click="preview = null; selection = { basics: [], factIds: [] }">取消候选</button></div>
     </div>
-    <div class="card">
+    <details class="card"><summary>管理已上传的原文件</summary>
+      <h2>当前空间原文件</h2><p class="small">删除原件后，已保存的经历及历史依据仍保留。仅当前账号或游客空间可以读取或删除原件。</p>
+      <button class="secondary-button" :disabled="busy" @click="refreshOriginals">读取当前原文件</button>
+      <p v-if="originals?.length === 0" class="small">当前资料空间没有保存的原文件。</p>
+      <article v-for="original in originals" :key="original.importId">
+        <h3>{{ original.fileName }}</h3><p class="small">{{ original.pageCount }} 页 · {{ (original.size / 1024).toFixed(1) }} KiB</p>
+        <div class="actions"><a :href="originalDownloadUrl(original.importId)">下载原件</a><button class="danger-button" :disabled="busy" @click="deleting = original.importId">删除原件</button></div>
+        <div v-if="deleting === original.importId" class="note">
+          <p>确认删除“{{ original.fileName }}”？删除后无法恢复原文件，经历内容仍保留。</p>
+          <div class="actions"><button class="danger-button" :disabled="busy" @click="removeOriginal(original.importId)">确认删除原件</button><button class="secondary-button" :disabled="busy" @click="deleting = null">取消</button></div>
+        </div>
+      </article>
+    </details>
+    <details class="card"><summary>恢复 JSON 备份</summary>
       <h2>恢复本机备份</h2><p class="small">选择不超过 16 MiB 的 JSON 备份。恢复将替换当前页面草稿，请先在经历库导出当前资料。读取后仍需保存本机草稿。</p>
       <label class="check"><input v-model="restoreConfirmed" type="checkbox">我确认用备份替换当前页面草稿</label>
       <label class="file-label">选择 JSON 备份<input type="file" accept=".json,application/json" :disabled="!restoreConfirmed || busy" @change="restore"></label>
-    </div>
+    </details>
   </ProfileLayout>
 </template>
 <style scoped>
 dl { display: grid; grid-template-columns: 100px 1fr; gap: 12px; }
 dd { margin: 0; overflow-wrap: anywhere; }
 .file-label { margin-top: 18px; }
+.import-options{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:20px}.import-options>.card{margin:0!important}.import-options{margin-top:20px}.method-label{display:block;font-size:11px;color:#7d9670;letter-spacing:1px;margin-bottom:14px}.pdf-upload{background:#f5f9f1!important}summary{cursor:pointer;font-size:14px;color:#4b6e48}details h2{margin-top:22px}@media(max-width:800px){.import-options{grid-template-columns:1fr}}
 </style>

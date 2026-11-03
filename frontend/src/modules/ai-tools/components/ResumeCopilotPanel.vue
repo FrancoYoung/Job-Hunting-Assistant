@@ -10,17 +10,17 @@ import { openCopilotSession, startCopilot, getConversation, listConversations, s
   analyzeExperiences, type CopilotInfo, type CopilotConversation, type CopilotStart, type CopilotResult, type ConversationSummary } from '../api/copilot'
 const props = defineProps<{ resumeId?: string; versionId?: string }>()
 const emit = defineEmits<{ proposal: [value: CopilotResult] }>()
+const route = useRoute()
 const info = ref<CopilotInfo | null>(null), current = ref<CopilotConversation | null>(null)
 const history = ref<ConversationSummary[]>([])
 const busy = ref(false), error = ref(''), message = ref('')
 const scoringRequests = ref(0), discussion = ref<HTMLElement | null>(null)
 const source = ref<'local' | 'module'>('module')
-const resumeId = ref(props.resumeId ?? ''), versionId = ref(props.versionId ?? '')
+const resumeId = ref(props.resumeId ?? (typeof route.query.resumeId === 'string' ? route.query.resumeId : '')), versionId = ref(props.versionId ?? (typeof route.query.versionId === 'string' ? route.query.versionId : ''))
 const title = ref('项目经历'), content = ref(''), facts = ref('')
 const confirmed = ref(false), consent = ref(false)
 const storageKey = 'ai-tools.copilot.conversation'
 const account = useAccountSession()
-const route = useRoute()
 const resumes = ref<ResumeSummary[]>([]), targetId = ref(''), savedTargetId = ref('')
 const chosenTarget = ref<JobTargetDetails | null>(null)
 const targetNeedsSave = computed(() => source.value === 'module' && targetId.value !== savedTargetId.value)
@@ -35,7 +35,7 @@ const processing = computed(() => busy.value || scoringRequests.value > 0 || ['C
 const canSend = computed(() => current.value?.state === 'OPEN' && !processing.value)
 const result = computed(() => current.value?.result)
 const adopted = computed(() => current.value?.adoption?.status === 'ADOPTED')
-const statusLabel = computed(() => ({ OPEN: '讨论中', CHATTING: '正在回复', ENDING: '正在提取需求与校验', END_FAILED: '生成失败，可重试', ENDED: '本轮已结束' })[current.value?.state ?? 'OPEN'])
+const statusLabel = computed(() => ({ OPEN: '讨论中', CHATTING: '正在回复', ENDING: '正在提取需求与校验', END_FAILED: '生成失败，可重试', ENDED: '建议已生成' })[current.value?.state ?? 'OPEN'])
 async function run(action: () => Promise<void>) {
   busy.value = true; error.value = ''
   try { await action() } catch (e) {
@@ -51,9 +51,9 @@ async function restore() {
     const id = current.value?.id ?? (typeof route.query.conversationId === 'string' ? route.query.conversationId : sessionStorage.getItem(storageKey))
     if (id) {
       const value = await getConversation(id)
-      if (!props.resumeId || (value.base.resumeId === props.resumeId && value.base.versionId === props.versionId)) current.value = value
+      if (!resumeId.value || (value.base.resumeId === resumeId.value && (!versionId.value || value.base.versionId === versionId.value))) current.value = value
     }
-    if (props.resumeId) await readResumeTarget()
+    if (resumeId.value) await readResumeTarget()
   })
 }
 onMounted(() => { void restore(); window.addEventListener('focus', refreshAdoption); document.addEventListener('visibilitychange', refreshAdoption) })
@@ -85,7 +85,8 @@ function newConversation() {
 async function readResumeTarget() {
   if (!resumeId.value) { savedTargetId.value = ''; return }
   const value = await getResume(resumeId.value)
-  const version = value.versions.find(v => v.id === (props.versionId ?? value.currentVersionId))!
+  const version = value.versions.find(v => v.id === (props.versionId ?? (typeof route.query.versionId === 'string' && route.query.resumeId === resumeId.value ? route.query.versionId : value.currentVersionId)))
+  if (!version) throw new Error('所选简历版本已不可用，请返回工作台重新选择。')
   versionId.value = version.id; savedTargetId.value = version.snapshot.targetId
   targetId.value = typeof route.query.targetId === 'string' ? route.query.targetId : savedTargetId.value
 }
@@ -164,8 +165,9 @@ function download() {
 
 <template>
   <section class="copilot">
-    <header><div><p class="eyebrow">RESUME COPILOT · 定向优化</p><h2>让真实经历，对应目标岗位</h2></div><RouterLink to="/ai-tools/photo">证件照工具 →</RouterLink></header>
-    <p class="notice">登录账号内隔离 · <template v-if="info?.storageMode === 'MYSQL'">对话、评分与修改候选保存到 MySQL，保留 {{ info.retentionDays }} 天，重启后可从历史记录继续查看。</template><template v-else>当前为内存联调存储，记录保留 2 小时，重启后失效。</template>候选需交给简历工作台确认保存。</p>
+    <header><div><p class="eyebrow">AI 简历优化</p><h2>让真实经历，对应目标岗位</h2><p class="muted">选择简历与岗位，讨论修改方向，审核建议后保存新版本。</p></div><RouterLink to="/ai-tools/photo">证件照工具 →</RouterLink></header>
+    <nav class="optimization-steps" aria-label="AI 优化步骤"><span><b>1</b> 选择简历与岗位</span><i aria-hidden="true">→</i><span><b>2</b> 讨论并生成建议</span><i aria-hidden="true">→</i><span><b>3</b> 审核后保存新版本</span></nav>
+    <details class="storage-details"><summary>记录保存与资料使用说明</summary><p class="muted"><template v-if="info?.storageMode === 'MYSQL'">对话与候选保留 {{ info.retentionDays }} 天，可从历史记录继续查看。</template><template v-else-if="info">当前为内存联调存储，记录保留 2 小时，重启后失效。</template><template v-else>正在确认记录保存方式。</template>优化建议需由你在简历工作台审核后保存。</p></details>
     <p v-if="info && !info.configured" class="notice warning">DeepSeek API 密钥尚未配置。可以准备资料、开启会话；发送消息和生成候选会明确提示未配置。</p>
     <p v-else-if="info" class="provider">模型：{{ info.model }} · 服务端调用 DeepSeek</p>
     <p v-if="error" role="alert" class="error">{{ error }}</p>
@@ -176,15 +178,15 @@ function download() {
       <ul><li v-for="item in history" :key="item.id"><button class="secondary" :disabled="processing" @click="selectConversation(item.id)">{{ item.title }} · {{ new Date(item.createdAt).toLocaleString('zh-CN') }} · {{ ({ ENDED: '已结束', END_FAILED: '可重试', OPEN: '讨论中', CHATTING: '正在回复', ENDING: '正在生成候选' } as Record<string, string>)[item.state] ?? item.state }}{{ current?.id === item.id ? '（当前）' : '' }}</button></li></ul>
     </details>
     <div v-if="!current" class="setup">
-      <h3>1. 准备当前简历与事实依据</h3>
+      <h3>1. 选择要优化的简历</h3>
       <label v-if="!props.resumeId">资料来源<select v-model="source" :disabled="busy"><option value="module">选择已保存简历</option><option value="local">手动提供本地资料</option></select></label>
       <template v-if="source === 'local'">
-        <p class="muted">手动资料由你自行核对，不代表已通过 B 的事实库确认。基础页面支持一个段落，接口支持多个段落。</p>
+        <p class="muted">手动资料仅用于独立段落润色，结果可下载。要更新账号简历，请先将真实经历保存到经历库。</p>
         <label>段落标题<input v-model="title" maxlength="100" :disabled="busy"></label>
         <label>当前简历内容<textarea v-model="content" rows="5" maxlength="6000" :disabled="busy" placeholder="粘贴需要优化的当前简历段落"></textarea></label>
         <label>事实依据（每行一条）<textarea v-model="facts" rows="5" maxlength="20000" :disabled="busy" placeholder="仅填写你能确认的技能、职责、时间和成果，不补造数字"></textarea></label>
         <label class="check"><input v-model="confirmed" type="checkbox" :disabled="busy">我已核对上述本地事实资料</label>
-        <button type="button" class="secondary" :disabled="busy" @click="example">填入虚构联调样例</button>
+        <details><summary>查看填写示例</summary><button type="button" class="secondary" :disabled="busy" @click="example">填入虚构示例（需自行替换）</button></details>
       </template>
       <template v-else>
         <p class="muted">从账号读取已保存简历和确认经历，优化结果由工作台审核后保存。</p>
@@ -204,13 +206,13 @@ function download() {
         <article v-for="(gap, index) in current.analysis?.gaps" :key="index" class="gap"><span :class="['gap-status', gap.status]">{{ { COVERED: '简历已覆盖', AVAILABLE: '经历库可补入', MISSING: '需要补充事实' }[gap.status] }}</span><h4>{{ gap.requirement }}</h4><p>{{ gap.reason }}</p><p v-if="gap.question">{{ gap.question }}</p><button v-if="gap.status === 'AVAILABLE'" class="secondary" :disabled="!canSend" @click="supplement(gap.requirement, gap.factIds)">带入讨论，生成补入候选</button><RouterLink v-if="gap.status === 'MISSING'" to="/profile">去经历库补充并确认 →</RouterLink></article>
       </section>
       <ResumeScorePanel :key="current.id" :conversation="current" :configured="info?.configured" :disabled="busy || ['CHATTING', 'ENDING'].includes(current.state)" @busy="scoringRequests = Math.max(0, scoringRequests + ($event ? 1 : -1))" @optimize="acceptSuggestion" />
-      <h3 ref="discussion">2. 讨论修改需求</h3>
+      <h3 ref="discussion">2. 讨论修改方向</h3>
       <p v-if="current.scoreOrigin" class="notice">已带入评分建议（{{ current.scoreOrigin.sectionId }}）。下面第一条消息是你选中的优化需求；可以继续讨论，也可结束生成候选，仍会进行事实校验。</p>
       <div class="messages" aria-live="polite">
         <p v-if="!current.messages.length" class="muted">例如：让项目描述更简洁，突出已有职责，不添加技术栈或成果数字。</p>
         <article v-for="(turn, index) in current.messages" :key="index" :class="['turn', turn.role]"><strong>{{ turn.role === 'user' ? '你' : 'DeepSeek' }}</strong><p class="text">{{ turn.content }}</p></article>
       </div>
-      <form @submit.prevent="send"><label>本轮消息<textarea v-model="message" rows="3" maxlength="2000" :disabled="!canSend" placeholder="描述你的修改需求；新增事实请先去经历库确认"></textarea></label><div class="actions"><button class="primary" :disabled="!canSend || !message.trim()">{{ busy ? '处理中…' : '发送消息' }}</button><button type="button" class="secondary" :disabled="processing || !current.messages.length || !['OPEN', 'END_FAILED'].includes(current.state)" @click="end">{{ current.state === 'END_FAILED' ? '重试生成候选' : '结束讨论并生成候选' }}</button></div></form>
+      <form @submit.prevent="send"><label>本轮消息<textarea v-model="message" rows="3" maxlength="2000" :disabled="!canSend" placeholder="描述你的修改需求；新增事实请先去经历库确认"></textarea></label><div class="actions"><button class="primary" :disabled="!canSend || !message.trim()">{{ busy ? '处理中…' : '发送消息' }}</button><button type="button" class="secondary" :disabled="processing || !current.messages.length || !['OPEN', 'END_FAILED'].includes(current.state)" @click="end">{{ current.state === 'END_FAILED' ? '重试生成候选' : '生成修改建议' }}</button></div></form>
       <p v-if="current.errorMessage" class="error">{{ current.errorMessage }}</p>
       <section v-if="result" class="result">
         <h3>3. {{ result.status === 'READY' ? '候选已通过本轮一致性检查' : '候选被拦截，请先解决冲突' }}</h3>
@@ -231,6 +233,7 @@ function download() {
 
 <style scoped>
 .copilot { max-width: 1000px; margin: 24px auto; padding: 28px; border: 1px solid #dbe6df; border-radius: 20px; background: #fff; color: #213f32; }
+.optimization-steps{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#f0f5ec;border:1px solid #e0e9db;border-radius:10px;padding:18px;margin:22px 0;color:#65805a;font-size:12px}.optimization-steps span{display:flex;align-items:center;gap:8px}.optimization-steps b{display:grid;place-items:center;background:#dce9d4;border-radius:50%;width:24px;height:24px;font-size:11px}.optimization-steps i{font-style:normal;color:#a6b69c}.storage-details{font-size:11px;color:#8a9783}.copilot header>div>p.muted{margin-bottom:0}.setup{border:1px solid #e0e8db;padding:0 24px 24px;border-radius:12px;margin-top:24px}@media(max-width:640px){.optimization-steps{align-items:flex-start;flex-direction:column;gap:12px}.optimization-steps i{display:none}.setup{padding:0 16px 18px}.copilot{margin:0!important}}
 .target-analysis{border:1px solid #dbe6df;padding:18px;border-radius:12px;background:#f8fbf8;margin:20px 0}.target-analysis h3{margin:6px 0}.gap{border-top:1px solid #dce6df;padding:18px 0;font-size:13px;line-height:1.8}.gap h4{margin:8px 0}.gap-status{display:inline-block;border-radius:4px;padding:3px 8px;font-size:11px;background:#e8f2eb;color:#3b7350}.gap-status.MISSING{background:#fff0d6;color:#8a6a35}.gap-status.AVAILABLE{background:#e7f0fa;color:#426b95}
 header, .session-bar, .actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .eyebrow { font-size: 11px; letter-spacing: 1.8px; color: #597d6a; } h2 { margin: 6px 0 12px; font-size: 26px; } h3 { margin-top: 28px; } h4 { margin-bottom: 8px; }

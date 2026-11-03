@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { nextTick, onMounted, onUnmounted, ref, shallowRef } from 'vue'
-import { RouterLink, onBeforeRouteLeave } from 'vue-router'
+import { RouterLink, onBeforeRouteLeave, useRoute } from 'vue-router'
 import { useProfileDraft } from '../composables/useProfileDraft'
 import { guestStorageKey } from '../domain/guest-storage'
 const props = defineProps<{ title: string; description: string; pendingContent?: boolean }>()
 const { state, inspectStorage } = useProfileDraft()
+const route = useRoute()
+function location(path: string) { return { path, query: typeof route.query.targetId === 'string' ? { targetId: route.query.targetId } : {} } }
 const leaveDialog = ref<HTMLDialogElement | null>(null)
 const pendingLeave = shallowRef<((leave: boolean) => void) | null>(null)
 function decideLeave(leave: boolean) {
@@ -30,12 +32,11 @@ onUnmounted(() => { decideLeave(false); window.removeEventListener('storage', st
 </script>
 <template>
   <section class="profile-workspace">
-    <p class="eyebrow">个人资料 · 真实经历</p><h1>{{ title }}</h1><p class="muted">{{ description }}</p>
+    <div class="profile-heading"><div><p class="eyebrow">个人资料 · 真实经历</p><h1>{{ title }}</h1><p class="muted">{{ description }}</p></div><div v-if="$slots.actions" class="heading-actions"><slot name="actions" /></div></div>
     <div class="profile-tabs" aria-label="个人资料页面">
-      <RouterLink to="/profile" exact-active-class="selected">经历库</RouterLink>
-      <RouterLink to="/profile/import" exact-active-class="selected">导入核对</RouterLink>
-      <RouterLink to="/profile/preferences" exact-active-class="selected">求职偏好</RouterLink>
-      <RouterLink to="/profile/continuation" exact-active-class="selected">登录资料接续</RouterLink>
+      <RouterLink :to="location('/profile')" exact-active-class="selected">经历库</RouterLink>
+      <RouterLink :to="location('/profile/import')" exact-active-class="selected">导入简历</RouterLink>
+      <RouterLink :to="location('/profile/preferences')" exact-active-class="selected">求职偏好</RouterLink>
     </div>
     <p v-if="state.externalChanged" class="error" role="alert">本机草稿已在其他页面更新或清除。当前页面内容仍保留，请先导出备份，再到经历库重新读取；保存旧修订不会覆盖新资料。</p>
     <slot />
@@ -47,11 +48,11 @@ onUnmounted(() => { decideLeave(false); window.removeEventListener('storage', st
   </section>
 </template>
 <style scoped>
-.profile-tabs { display: flex; gap: 10px; flex-wrap: wrap; margin: 24px 0; }
+.profile-heading{display:flex;align-items:center;justify-content:space-between;gap:20px}.profile-heading h1{font-size:32px;font-weight:600;margin:8px 0 12px;color:#254a36}.profile-heading .muted{font-size:13px;margin:0;color:#869180}.profile-heading .eyebrow{font-size:11px;letter-spacing:1px;margin:0;color:#7c9275}.heading-actions{display:flex;gap:12px;flex-shrink:0}.profile-tabs { display: flex; gap: 24px; flex-wrap: wrap; margin: 24px 0 0;border-bottom:1px solid #dce6dc; }
 dialog { max-width: min(520px, 90vw); border: 1px solid #b7cccc; border-radius: 12px; padding: 24px; color: #172b36; line-height: 1.8; }
 dialog::backdrop { background: rgb(18 42 48 / 45%); }
-.profile-tabs a { text-decoration: none; padding: 10px 18px; border: 1px solid #cbdcd9; border-radius: 8px; background: white; }
-.profile-tabs a.selected { background: #167467; color: white; border-color: #167467; }
+.profile-tabs a { text-decoration: none; padding: 12px 4px; border-bottom:2px solid transparent;color:#879280;font-size:13px; }
+.profile-tabs a.selected { color:#3c704b;border-color:#3c704b;font-weight:600; }
 .profile-workspace :deep(.card) { background: white; border: 1px solid #dce6e8; border-radius: 12px; padding: 24px; margin: 20px 0; }
 .profile-workspace :deep(.grid) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
 .profile-workspace :deep(label) { display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
@@ -69,4 +70,5 @@ dialog::backdrop { background: rgb(18 42 48 / 45%); }
 .profile-workspace :deep(.small) { font-size: 13px; color: #596f77; line-height: 1.8; }
 .profile-workspace :deep(pre) { white-space: pre-wrap; overflow-wrap: anywhere; font-family: inherit; line-height: 1.8; background: #f5f8f8; padding: 16px; border-radius: 8px; }
 @media (max-width: 600px) { .profile-workspace :deep(.grid) { grid-template-columns: 1fr; } .profile-workspace :deep(.card) { padding: 18px; } }
+@media(max-width:800px){.profile-heading{align-items:flex-start;flex-wrap:wrap}.heading-actions{width:100%;justify-content:flex-end}.profile-heading h1{font-size:27px}}
 </style>

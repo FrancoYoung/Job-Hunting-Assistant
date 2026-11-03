@@ -7,10 +7,13 @@ const account = useAccountSession()
 const { state, save, reload, clear, download } = useProfileDraft()
 const confirmClear = ref(false)
 const confirmReload = ref(false)
+const accountSync = ref<InstanceType<typeof GuestSync> | null>(null)
+defineExpose({ readAccount: () => accountSync.value?.readAccount() })
 </script>
 <template>
   <div class="card">
-    <GuestSync />
+    <GuestSync ref="accountSync" />
+    <details class="backup-tools"><summary>{{ account.isAuthenticated.value ? '本机草稿与备份' : '保存草稿与备份' }}</summary>
     <p class="small">本机草稿只保存在当前浏览器。清除浏览器数据会丢失；共用电脑请在使用后清除。{{ account.isAuthenticated.value ? '仅保存本机草稿不会更新账号资料。' : '登录后可将资料保存到账号，供岗位匹配和简历工作台使用。' }}</p>
     <div class="actions">
       <button type="button" :class="account.isAuthenticated.value ? 'secondary-button' : 'primary-button'" :disabled="state.busy || state.externalChanged" @click="save">{{ state.busy ? '处理中…' : '保存本机草稿' }}</button>
@@ -27,7 +30,9 @@ const confirmReload = ref(false)
       确认清除本机草稿及页面内容？可以先导出备份，已同步的账号资料另行管理。
       <div class="actions"><button class="danger-button" :disabled="state.busy || state.externalChanged" @click="clear(); confirmClear = false">确认清除</button><button class="secondary-button" @click="confirmClear = false">取消</button></div>
     </div>
+    </details>
     <p v-if="state.error" class="error" role="alert">{{ state.error }}</p>
     <p v-if="state.message" class="success" role="status">{{ state.message }}</p>
   </div>
 </template>
+<style scoped>.backup-tools{margin-top:18px;font-size:13px;color:#71816e}.backup-tools summary{cursor:pointer;padding:6px 0}</style>
