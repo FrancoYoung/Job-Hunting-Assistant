@@ -53,6 +53,10 @@ public class CatalogService {
     }
     public Page<Resource<Posting>> list(Kind kind, String keyword, String category, String direction, String city,
                                         boolean admin, int page, int size) {
+        return list(kind, keyword, category, direction, city, "", admin, page, size);
+    }
+    public Page<Resource<Posting>> list(Kind kind, String keyword, String category, String direction, String city,
+                                        String education, boolean admin, int page, int size) {
         if (page < 1 || size < 1 || size > 100) throw JobsException.invalid("分页参数不合法");
         if (admin) access.admin();
         String query = keyword == null ? "" : keyword.strip().toLowerCase(Locale.ROOT);
@@ -62,6 +66,8 @@ public class CatalogService {
                 .filter(p -> category == null || category.isBlank() || category.equals(p.value().categoryId()))
                 .filter(p -> direction == null || direction.isBlank() || direction.equals(p.value().directionId()))
                 .filter(p -> city == null || city.isBlank() || cityMatches(p.value(), city))
+                .filter(p -> education == null || education.isBlank() || (p.value().conditions() != null
+                        && Objects.toString(p.value().conditions().education(), "").contains(education.strip())))
                 .sorted(Comparator.<Resource<Posting>, Instant>comparing(Resource::updatedAt).reversed().thenComparing(Resource::id)).toList();
         return new Page<>(values.stream().skip((long)(page - 1) * size).limit(size).toList(), values.size(), page, size);
     }

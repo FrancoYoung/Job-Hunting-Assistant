@@ -54,6 +54,32 @@ class ResumeWorkflowTest {
         assertThatThrownBy(() -> resumes.get(v.id())).isInstanceOf(ResumeException.class);
         verifyNoInteractions(ai);
     }
+    @Test void firstContentCreatesOnceAndPreservesContactEditedInTheBlankWorkbench() {
+        var contact = new Contact("自填姓名", "12345", "own@example.invalid", "杭州");
+        var input = new Create("模板草稿", "target", List.of("f1"), "en", design, "first-content", contact);
+        assertThat(resumes.list()).isEmpty();
+        var saved = resumes.create(input);
+        assertThat(resumes.create(input)).isEqualTo(saved);
+        assertThat(resumes.list()).hasSize(1);
+        var version = saved.versions().getFirst();
+        assertThat(version.contact()).isEqualTo(contact);
+        assertThat(version.design()).isEqualTo(design);
+        assertThat(version.snapshot().language()).isEqualTo("en");
+        assertThat(version.snapshot().sections()).hasSize(1);
+        assertThat(profiles.getConfirmedDetails("alice").basics().name()).isEqualTo("测试同学");
+    }
+    @Test void emptyDraftNeverWritesAndOptionalContactKeepsLegacyCreateReceiptsCompatible() {
+        assertThatThrownBy(() -> resumes.create(new Create("空白", "", List.of(), "zh-CN", design, "empty"))).isInstanceOf(ResumeException.class);
+        assertThatThrownBy(() -> resumes.create(new Create("无效", "", List.of("f1"), "zh-CN", design, "bad-contact", new Contact(null, "", "", "")))).isInstanceOf(ResumeException.class);
+        assertThat(resumes.list()).isEmpty();
+        var mapper = new ObjectMapper();
+        var oldBody = mapper.writeValueAsString(input("legacy"));
+        assertThat(oldBody).doesNotContain("contact");
+        var decoded = mapper.readValue(oldBody, Create.class);
+        var saved = resumes.create(decoded);
+        assertThat(saved.versions().getFirst().contact().name()).isEqualTo("测试同学");
+        assertThat(resumes.create(input("legacy"))).isEqualTo(saved);
+    }
     @Test void partialAdoptionRevalidatesSelectionAndRetryCreatesOnlyOneVersion() {
         var v = resumes.create(input("request")); var p = proposal(v);
         var accepted = versions.confirm(v.id(), new Confirm(v.revision(), "task", List.of("added")));

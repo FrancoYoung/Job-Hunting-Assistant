@@ -77,6 +77,31 @@ class JobsWorkflowTest {
         catalog.deleteCategory("child", 1); catalog.deleteCategory("category", 1);
         assertThat(catalog.categories()).isEmpty();
     }
+    @Test void recruitmentEducationFilteringIsAppliedBeforePagingAndRecommendation() throws Exception {
+        direction();
+        catalog.save(Kind.RECRUITMENT, "bachelor", 0, posting("ACTIVE"));
+        var p = posting("ACTIVE");
+        var doctoral = new Posting("研发工程师", p.categoryId(), p.directionId(), p.company(), p.responsibilities(), p.rawJd(), p.requirements(),
+                new Conditions("上海", "博士", ""), "ACTIVE", p.source(), p.sourceUrl(), "doctoral", p.validUntil());
+        catalog.save(Kind.RECRUITMENT, "doctor", 0, doctoral);
+        mvc.perform(get("/api/jobs/recruitments").param("education", "博士").param("page", "1").param("size", "1"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1)).andExpect(jsonPath("$.data.items[0].id").value("doctor"));
+        student("alice"); profile("alice", "v1");
+        var recommended = recommendations.recommend(Kind.RECRUITMENT, "v1", "上海", "", "", "", "本科");
+        assertThat(recommended).hasSize(1); assertThat(recommended.getFirst().posting().id()).isEqualTo("bachelor");
+        assertThat(recommended.getFirst().conditions()).filteredOn(c -> c.field().equals("学历")).allSatisfy(c -> assertThat(c.status()).isEqualTo("UNKNOWN"));
+    }
+    @Test void recruitmentDetailReturnsFullSourceAndRejectsDraftOrArchivedRecords() throws Exception {
+        direction(); catalog.save(Kind.RECRUITMENT, "visible", 0, posting("ACTIVE"));
+        catalog.save(Kind.RECRUITMENT, "draft-job", 0, posting("DRAFT"));
+        mvc.perform(get("/api/jobs/recruitments/visible")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.value.rawJd").value("要求有 Java 使用经验"))
+                .andExpect(jsonPath("$.data.value.conditions.education").value("本科在读"));
+        mvc.perform(get("/api/jobs/recruitments/draft-job")).andExpect(status().isNotFound());
+        catalog.archive(Kind.RECRUITMENT, "visible", 1);
+        mvc.perform(get("/api/jobs/recruitments/visible")).andExpect(status().isNotFound());
+        mvc.perform(get("/api/jobs/recruitments/unknown")).andExpect(status().isNotFound());
+    }
 
     @Test void studentCannotMutateAdminResourcesEvenWithoutSecurityFilter() {
         student("alice");

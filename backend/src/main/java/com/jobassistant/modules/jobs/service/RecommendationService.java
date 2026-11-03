@@ -25,9 +25,12 @@ public class RecommendationService {
         return recommend(kind, revision, city, direction, "", "");
     }
     public List<Recommendation> recommend(Kind kind, String revision, String city, String direction, String keyword, String category) {
+        return recommend(kind, revision, city, direction, keyword, category, "");
+    }
+    public List<Recommendation> recommend(Kind kind, String revision, String city, String direction, String keyword, String category, String education) {
         var profile = profiles.getConfirmedSnapshot(access.owner());
         if (!Objects.equals(revision, profile.revision())) throw JobsException.conflict();
-        var candidates = catalog.list(kind, keyword, category, direction, city, false, 1, 100).items();
+        var candidates = catalog.list(kind, keyword, category, direction, city, education, false, 1, 100).items();
         if (candidates.isEmpty()) return List.of();
         Map<String, Requirement> byKey = new TreeMap<>();
         candidates.forEach(c -> c.value().requirements().forEach(r -> byKey.putIfAbsent(r.key(), r)));

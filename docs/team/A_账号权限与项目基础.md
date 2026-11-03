@@ -163,6 +163,7 @@
 | `backend/src/main/java/com/jobassistant/modules/account/security/AccountSessionFilter.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/account/security/AccountSessionService.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/account/security/GuestIdentityFilter.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/account/service/AccountAvatarService.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/account/service/AccountException.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/account/service/AccountService.java` | 身份查询与登录业务，当前调用明确返回未实现错误 |
 | `backend/src/main/java/com/jobassistant/modules/account/service/AccountWriteGuardService.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
@@ -171,6 +172,7 @@
 | `backend/src/main/java/com/jobassistant/modules/account/service/GuestRateLimitException.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/account/service/GuestTransferService.java` | 调用 B 的迁移接口，协调登录后资料接续，预留业务实现位置 |
 | `backend/src/main/java/com/jobassistant/modules/account/service/UserAdminService.java` | 账号禁用及跨模块删除编排，预留业务实现位置 |
+| `backend/src/main/java/com/jobassistant/modules/account/web/AccountAvatarController.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/account/web/AccountBusinessExceptionHandler.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/account/web/AccountController.java` | 账号与权限 HTTP 控制器，当前仅公开开发状态 |
 | `backend/src/main/java/com/jobassistant/modules/account/web/AccountExceptionHandler.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
@@ -195,6 +197,7 @@
 | `backend/src/main/resources/db/migration/account/V202610101606171__create_account_guest.sql` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/resources/db/migration/account/V202610141117481__account_continuation.sql` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/resources/db/migration/account/V202610141120501__add_account_deletion.sql` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/resources/db/migration/account/V202611030030001__add_account_avatar.sql` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/test/java/com/jobassistant/architecture/ScaffoldHttpTest.java` | 五模块 HTTP 联调与安全默认拒绝测试 |
 | `backend/src/test/java/com/jobassistant/modules/account/AccountAccessHttpTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/test/java/com/jobassistant/modules/account/AccountAuthHttpTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
@@ -217,6 +220,7 @@
 | `backend/src/test/java/com/jobassistant/modules/account/JdbcGuestRepositoryTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `compose.yaml` | 独立 MySQL 8.4 开发容器，默认 3307 不占本机 3306 |
 | `config/ownership.json` | 所有文件的归属规则、成员映射和用途 |
+| `design-qa.md` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `docs/24050134-杨帆-需求分析实践报告.docx` | 项目文档 |
 | `docs/24050134-杨帆-需求分析实践报告.pdf` | 项目文档 |
 | `docs/architecture.md` | 技术、数据与模块协作边界说明 |
@@ -246,7 +250,11 @@
 | `frontend/src/modules/account/adminUsers.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/api/client.ts` | 本模块 HTTP 调用入口，业务接口由负责人补充 |
 | `frontend/src/modules/account/api/types.ts` | 与后端公开契约对应的类型，修改需协调调用方 |
+| `frontend/src/modules/account/avatar.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/account/avatar.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/account/components/AccountAvatar.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/components/AppNavigation.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/account/components/AvatarSettings.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/components/DeletionJobPanel.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/components/FeatureLoginDialog.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/components/PasswordChangeForm.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |

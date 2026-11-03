@@ -128,6 +128,7 @@ class AccountDeletionTest {
         assertThat(repository.countJobs()).isZero();
     }
     @Test void allPreparationsFinishBeforeCleanupThenAIdentityAndReferencesAreErased() {
+        jdbc.update("UPDATE account_user SET avatar_png=? WHERE id=?", new byte[] { 1, 2, 3 }, userId);
         var job=submit();
         jdbc.update("""
             INSERT INTO account_guest(id,token_hash,status,expires_at,bound_user_id,row_version,created_at)
@@ -138,7 +139,7 @@ class AccountDeletionTest {
         assertThat(result.steps()).allSatisfy(step->assertThat(step.state()).isEqualTo("COMPLETED"));
         assertThat(calls.subList(0,4)).allSatisfy(call->assertThat(call).endsWith(":PREPARE"));
         assertThat(calls.subList(4,8)).allSatisfy(call->assertThat(call).endsWith(":CLEANUP"));
-        var identity=jdbc.queryForMap("SELECT username,username_normalized,password_hash FROM account_user WHERE id=?",userId);
+        var identity=jdbc.queryForMap("SELECT username,username_normalized,password_hash,avatar_png FROM account_user WHERE id=?",userId);
         assertThat(identity.values()).allMatch(Objects::isNull);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM account_guest WHERE bound_user_id=?",Integer.class,userId)).isZero();
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM account_delete_reference_fixture",Integer.class)).isZero();

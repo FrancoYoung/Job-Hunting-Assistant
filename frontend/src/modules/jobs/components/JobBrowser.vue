@@ -4,7 +4,6 @@ import { useRouter } from 'vue-router'
 import * as api from '../api/business'
 import type { MatchView } from '../model/matching'
 import MatchResultPanel from './MatchResultPanel.vue'
-import JobsNavigation from './JobsNavigation.vue'
 import JobsAvailabilityNotice from './JobsAvailabilityNotice.vue'
 import TargetSavedNotice from './TargetSavedNotice.vue'
 import { useJobsAvailability } from '../model/useJobsAvailability'
@@ -14,7 +13,7 @@ const items = ref<api.Resource<api.Posting>[]>([]), categories = ref<api.Resourc
 const selected = ref<api.Resource<api.Posting> | null>(null)
 const query = ref(''), city = ref(''), categoryId = ref(''), directionId = ref(''), page = ref(1), total = ref(0)
 const loading = ref(false), busy = ref(false), error = ref(''), snapshotId = ref(''), metadataError = ref('')
-const { capabilities, checking, availabilityError, signedIn, isAdmin, matchingMessage, canMatch, refreshAvailability } = useJobsAvailability()
+const { capabilities, checking, availabilityError, signedIn, matchingMessage, canMatch, refreshAvailability } = useJobsAvailability()
 const hasFilters = computed(() => Boolean(query.value || city.value || categoryId.value || directionId.value || page.value > 1))
 const view = ref<MatchView>({ state: 'idle' }), ranked = ref<api.Recommendation[] | null>(null)
 let sequence = 0
@@ -63,7 +62,7 @@ function resetFilters() { query.value = ''; city.value = ''; categoryId.value = 
 watch(() => props.kind, () => { page.value = 1; void load() })
 </script>
 <template>
-  <section><JobsNavigation :admin="isAdmin" />
+  <section>
     <ol class="flow"><li>筛选并选择{{ kind === 'profiles' ? '岗位方向' : '公司职位' }}</li><li>查看核心要求与加分项</li><li>匹配已确认经历，或直接保存岗位目标</li></ol>
     <JobsAvailabilityNotice :signed-in="signedIn" :checking="checking" :message="matchingMessage" :error="availabilityError" :storage="capabilities?.storage" @refresh="refreshAvailability" />
     <p v-if="kind === 'recruitments'">职位来自企业官方公开信息或管理员发布；已导入内容为整理摘要，请到原始来源核对完整要求和投递状态。</p>

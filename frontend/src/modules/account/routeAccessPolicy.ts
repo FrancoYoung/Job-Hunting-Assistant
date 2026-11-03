@@ -51,7 +51,7 @@ export function accountEntryLocation(route: Pick<RouteLocationNormalized, 'path'
   if (route.path === '/account') return { name: 'AccountPage', query: route.query }
   if (route.path === '/account/continuation' && isWorkflowId(route.query.intentId))
     return { name: 'AccountPage', query: { intentId: route.query.intentId } }
-  return { name: 'AccountPage', query: /^\/(?:profile|jobs|resumes|ai-tools)(?:\/|$)/.test(route.path) ? { redirect: route.fullPath } : {} }
+  return { name: 'AccountPage', query: route.path === '/' || /^\/(?:profile|jobs|resumes|ai-tools)(?:\/|$)/.test(route.path) ? { redirect: route.fullPath } : {} }
 }
 
 function accountDestination(route: AccessRoute, reason?: string, preserveDestination = true) {
@@ -69,10 +69,6 @@ function accountDestination(route: AccessRoute, reason?: string, preserveDestina
 
 export function installAccountRouteGuards(router: Router, session: AccessSession, prompt = useFeatureLoginPrompt()): () => void {
   const removeGuard = router.beforeEach(async (to, from) => {
-    if (to.path === '/' && !isNotFound(to)) {
-      await session.initialize()
-      return session.status.value === 'AUTHENTICATED' && session.user.value ? '/profile' : '/jobs'
-    }
     if (isNotFound(to) || routeAccessPolicy(to.path) === 'PUBLIC') return true
     await session.initialize()
     if (canAccessRoute(to, session)) return true

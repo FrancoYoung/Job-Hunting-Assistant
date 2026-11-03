@@ -113,6 +113,15 @@ public class JdbcAccountRepository implements AccountRepository {
             .param("occurredAt", Timestamp.from(occurredAt)).param("requestId", requestId).update();
     }
 
+    @Override public Optional<byte[]> findAvatar(String userId) {
+        return jdbc.sql("SELECT avatar_png FROM account_user WHERE id=:id AND status='ACTIVE'")
+            .param("id", userId).query((rs, row) -> rs.getBytes("avatar_png")).optional();
+    }
+    @Override public int updateAvatar(String userId, byte[] png, Instant now) {
+        return jdbc.sql("UPDATE account_user SET avatar_png=:png, row_version=row_version+1, updated_at=:now WHERE id=:id AND status='ACTIVE'")
+            .param("png", png, java.sql.Types.BLOB).param("now", Timestamp.from(now)).param("id", userId).update();
+    }
+
     @Override
     public int updatePassword(String userId, String passwordHash, long expectedVersion, Instant now) {
         return jdbc.sql("""

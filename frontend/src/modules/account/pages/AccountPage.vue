@@ -11,6 +11,7 @@ import type { ContinuationCapabilities } from '../api/types'
 import { resumePendingContinuation } from '../continuation'
 import { readPendingContinuation, usePendingContinuation } from '../pendingContinuation'
 import PasswordChangeForm from '../components/PasswordChangeForm.vue'
+import AvatarSettings from '../components/AvatarSettings.vue'
 
 const session = useAccountSession()
 const { status, user, error, notice, busy, isAuthenticated, guestAvailable } = session
@@ -191,6 +192,7 @@ onBeforeUnmount(() => { password.value = ''; confirmPassword.value = ''; clearIn
             <RouterLink to="/jobs">查看岗位匹配</RouterLink>
             <RouterLink v-if="user.role === 'ADMIN'" to="/admin/users">用户管理</RouterLink>
           </div>
+          <AvatarSettings />
           <PasswordChangeForm />
           <button class="secondary-button sign-out" type="button" :disabled="Boolean(busy)" @click="signOut">{{ busy === 'LOGOUT' ? '正在退出…' : '退出登录' }}</button>
         </div>

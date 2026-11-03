@@ -12,7 +12,12 @@ public final class ResumeModels {
                           Contact contact, Design design, String taskId) { }
     public record Summary(String id, String name, String currentVersionId, long revision, Instant updatedAt, String storageMode) { }
     public record View(String id, String name, String currentVersionId, long revision, List<Version> versions, String storageMode) { }
-    public record Create(String name, String targetId, List<String> factIds, String language, Design design, String requestId) { }
+    public record Create(String name, String targetId, List<String> factIds, String language, Design design, String requestId,
+                         @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL) Contact contact) {
+        public Create(String name, String targetId, List<String> factIds, String language, Design design, String requestId) {
+            this(name, targetId, factIds, language, design, requestId, null);
+        }
+    }
     public record Save(long baseRevision, String name, ResumeSnapshot snapshot, Contact contact, Design design) { }
     public record Confirm(long baseRevision, String taskId, List<String> selectedSectionIds) { }
     public record Restore(long baseRevision, String versionId, String requestId) { }

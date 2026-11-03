@@ -49,6 +49,8 @@ public class UnavailableAccountRepository implements AccountRepository {
     @Override public int updatePassword(String userId, String passwordHash, long expectedVersion, Instant now) {
         requireAvailable(); return 0;
     }
+    @Override public Optional<byte[]> findAvatar(String userId) { requireAvailable(); return Optional.empty(); }
+    @Override public int updateAvatar(String userId, byte[] png, Instant now) { requireAvailable(); return 0; }
     @Override public void appendAudit(String actorId, String action, String targetId, Instant occurredAt, String requestId) {
         requireAvailable();
     }

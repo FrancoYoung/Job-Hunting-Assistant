@@ -25,7 +25,7 @@ public class JobsBusinessController {
     public record Revision(long baseRevision) {}
     public record Selection(String sourceType, String sourceId, long sourceRevision) {}
     public record MatchInput(String snapshotId, String expectedProfileRevision) {}
-    public record RecommendationInput(String expectedProfileRevision, String city, String directionId, String keyword, String categoryId) {}
+    public record RecommendationInput(String expectedProfileRevision, String city, String directionId, String keyword, String categoryId, String education) {}
     @GetMapping("/capabilities") public ApiResponse<?> capabilities() {
         return ApiResponse.ok(Map.of("storage", records.store().mode(), "aiConfigured", ai.configured(), "sourceConfigured", source.configured()));
     }
@@ -43,8 +43,9 @@ public class JobsBusinessController {
     @GetMapping({"/profiles", "/recruitments"}) public ApiResponse<?> list(jakarta.servlet.http.HttpServletRequest request,
             @RequestParam(defaultValue="") String keyword, @RequestParam(defaultValue="") String categoryId,
             @RequestParam(defaultValue="") String directionId, @RequestParam(defaultValue="") String city,
+            @RequestParam(defaultValue="") String education,
             @RequestParam(defaultValue="1") int page, @RequestParam(defaultValue="20") int size) {
-        return ApiResponse.ok(catalog.list(kind(request.getRequestURI()), keyword, categoryId, directionId, city, false, page, size));
+        return ApiResponse.ok(catalog.list(kind(request.getRequestURI()), keyword, categoryId, directionId, city, education, false, page, size));
     }
     @GetMapping({"/profiles/{id}", "/recruitments/{id}"}) public ApiResponse<?> detail(@PathVariable String id, jakarta.servlet.http.HttpServletRequest request) {
         return ApiResponse.ok(catalog.publicOne(kind(request.getRequestURI()), id));
@@ -78,7 +79,7 @@ public class JobsBusinessController {
     @PostMapping({"/recommendations", "/recruitment-recommendations"}) public ApiResponse<?> recommend(jakarta.servlet.http.HttpServletRequest request,
             @RequestBody RecommendationInput input) {
         return ApiResponse.ok(recommendations.recommend(request.getRequestURI().contains("recruitment") ? Kind.RECRUITMENT : Kind.PROFILE,
-                input.expectedProfileRevision(), input.city(), input.directionId(), input.keyword(), input.categoryId()));
+                input.expectedProfileRevision(), input.city(), input.directionId(), input.keyword(), input.categoryId(), input.education()));
     }
     @PostMapping("/admin/collection-runs") public ApiResponse<?> collect() { return ApiResponse.ok(recruitment.collect()); }
     @GetMapping("/admin/collection-runs") public ApiResponse<?> runs() { return ApiResponse.ok(recruitment.runs()); }

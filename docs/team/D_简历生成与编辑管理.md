@@ -121,9 +121,20 @@
 | `frontend/src/modules/resume/api/client.ts` | 本模块 HTTP 调用入口，业务接口由负责人补充 |
 | `frontend/src/modules/resume/api/types.ts` | 与后端公开契约对应的类型，修改需协调调用方 |
 | `frontend/src/modules/resume/components/ResumeLayout.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/resume/components/ResumeLibrary.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/resume/components/ResumePreview.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/resume/components/ResumeSubNavigation.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/resume/components/SaveResumeDialog.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/resume/components/TemplateGallery.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/resume/index.ts` | 本模块唯一跨模块公开入口 |
+| `frontend/src/modules/resume/model/blankDraft.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/resume/model/blankDraft.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/resume/model/creationNavigation.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/resume/model/creationNavigation.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/resume/model/resumeSearch.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/resume/model/resumeSearch.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/resume/model/templateCatalog.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/resume/model/templateCatalog.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/resume/model/templates.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/resume/model/templates.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/resume/pages/ResumeEditorPage.vue` | 编辑、AI 候选预览及确认保存页面 |

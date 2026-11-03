@@ -27,18 +27,21 @@ describe('岗位页面的功能门槛与下一步', () => {
   it('游客看到登录说明和禁用的推荐按钮，登录链接保留当前目的地', async () => {
     const html = await render(JobsPage, '/jobs')
     expect(html).toContain('/account?redirect=/jobs')
-    expect(html).toMatch(/<button disabled[^>]*>根据我的经历推荐/)
-    expect(html).toContain('通用能力画像')
-    expect(html).toContain('/jobs/jd')
+    expect(html).toMatch(/<button[^>]*disabled[^>]*>根据我的经历推荐/)
+    expect(html).toContain('招聘职位')
+    expect(html).toContain('岗位 AI 服务')
+    expect(html).toContain('暂时没有可浏览的招聘职位')
+    expect(html).not.toContain('HR')
+    expect(html).not.toContain('aria-label="岗位模块导航"')
     expect(html).not.toContain('登录已过期')
   })
-  it('未配置 AI 的 JD 页面有人工核对路径和完整导航', async () => {
+  it('未配置 AI 的 JD 页面保留人工核对路径且不重复公共子导航', async () => {
     signedIn.value = true
     const html = await render(JdAnalysisPage, '/jobs/jd')
     expect(html).toContain('AI 提取尚未配置')
     expect(html).toContain('手工填写岗位名称')
     expect(html).toContain('个人经历服务尚未接入')
-    expect(html).toContain('/jobs/recruitment')
+    expect(html).not.toContain('aria-label="岗位模块导航"')
     expect(html).toContain('保存原文并开始核对')
     expect(html).not.toContain('已保存岗位目标')
   })

@@ -15,6 +15,10 @@ export const logoutAccount = () => post<LogoutResult>('/api/account/logout', {})
 export const changeAccountPassword = (currentPassword: string, newPassword: string) =>
   post<{ changed: boolean; reauthenticationRequired: boolean }>('/api/account/password', { currentPassword, newPassword })
 export const createGuestSession = () => post<GuestSessionResult>('/api/account/guest-session', {})
+export interface AccountAvatar { image: string | null }
+export const loadAccountAvatar = () => request<AccountAvatar>('/api/account/avatar')
+export const uploadAccountAvatar = (file: File) => request<AccountAvatar>('/api/account/avatar', { method: 'PUT', headers: { 'Content-Type': file.type || 'application/octet-stream' }, body: file })
+export const clearAccountAvatar = () => request<AccountAvatar>('/api/account/avatar', { method: 'DELETE' })
 
 export function getAdminUsers(filters: AdminUsersQuery): Promise<AdminUsersPage> {
   const query = new URLSearchParams({ page: String(filters.page), size: String(filters.size) })

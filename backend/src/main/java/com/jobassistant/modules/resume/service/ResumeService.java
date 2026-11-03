@@ -54,6 +54,7 @@ public class ResumeService implements ResumeApi {
         ResumeRules.text(input.name(), 100, true); ResumeRules.text(input.requestId(), 100, true);
         if (!Set.of("zh-CN", "en").contains(input.language() == null ? "" : input.language()) || input.factIds() == null || input.factIds().isEmpty()
                 || input.factIds().size() > 20 || new HashSet<>(input.factIds()).size() != input.factIds().size()) throw ResumeException.invalid("请选择 1–20 条已确认经历和简历语言。");
+        if (input.contact() != null) ResumeRules.contact(input.contact());
         var design = ResumeRules.design(input.design()); String owner = owner();
         String id = UUID.nameUUIDFromBytes((owner + "|create|" + input.requestId()).getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
         String fingerprint = mapper.writeValueAsString(input);
@@ -71,7 +72,8 @@ public class ResumeService implements ResumeApi {
             String versionId = UUID.randomUUID().toString();
             var snapshot = new ResumeSnapshot(id, versionId, UUID.randomUUID().toString(), input.language(), targetId, target == null ? "" : target.revision(), facts.revision(), sections);
             ResumeRules.snapshot(snapshot);
-            var basic = facts.basics(); var contact = new Contact(basic.name(), basic.phone(), basic.email(), basic.city());
+            var basic = facts.basics();
+            var contact = input.contact() != null ? input.contact() : new Contact(basic.name(), basic.phone(), basic.email(), basic.city());
             var version = new Version(versionId, "初始版本", Instant.now(), snapshot, contact, design, null);
             return view(store.save(id, owner, 0, mapper.writeValueAsString(new Document(input.name().trim(), versionId, List.of(version), List.of(new Receipt("create", fingerprint, versionId))))));
         });

@@ -26,6 +26,8 @@ import tools.jackson.databind.ObjectMapper;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -71,6 +73,49 @@ class AccountAuthHttpTest {
         mvc.perform(get("/api/resume/private").session(csrf.session()))
             .andExpect(status().isUnauthorized())
             .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+    }
+
+    @Test
+    void avatarUploadIsSanitizedPersistentOwnerScopedAndCsrfProtected() throws Exception {
+        var alice = register("avatar_alice", PASSWORD);
+        mvc.perform(get("/api/account/avatar").session(alice)).andExpect(status().isOk()).andExpect(jsonPath("$.data.image").isEmpty());
+        var token = csrf(alice);
+        mvc.perform(put("/api/account/avatar").session(alice).contentType("image/png").content(avatarPng(40, 20)))
+            .andExpect(status().isForbidden());
+        var saved = mvc.perform(put("/api/account/avatar").session(alice).header(token.headerName(), token.token()).contentType("image/png").content(avatarPng(40, 20)))
+            .andExpect(status().isOk()).andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store"))).andReturn();
+        String image = json.readTree(saved.getResponse().getContentAsString()).path("data").path("image").asString();
+        assertThat(image).startsWith("data:image/png;base64,");
+        var png = java.util.Base64.getDecoder().decode(image.substring(image.indexOf(',') + 1));
+        var decoded = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(png));
+        assertThat(decoded.getWidth()).isEqualTo(256); assertThat(decoded.getHeight()).isEqualTo(256);
+        assertIdentity(alice, "avatar_alice");
+        var bob = register("avatar_bob", PASSWORD);
+        mvc.perform(get("/api/account/avatar").session(bob)).andExpect(status().isOk()).andExpect(jsonPath("$.data.image").isEmpty());
+        var login = mvc.perform(write("/api/account/login", csrf(null), Map.of("username", "avatar_alice", "password", PASSWORD))).andExpect(status().isOk()).andReturn();
+        mvc.perform(get("/api/account/avatar").session(session(login))).andExpect(status().isOk()).andExpect(jsonPath("$.data.image").value(image));
+        var clearing = csrf(alice);
+        mvc.perform(delete("/api/account/avatar").session(alice).header(clearing.headerName(), clearing.token())).andExpect(status().isOk()).andExpect(jsonPath("$.data.image").isEmpty());
+        assertThat(jdbc.queryForObject("SELECT avatar_png FROM account_user WHERE username_normalized='avatar_alice'", byte[].class)).isNull();
+    }
+
+    @Test
+    void avatarsRejectAnonymousOversizedCorruptAndExcessiveDimensions() throws Exception {
+        mvc.perform(get("/api/account/avatar")).andExpect(status().isUnauthorized());
+        var user = register("avatar_validation", PASSWORD); var token = csrf(user);
+        for (byte[] invalid : new byte[][] { new byte[0], "<svg/>".getBytes(java.nio.charset.StandardCharsets.UTF_8) })
+            mvc.perform(put("/api/account/avatar").session(user).header(token.headerName(), token.token()).content(invalid)).andExpect(status().isBadRequest());
+        mvc.perform(put("/api/account/avatar").session(user).header(token.headerName(), token.token()).content(new byte[2 * 1024 * 1024 + 1]))
+            .andExpect(status().isPayloadTooLarge());
+        mvc.perform(put("/api/account/avatar").session(user).header(token.headerName(), token.token()).content(avatarPng(5000, 1)))
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("AVATAR_DIMENSIONS"));
+        mvc.perform(get("/api/account/avatar").session(user)).andExpect(status().isOk()).andExpect(jsonPath("$.data.image").isEmpty());
+    }
+
+    private byte[] avatarPng(int width, int height) throws Exception {
+        var image = new java.awt.image.BufferedImage(width, height, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        var graphics = image.createGraphics(); graphics.setColor(new java.awt.Color(29, 107, 80)); graphics.fillRect(0, 0, width, height); graphics.dispose();
+        var output = new java.io.ByteArrayOutputStream(); javax.imageio.ImageIO.write(image, "PNG", output); return output.toByteArray();
     }
 
     @Test

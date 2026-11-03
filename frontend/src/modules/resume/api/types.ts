@@ -5,5 +5,5 @@ export interface ResumeContact { name: string; phone: string; email: string; cit
 export interface ResumeVersion { id: string; label: string; createdAt: string; snapshot: ResumeSnapshot; contact: ResumeContact; design: ResumeDesign; taskId: string | null }
 export interface ResumeSummary { id: string; name: string; currentVersionId: string; revision: number; updatedAt: string; storageMode: string }
 export interface ResumeView { id: string; name: string; currentVersionId: string; revision: number; versions: ResumeVersion[]; storageMode: string }
-export interface ResumeCreate { name: string; targetId: string; factIds: string[]; language: 'zh-CN' | 'en'; design: ResumeDesign; requestId: string }
+export interface ResumeCreate { name: string; targetId: string; factIds: string[]; language: 'zh-CN' | 'en'; design: ResumeDesign; requestId: string; contact?: ResumeContact }
 export interface ResumeSave { baseRevision: number; name: string; snapshot: ResumeSnapshot; contact: ResumeContact; design: ResumeDesign }

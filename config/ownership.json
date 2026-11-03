@@ -29,6 +29,10 @@
   },
   "rules": [
     {
+      "path": "design-qa.md",
+      "owner": "A"
+    },
+    {
       "path": "frontend/src/modules/account/",
       "owner": "A"
     },

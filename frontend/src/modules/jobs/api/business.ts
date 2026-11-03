@@ -18,7 +18,7 @@ export interface Run { source: string; status: string; received: number; created
 export interface Recommendation { posting: Resource<Posting>; match: MatchResult; conditions: { field: string; expected: string; actual: string; status: string }[] }
 export interface Capabilities { storage: string; aiConfigured: boolean; sourceConfigured: boolean }
 export type ProfileStatus = 'LOGIN_REQUIRED' | 'NOT_READY' | 'EMPTY' | 'READY' | 'UNAVAILABLE'
-export interface RecommendationFilters { keyword: string; categoryId: string; city: string; directionId: string }
+export interface RecommendationFilters { keyword: string; categoryId: string; city: string; directionId: string; education?: string }
 export const emptyPosting = (): Posting => ({ title: '', categoryId: '', directionId: '', company: '', responsibilities: '', rawJd: '', requirements: [], conditions: { city: '', education: '', grade: '' }, status: 'DRAFT', source: 'MANUAL', sourceUrl: '', sourceKey: '', validUntil: null })
 const root = '/api/jobs'
 const encode = encodeURIComponent
@@ -30,6 +30,7 @@ export const capabilities = () => request<Capabilities>(root + '/capabilities')
 export const profileReadiness = () => request<{ status: ProfileStatus }>(root + '/profile-readiness')
 export const categories = () => request<Resource<Category>[]>(root + '/categories')
 export const listPostings = (kind: Kind, query: Record<string, string>, admin = false) => request<Page<Resource<Posting>>>(`${root}/${admin ? 'admin/' : ''}${kind}?${new URLSearchParams(query)}`)
+export const getPosting = (kind: Kind, id: string) => request<Resource<Posting>>(`${root}/${kind}/${encode(id)}`)
 export const savePosting = (kind: Kind, value: Posting, existing?: Resource<Posting>) => existing ? write<Resource<Posting>>(`/admin/${kind}/${encode(existing.id)}`, 'PATCH', { baseRevision: existing.revision, value }) : write<Resource<Posting>>(`/admin/${kind}`, 'POST', value)
 export const archivePosting = (kind: Kind, value: Resource<Posting>) => write<Resource<Posting>>(`/admin/${kind}/${encode(value.id)}?revision=${value.revision}`, 'DELETE')
 export const saveCategory = (value: Category, existing?: Resource<Category>) => existing ? write<Resource<Category>>(`/admin/categories/${encode(existing.id)}`, 'PATCH', { baseRevision: existing.revision, value }) : write<Resource<Category>>('/admin/categories', 'POST', value)

@@ -17,7 +17,7 @@ describe('C 业务接口契约', () => {
   })
   it('推荐保留全部当前筛选条件', async () => {
     const fetch = vi.fn().mockImplementation(async () => response([])); vi.stubGlobal('fetch', fetch)
-    const filters = { keyword: 'Java & 数据', categoryId: 'backend', city: '上海', directionId: 'java' }
+    const filters = { keyword: 'Java & 数据', categoryId: 'backend', city: '上海', directionId: 'java', education: '本科' }
     await api.recommend('profiles', 'v2', filters)
     expect(fetch.mock.calls[0][0]).toBe('/api/jobs/recommendations')
     expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ expectedProfileRevision: 'v2', ...filters })
@@ -45,11 +45,19 @@ describe('C 业务接口契约', () => {
   it('筛选参数编码，默认不读取管理员列表', async () => {
     const fetch = vi.fn().mockResolvedValue(response({ items: [], total: 0, page: 1, size: 20 }))
     vi.stubGlobal('fetch', fetch)
-    await api.listPostings('recruitments', { city: '上海', keyword: 'Java & 数据', page: '2' })
+    await api.listPostings('recruitments', { city: '上海', keyword: 'Java & 数据', education: '本科', page: '2' })
     const url = new URL(fetch.mock.calls[0][0], 'http://localhost')
     expect(url.pathname).toBe('/api/jobs/recruitments')
     expect(url.searchParams.get('keyword')).toBe('Java & 数据')
     expect(url.searchParams.get('city')).toBe('上海')
+    expect(url.searchParams.get('education')).toBe('本科')
+  })
+  it('详情按编码后的标识读取，找不到时保留真实错误', async () => {
+    const fetch = vi.fn().mockResolvedValueOnce(response({ id: 'job-1' })).mockResolvedValueOnce(response(null, 404))
+    vi.stubGlobal('fetch', fetch)
+    await expect(api.getPosting('recruitments', 'job-1')).resolves.toMatchObject({ id: 'job-1' })
+    expect(fetch.mock.calls[0][0]).toBe('/api/jobs/recruitments/job-1')
+    await expect(api.getPosting('recruitments', 'missing')).rejects.toMatchObject({ status: 404 })
   })
   it('更新携带修订，冲突直接交由页面提示而不是覆盖', async () => {
     const fetch = vi.fn().mockResolvedValue(response(null, 409)); vi.stubGlobal('fetch', fetch)

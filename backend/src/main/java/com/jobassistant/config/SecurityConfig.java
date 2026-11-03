@@ -70,6 +70,7 @@ public class SecurityConfig {
                 "/api/account/register", "/api/account/login", "/api/account/logout", "/api/account/guest-session"
             ).permitAll()
             .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/account/password").hasAnyRole("STUDENT", "ADMIN")
+            .requestMatchers("/api/account/avatar").hasAnyRole("STUDENT", "ADMIN")
             .requestMatchers("/api/account/flow-intents/*/claim", "/api/account/flow-intents/*/target-continuation",
                 "/api/account/flow-intents/*/target", "/api/account/transfers/**").hasAnyRole("STUDENT", "ADMIN")
             .requestMatchers("/api/account/flow-intents", "/api/account/flow-intents/*").hasAnyRole("GUEST", "STUDENT", "ADMIN")

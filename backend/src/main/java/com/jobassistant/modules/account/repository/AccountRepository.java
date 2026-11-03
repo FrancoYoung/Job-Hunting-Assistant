@@ -16,6 +16,8 @@ public interface AccountRepository {
     Optional<AccountUser> findByIdForUpdate(String userId);
     int updateStatus(String userId, String status, long expectedVersion, Instant now);
     int updatePassword(String userId, String passwordHash, long expectedVersion, Instant now);
+    Optional<byte[]> findAvatar(String userId);
+    int updateAvatar(String userId, byte[] png, Instant now);
     void appendAudit(String actorId, String action, String targetId, Instant occurredAt, String requestId);
     void lockAdministratorBootstrap();
     long countAdministrators();

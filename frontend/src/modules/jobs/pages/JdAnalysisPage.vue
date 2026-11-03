@@ -5,12 +5,11 @@ import * as api from '../api/business'
 import type { MatchView } from '../model/matching'
 import { useJobsAvailability } from '../model/useJobsAvailability'
 import PostingEditor from '../components/PostingEditor.vue'
-import JobsNavigation from '../components/JobsNavigation.vue'
 import JobsAvailabilityNotice from '../components/JobsAvailabilityNotice.vue'
 import TargetSavedNotice from '../components/TargetSavedNotice.vue'
 import MatchResultPanel from '../components/MatchResultPanel.vue'
 const route = useRoute(), router = useRouter()
-const { capabilities, checking, availabilityError, signedIn, isAdmin, matchingMessage, canMatch, refreshAvailability } = useJobsAvailability()
+const { capabilities, checking, availabilityError, signedIn, matchingMessage, canMatch, refreshAvailability } = useJobsAvailability()
 const raw = ref(''), draft = ref<api.Resource<api.Draft> | null>(null), busy = ref(false), error = ref(''), snapshotId = ref(''), dirty = ref(false)
 const view = ref<MatchView>({ state: 'idle' })
 function resetResult() { snapshotId.value = ''; view.value = { state: 'idle' } }
@@ -55,7 +54,6 @@ onMounted(() => {
 <template>
   <h1>粘贴 JD，核对岗位要求</h1>
   <p>JD 就是招聘信息中的岗位描述。将原文整理为核心要求和加分项，确认后可以匹配自己的经历，也可以直接保存岗位目标。</p>
-  <JobsNavigation :admin="isAdmin" />
   <ol class="flow"><li>粘贴原文并创建分析</li><li>手工填写或使用 AI 提取，逐项核对并确认</li><li>分析经历匹配，或直接保存目标</li></ol>
   <JobsAvailabilityNotice :signed-in="signedIn" :checking="checking" :message="matchingMessage" :error="availabilityError" :storage="capabilities?.storage" @refresh="refreshAvailability" />
   <p v-if="capabilities && !capabilities.aiConfigured">AI 提取尚未配置。登录后可创建分析，手工填写岗位名称、能力要求及对应的原文引文，再确认保存。</p>
