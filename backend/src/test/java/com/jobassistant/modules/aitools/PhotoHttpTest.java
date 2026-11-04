@@ -61,4 +61,19 @@ class PhotoHttpTest {
         mvc.perform(delete(root).session(alice).with(csrf())).andExpect(status().isOk());
         mvc.perform(get(root + "/images/saved").session(alice)).andExpect(status().isNotFound());
     }
+
+    @Test void editorEndpointsRequireOwnerAndCsrf() throws Exception {
+        var alice = AccountTestLogin.register(mvc); var bob = AccountTestLogin.register(mvc);
+        String body = mvc.perform(post("/api/ai-tools/photos").session(alice).with(csrf()).contentType("image/jpeg")
+            .content(PhotoServiceTest.image(500, 600, Color.WHITE))).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        String root = "/api/ai-tools/photos/" + mapper.readTree(body).path("data").path("id").asText();
+        mvc.perform(post(root + "/editor").session(alice)).andExpect(status().isForbidden());
+        mvc.perform(post(root + "/editor").session(bob).with(csrf())).andExpect(status().isNotFound());
+        String edit = "{\"size\":\"one-inch\",\"background\":\"FFFFFF\",\"outfit\":\"dark-suit\",\"scale\":100,\"x\":0,\"y\":0,\"rotation\":0,\"collar\":50,\"feather\":1,\"edits\":[],\"crop\":{\"x\":0,\"y\":0,\"width\":300,\"height\":420}}";
+        mvc.perform(post(root + "/editor/render").session(bob).with(csrf()).contentType("application/json").content(edit))
+            .andExpect(status().isNotFound());
+        mvc.perform(post(root + "/editor/render").session(alice).with(csrf()).contentType("application/json").content("{}"))
+            .andExpect(status().isBadRequest());
+        verifyNoInteractions(client);
+    }
 }

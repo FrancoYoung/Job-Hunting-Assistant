@@ -26,6 +26,23 @@ export const uploadPhoto = (image: Blob) => mutate<PhotoAsset>(root, {
 export const generatePhoto = (id: string, options: PhotoOptions) => mutate<PhotoAsset>(`${root}/${encodeURIComponent(id)}/generate`, {
   method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(options),
 })
+export interface PhotoStroke { kind: 'region' | 'brush'; mode: 'erase' | 'restore'; x: number; y: number; radius: number }
+export interface PhotoCrop { x: number; y: number; width: number; height: number }
+export interface PhotoEdit {
+  size: 'one-inch' | 'two-inch'; background: string; outfit: Outfit
+  scale: number; x: number; y: number; rotation: number; collar: number; feather: number
+  edits: PhotoStroke[]; crop: PhotoCrop
+}
+export interface GarmentLayer { image: string; x: number; y: number; width: number; height: number }
+export interface PhotoLayers {
+  width: number; height: number; source: string; mask: string; matte: string; locked: string; neck: string
+  anchorX: number; anchorY: number; chin: number; neckBottom: number
+  garments: Record<'dark-suit' | 'gray-suit', GarmentLayer>
+}
+export const preparePhotoEditor = (id: string) => mutate<PhotoLayers>(`${root}/${encodeURIComponent(id)}/editor`, { method: 'POST' })
+export const renderPhotoEditor = (id: string, commands: PhotoEdit) => mutate<PhotoAsset>(`${root}/${encodeURIComponent(id)}/editor/render`, {
+  method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(commands),
+})
 export const savePhoto = (id: string) => mutate<PhotoAsset>(`${root}/${encodeURIComponent(id)}/save`, { method: 'POST' })
 export const deleteOriginal = (id: string) => mutate<PhotoAsset>(`${root}/${encodeURIComponent(id)}/original`, { method: 'DELETE' })
 export const deletePhoto = (id: string) => mutate<void>(`${root}/${encodeURIComponent(id)}`, { method: 'DELETE' })

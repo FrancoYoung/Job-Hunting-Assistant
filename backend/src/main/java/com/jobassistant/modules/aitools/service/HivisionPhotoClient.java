@@ -71,6 +71,23 @@ public class HivisionPhotoClient {
         catch (InterruptedException e) { Thread.currentThread().interrupt(); return false; }
     }
 
+    public JsonNode prepareEditor(byte[] source) {
+        JsonNode layers = post("photo_editor/prepare", source, Map.of()).path("layers");
+        if (layers.path("width").asInt() < 100 || layers.path("width").asInt() > 840
+            || layers.path("height").asInt() < 100 || layers.path("height").asInt() > 840 || !layers.has("locked")) {
+            throw new PhotoException(502, "INVALID_MODEL_RESPONSE", "图像服务未返回有效的分割图层。");
+        }
+        return layers;
+    }
+
+    public byte[] renderEditor(byte[] source, com.jobassistant.modules.aitools.api.PhotoEdit commands) {
+        JsonNode response = post("photo_editor/render", source, Map.of("commands", mapper.writeValueAsString(commands)));
+        if (!response.path("face_pixels_preserved").asBoolean()) {
+            throw new PhotoException(502, "FACE_PROTECTION_FAILED", "面部保护检查未通过，已有照片已保留。");
+        }
+        return decode(response, "image_base64");
+    }
+
     public byte[] generateFormal(byte[] source, int width, int height, String background, int beauty,
             String outfit, int scale, int x, int y) {
         Map<String, String> fields = new LinkedHashMap<>();
@@ -124,6 +141,9 @@ public class HivisionPhotoClient {
                 JsonNode node = mapper.readTree(data);
                 if (!node.path("status").asBoolean()) {
                     switch (node.path("code").asText()) {
+                        case "INVALID_EDITOR" -> throw new PhotoException(400, "INVALID_EDITOR", "编辑参数无效，请重新分割后重试。");
+                        case "INVALID_CROP" -> throw new PhotoException(400, "INVALID_CROP", "裁切范围必须包含完整面部，请缩小缩放比例或调整裁切位置。");
+                        case "FACE_PROTECTION_FAILED" -> throw new PhotoException(422, "FACE_PROTECTION_FAILED", "面部保护检查未通过，原图和已有结果保留。");
                         case "OUTFIT_ASSETS_MISSING" -> throw new PhotoException(503, "OUTFIT_ASSETS_MISSING", "换装模型或素材未准备好，请先运行证件照安装脚本。");
                         case "OUTFIT_UNSUITABLE" -> throw new PhotoException(422, "OUTFIT_UNSUITABLE", "无法可靠衔接领口，请换用面部清晰、露出颈部和双肩的正面照，或维持原服装。");
                         case "INVALID_OUTFIT" -> throw new PhotoException(400, "INVALID_OUTFIT", "换装样式或位置参数无效。");

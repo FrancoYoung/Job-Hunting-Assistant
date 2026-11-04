@@ -63,6 +63,17 @@ public class PhotoController {
         return ApiResponse.ok(service.save(owner(request), id));
     }
 
+    @PostMapping("/{id}/editor")
+    public ResponseEntity<ApiResponse<tools.jackson.databind.JsonNode>> editor(HttpServletRequest request, @PathVariable String id) throws IOException {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ApiResponse.ok(service.prepareEditor(owner(request), id)));
+    }
+
+    @PostMapping("/{id}/editor/render")
+    public ApiResponse<PhotoAsset> renderEditor(HttpServletRequest request, @PathVariable String id,
+            @RequestBody com.jobassistant.modules.aitools.api.PhotoEdit edit) throws IOException {
+        return ApiResponse.ok(service.renderEditor(owner(request), id, edit));
+    }
+
     @DeleteMapping("/{id}/original")
     public ApiResponse<PhotoAsset> deleteOriginal(HttpServletRequest request, @PathVariable String id) throws IOException {
         return ApiResponse.ok(service.deleteOriginal(owner(request), id));

@@ -49,6 +49,35 @@ public class PhotoService {
     public boolean available() { return client.available(); }
     public boolean formalAvailable() { return client.formalAvailable(); }
 
+    public synchronized tools.jackson.databind.JsonNode prepareEditor(String owner, String id) throws IOException {
+        owned(owner, id);
+        return client.prepareEditor(editorOriginal(id));
+    }
+
+    private byte[] editorOriginal(String id) throws IOException {
+        Path source = folder(id).resolve("original.jpg");
+        if (!Files.exists(source)) throw new PhotoException(409, "ORIGINAL_DELETED", "原图已删除，无法继续编辑，请重新上传。");
+        return Files.readAllBytes(source);
+    }
+
+    public synchronized PhotoAsset renderEditor(String owner, String id, com.jobassistant.modules.aitools.api.PhotoEdit edit) throws IOException {
+        Properties data = owned(owner, id);
+        if (edit == null || !edit.valid()) throw new PhotoException(400, "INVALID_EDITOR", "分割、正装或裁切参数无效。");
+        byte[] output = client.renderEditor(editorOriginal(id), edit);
+        BufferedImage image = readImage(output);
+        int width = edit.size().equals("one-inch") ? 295 : 413;
+        int height = edit.size().equals("one-inch") ? 413 : 579;
+        if (image.getWidth() != width || image.getHeight() != height) throw new PhotoException(502, "INVALID_MODEL_RESPONSE", "返回照片尺寸不正确，已有结果已保留。");
+        return publish(owner, () -> {
+            Path directory = folder(id);
+            Files.write(directory.resolve("preview.tmp"), output);
+            Files.move(directory.resolve("preview.tmp"), directory.resolve("preview.png"), StandardCopyOption.REPLACE_EXISTING);
+            setVariant(data, "preview", new Variant(width, height, edit.background(), 0, edit.outfit(), (int)Math.round(edit.scale()), (int)Math.round(edit.x()), (int)Math.round(edit.y())));
+            write(directory, data);
+            return view(id, data);
+        });
+    }
+
     public synchronized PhotoAsset upload(String owner, byte[] bytes) throws IOException {
         purgeExpired();
         if (list(owner).size() >= 20) {

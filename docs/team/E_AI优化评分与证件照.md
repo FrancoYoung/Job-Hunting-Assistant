@@ -101,6 +101,7 @@
 | `backend/src/main/java/com/jobassistant/modules/aitools/api/ChangeProposal.java` | 跨模块数据契约，字段变更需通知调用方 |
 | `backend/src/main/java/com/jobassistant/modules/aitools/api/CopilotModels.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/aitools/api/PhotoAsset.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/aitools/api/PhotoEdit.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/aitools/api/ScoreModels.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/aitools/domain/CopilotState.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/aitools/repository/CopilotStore.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
@@ -147,9 +148,11 @@
 | `docs/modules/ai-tools/github-sync-20261028.md` | 项目文档 |
 | `docs/modules/ai-tools/mysql-local-verification.md` | 项目文档 |
 | `docs/modules/ai-tools/persistence.md` | 项目文档 |
+| `docs/modules/ai-tools/photo-editor-20261104.md` | 项目文档 |
 | `docs/modules/ai-tools/photo-runtime/.gitignore` | 项目文档 |
 | `docs/modules/ai-tools/photo-runtime/SOURCES.md` | 项目文档 |
 | `docs/modules/ai-tools/photo-runtime/outfit.py` | 项目文档 |
+| `docs/modules/ai-tools/photo-runtime/photo_editor.py` | 项目文档 |
 | `docs/modules/ai-tools/photo-runtime/photo_engine.py` | 项目文档 |
 | `docs/modules/ai-tools/photo-runtime/requirements.lock.txt` | 项目文档 |
 | `docs/modules/ai-tools/photo-runtime/setup-outfit.ps1` | 项目文档 |
@@ -157,6 +160,7 @@
 | `docs/modules/ai-tools/photo-runtime/start-photo.ps1` | 项目文档 |
 | `docs/modules/ai-tools/photo-runtime/stop-photo.ps1` | 项目文档 |
 | `docs/modules/ai-tools/photo-runtime/test_outfit.py` | 项目文档 |
+| `docs/modules/ai-tools/photo-runtime/test_photo_editor.py` | 项目文档 |
 | `docs/modules/ai-tools/photo-runtime/verify-outfit.py` | 项目文档 |
 | `docs/modules/ai-tools/photo-runtime/verify-photo.py` | 项目文档 |
 | `docs/modules/ai-tools/scoring.md` | 项目文档 |
@@ -171,9 +175,12 @@
 | `frontend/src/modules/ai-tools/api/score.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/ai-tools/api/score.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/ai-tools/api/types.ts` | 与后端公开契约对应的类型，修改需协调调用方 |
+| `frontend/src/modules/ai-tools/components/PhotoEditor.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/ai-tools/components/ResumeCopilotPanel.vue` | E 维护的对话面板公开组件，D 仅接入 |
 | `frontend/src/modules/ai-tools/components/ResumeScorePanel.vue` | E 维护的评分面板公开组件，D 仅接入 |
 | `frontend/src/modules/ai-tools/index.ts` | 本模块唯一跨模块公开入口 |
+| `frontend/src/modules/ai-tools/model/photoEditor.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/ai-tools/model/photoEditor.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/ai-tools/pages/AiToolsPage.vue` | 会话管理、修改清单、事实校验与评分页面 |
 | `frontend/src/modules/ai-tools/pages/PhotoPage.vue` | 独立上传、生成预览、原图删除与结果管理页面 |
 | `frontend/src/modules/ai-tools/routes.ts` | 本模块路由，可独立增加页面 |

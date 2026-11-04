@@ -167,7 +167,7 @@ function download() {
 
 <template>
   <section class="copilot">
-    <header><div><p class="eyebrow">AI 简历优化</p><h2>让真实经历，对应目标岗位</h2><p class="muted">选择简历与岗位，讨论修改方向，审核建议后保存新版本。</p></div><RouterLink to="/ai-tools/photo">证件照工具 →</RouterLink></header>
+    <header><div><p class="eyebrow">AI 简历优化</p><h2>让真实经历，对应目标岗位</h2><p class="muted">选择简历与岗位，讨论修改方向，审核建议后保存新版本。</p></div></header>
     <nav class="optimization-steps" aria-label="AI 优化步骤"><span><b>1</b> 选择简历与岗位</span><i aria-hidden="true">→</i><span><b>2</b> 讨论并生成建议</span><i aria-hidden="true">→</i><span><b>3</b> 审核后保存新版本</span></nav>
     <details class="storage-details"><summary>记录保存与资料使用说明</summary><p class="muted"><template v-if="info?.storageMode === 'MYSQL'">对话与候选保留 {{ info.retentionDays }} 天，可从历史记录继续查看。</template><template v-else-if="info">当前为内存联调存储，记录保留 2 小时，重启后失效。</template><template v-else>正在确认记录保存方式。</template>优化建议需由你在简历工作台审核后保存。</p></details>
     <p v-if="info && !info.configured" class="notice warning">DeepSeek API 密钥尚未配置。可以准备资料、开启会话；发送消息和生成候选会明确提示未配置。</p>

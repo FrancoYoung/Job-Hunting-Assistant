@@ -121,4 +121,36 @@ class PhotoServiceTest {
         assertThat(service.image("alice", asset.id(), "preview")).isEqualTo(previous);
         assertThat(service.image("alice", asset.id(), "saved")).isEqualTo(previous);
     }
+
+    @Test void editorRebuildsOwnedOriginalAndPreservesSavedOutputOnFailure() throws Exception {
+        var asset = service.upload("alice", image(500, 600, Color.WHITE));
+        var edit = new com.jobassistant.modules.aitools.api.PhotoEdit("one-inch", "FFFFFF", "dark-suit", 110, 2, -3, 5, 50, 1,
+            java.util.List.of(new com.jobassistant.modules.aitools.api.PhotoEdit.Stroke("brush", "erase", 100, 120, 10)),
+            new com.jobassistant.modules.aitools.api.PhotoEdit.Crop(0, 0, 300, 420));
+        assertThatThrownBy(() -> service.prepareEditor("bob", asset.id())).isInstanceOf(PhotoException.class);
+        assertThatThrownBy(() -> service.renderEditor("bob", asset.id(), edit)).isInstanceOf(PhotoException.class);
+        verifyNoInteractions(client);
+        when(client.renderEditor(any(), eq(edit))).thenReturn(image(295, 413, Color.BLUE));
+        service.renderEditor("alice", asset.id(), edit);
+        service.save("alice", asset.id());
+        byte[] saved = service.image("alice", asset.id(), "saved");
+        when(client.renderEditor(any(), eq(edit))).thenThrow(new PhotoException(422, "FACE_PROTECTION_FAILED", "face"));
+        assertThatThrownBy(() -> service.renderEditor("alice", asset.id(), edit)).isInstanceOf(PhotoException.class);
+        assertThat(service.image("alice", asset.id(), "preview")).isEqualTo(saved);
+        assertThat(service.image("alice", asset.id(), "saved")).isEqualTo(saved);
+        service.deleteOriginal("alice", asset.id());
+        assertThatThrownBy(() -> service.prepareEditor("alice", asset.id())).isInstanceOf(PhotoException.class).hasMessageContaining("原图已删除");
+    }
+
+    @Test void editorRejectsOversizedCropAndUnboundedStrokesBeforeModel() throws Exception {
+        var asset = service.upload("alice", image(500, 600, Color.WHITE));
+        var edit = new com.jobassistant.modules.aitools.api.PhotoEdit("one-inch", "FFFFFF", "dark-suit", 100, 0, 0, 0, 50, 1,
+            java.util.List.of(), new com.jobassistant.modules.aitools.api.PhotoEdit.Crop(0, 0, Integer.MAX_VALUE, Integer.MAX_VALUE));
+        assertThatThrownBy(() -> service.renderEditor("alice", asset.id(), edit)).isInstanceOf(PhotoException.class);
+        var strokes = java.util.Collections.nCopies(1501, new com.jobassistant.modules.aitools.api.PhotoEdit.Stroke("brush", "erase", 1, 1, 5));
+        var excessive = new com.jobassistant.modules.aitools.api.PhotoEdit("one-inch", "FFFFFF", "dark-suit", 100, 0, 0, 0, 50, 1,
+            strokes, new com.jobassistant.modules.aitools.api.PhotoEdit.Crop(0, 0, 300, 420));
+        assertThatThrownBy(() -> service.renderEditor("alice", asset.id(), excessive)).isInstanceOf(PhotoException.class);
+        verifyNoInteractions(client);
+    }
 }
