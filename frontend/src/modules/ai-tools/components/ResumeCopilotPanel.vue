@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, nextTick, watch } from 'vue'
-import { useAccountSession } from '@/modules/account'
+import { useAccountSession, useJobJourney } from '@/modules/account'
 import { JobsTargetPicker, type JobTargetDetails } from '@/modules/jobs'
 import { listResumes, getResume, type ResumeSummary } from '@/modules/resume'
 import { useRoute } from 'vue-router'
@@ -21,6 +21,8 @@ const title = ref('项目经历'), content = ref(''), facts = ref('')
 const confirmed = ref(false), consent = ref(false)
 const storageKey = 'ai-tools.copilot.conversation'
 const account = useAccountSession()
+const journey = useJobJourney()
+watch(current, value => { if (value?.source === 'MODULE_SNAPSHOT') journey.conversation(value.id, value.base.resumeId, value.base.versionId, value.base.targetId) })
 const resumes = ref<ResumeSummary[]>([]), targetId = ref(''), savedTargetId = ref('')
 const chosenTarget = ref<JobTargetDetails | null>(null)
 const targetNeedsSave = computed(() => source.value === 'module' && targetId.value !== savedTargetId.value)

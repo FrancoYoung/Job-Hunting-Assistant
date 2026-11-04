@@ -6,7 +6,14 @@ export const templates = [
   { id: 'business', name: '商务专业', caption: '清晰呈现实习职责与成果', tag: '产品 / 运营' },
   { id: 'sidebar', name: '现代双栏', caption: '技能与经历分区，信息层次分明', tag: '双栏' },
   { id: 'english', name: '英文简洁', caption: '适合英文内容的简洁版式', tag: 'English' },
+  { id: 'minimal-photo', name: '简约证件照', caption: '右侧照片，单栏内容清晰舒展', tag: '证件照' },
+  { id: 'campus-photo', name: '校招证件照', caption: '居中姓名，突出教育与校园经历', tag: '证件照 · 校招' },
+  { id: 'technical-photo', name: '技术证件照', caption: '左侧强调线，突出项目与技术贡献', tag: '证件照 · 技术' },
+  { id: 'business-photo', name: '商务证件照', caption: '顶部主题色，简洁呈现职业经历', tag: '证件照 · 商务' },
+  { id: 'sidebar-photo', name: '双栏证件照', caption: '左侧照片与技能，右侧展开经历', tag: '证件照 · 双栏' },
 ]
+export const photoTemplate = (id: string) => templates.some(item => item.id === id && item.id.endsWith('-photo'))
+export const templateLayout = (id: string) => photoTemplate(id) ? id.slice(0, -6) : id
 export const defaultDesign = (): ResumeDesign => ({ templateId: 'minimal', templateVersion: 1, color: '#24594b', fontSize: 11, lineHeight: 1.6, margin: 18 })
 export const sectionKinds: Record<string, string> = { EDUCATION: '教育背景', SKILL: '专业技能', PROJECT: '项目经历', INTERNSHIP: '实习经历', RESEARCH: '科研经历', COMPETITION: '竞赛经历', CAMPUS: '校园经历', HONOR: '荣誉奖项', CERTIFICATE: '证书', LANGUAGE: '语言能力', SELF_EVALUATION: '个人简介', CUSTOM: '其他经历' }
 export function kindLabel(kind: string | undefined, language = 'zh-CN') {

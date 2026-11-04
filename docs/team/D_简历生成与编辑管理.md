@@ -102,6 +102,7 @@
 | `backend/src/main/java/com/jobassistant/modules/resume/service/ResumeAccountDeletionParticipant.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/resume/service/ResumeException.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/resume/service/ResumeGenerationService.java` | 基于 B 与 C 数据生成中英文简历，并调用 E 校验，预留业务实现位置 |
+| `backend/src/main/java/com/jobassistant/modules/resume/service/ResumePhotoRules.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/resume/service/ResumeRules.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/resume/service/ResumeService.java` | 正式简历内容的读取与保存，当前调用明确返回未实现错误 |
 | `backend/src/main/java/com/jobassistant/modules/resume/service/ResumeVersionService.java` | 幂等确认、修订冲突检查与版本恢复，预留业务实现位置 |
@@ -114,14 +115,17 @@
 | `backend/src/test/java/com/jobassistant/modules/resume/PdfExportTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/test/java/com/jobassistant/modules/resume/ResumeHttpContractTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/test/java/com/jobassistant/modules/resume/ResumeModuleTest.java` | 本模块测试入口，保证骨架不会返回虚假业务成功 |
+| `backend/src/test/java/com/jobassistant/modules/resume/ResumePhotoTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/test/java/com/jobassistant/modules/resume/ResumeWorkflowTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `docs/modules/resume/README.md` | 本模块接口、示例及开发说明 |
+| `docs/modules/resume/photo-templates-20261104.md` | 项目文档 |
 | `docs/modules/resume/workbench-20261102.md` | 项目文档 |
 | `docs/team/D_简历生成与编辑管理.md` | 本成员分工、验收与文件清单 |
 | `frontend/src/modules/resume/api/client.ts` | 本模块 HTTP 调用入口，业务接口由负责人补充 |
 | `frontend/src/modules/resume/api/types.ts` | 与后端公开契约对应的类型，修改需协调调用方 |
 | `frontend/src/modules/resume/components/ResumeLayout.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/resume/components/ResumeLibrary.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/resume/components/ResumePhotoEditor.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/resume/components/ResumePreview.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/resume/components/ResumeSubNavigation.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/resume/components/SaveResumeDialog.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
@@ -133,6 +137,8 @@
 | `frontend/src/modules/resume/model/copilotReview.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/resume/model/creationNavigation.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/resume/model/creationNavigation.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/resume/model/photo.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/resume/model/photo.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/resume/model/resumeSearch.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/resume/model/resumeSearch.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/resume/model/templateCatalog.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |

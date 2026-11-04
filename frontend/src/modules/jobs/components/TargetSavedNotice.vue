@@ -1,5 +1,9 @@
 <script setup lang="ts">
-defineProps<{ id: string; title: string }>()
+import { watch } from 'vue'
+import { useJobJourney } from '@/modules/account'
+const props = defineProps<{ id: string; title: string }>()
+const journey = useJobJourney()
+watch(() => props.id, id => { if (id) journey.target(id) }, { immediate: true })
 </script>
 <template>
   <section v-if="id" role="status" class="saved-target">

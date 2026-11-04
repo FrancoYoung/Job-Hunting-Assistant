@@ -35,6 +35,24 @@ class ResumeWorkflowTest {
         when(ai.validateFacts(any(), anyList())).thenAnswer(call -> ((List<ResumeSnapshot.Section>)call.getArgument(1)).stream().map(s -> new CopilotModels.Check(s.sectionId(), "SUPPORTED", s.factIds(), "原文支持", List.of())).toList());
     }
     Create input(String requestId) { return new Create("测试简历", "target", List.of("f1"), "zh-CN", design, requestId); }
+    @Test void photoSurvivesSaveCopyAiConfirmationAndHistoryRestoreWithoutEnteringAiFacts() throws Exception {
+        var photo = ResumePhotoTest.fixture(25, 35);
+        var withPhoto = new Design("campus-photo", 1, "#24594b", 11, 1.6, 18, photo);
+        var created = resumes.create(new Create("照片简历", "target", List.of("f1"), "zh-CN", withPhoto, "photo-create"));
+        assertThat(resumes.get(created.id()).versions().getFirst().design().photo()).isEqualTo(photo);
+        assertThat(new ObjectMapper().writeValueAsString(snapshot(created))).doesNotContain("data:image", "widthMm");
+        var copied = resumes.copy(created.id(), new Copy(created.revision(), "photo-copy"));
+        assertThat(copied.versions().getFirst().design().photo()).isEqualTo(photo);
+        proposal(created);
+        var adopted = versions.confirm(created.id(), new Confirm(created.revision(), "task", List.of("added")));
+        assertThat(resumes.version(created.id(), adopted.currentVersionId()).design().photo()).isEqualTo(photo);
+        var current = resumes.version(created.id(), adopted.currentVersionId());
+        var removed = resumes.save(created.id(), new Save(adopted.revision(), adopted.name(), current.snapshot(), current.contact(), design));
+        assertThat(resumes.version(created.id(), removed.currentVersionId()).design().photo()).isNull();
+        var restored = resumes.restore(created.id(), new Restore(removed.revision(), created.currentVersionId(), "restore-photo"));
+        assertThat(resumes.version(created.id(), restored.currentVersionId()).design().photo()).isEqualTo(photo);
+        when(access.owner()).thenReturn("bob"); assertThatThrownBy(() -> resumes.get(created.id())).isInstanceOf(ResumeException.class);
+    }
     ResumeSnapshot snapshot(View v) { return resumes.getSnapshot(v.id(), v.currentVersionId()); }
     Save save(View v, ResumeSnapshot s) { var version = v.versions().stream().filter(x -> x.id().equals(v.currentVersionId())).findFirst().orElseThrow(); return new Save(v.revision(), v.name(), s, version.contact(), version.design()); }
     ChangeProposal proposal(View v) {

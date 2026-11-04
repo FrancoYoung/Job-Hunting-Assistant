@@ -35,7 +35,6 @@ onUnmounted(() => { decideLeave(false); window.removeEventListener('storage', st
     <div class="profile-heading"><div><p class="eyebrow">个人资料 · 真实经历</p><h1>{{ title }}</h1><p class="muted">{{ description }}</p></div><div v-if="$slots.actions" class="heading-actions"><slot name="actions" /></div></div>
     <div class="profile-tabs" aria-label="个人资料页面">
       <RouterLink :to="location('/profile')" exact-active-class="selected">经历库</RouterLink>
-      <RouterLink :to="location('/profile/import')" exact-active-class="selected">导入简历</RouterLink>
       <RouterLink :to="location('/profile/preferences')" exact-active-class="selected">求职偏好</RouterLink>
     </div>
     <p v-if="state.externalChanged" class="error" role="alert">本机草稿已在其他页面更新或清除。当前页面内容仍保留，请先导出备份，再到经历库重新读取；保存旧修订不会覆盖新资料。</p>

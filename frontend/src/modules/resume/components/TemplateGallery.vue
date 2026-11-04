@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { templates } from '../model/templates'
+import { templates, templateLayout, photoTemplate } from '../model/templates'
 import { catalogTemplates, templateCategories, templatePreview } from '../model/templateCatalog'
 import ResumePreview from './ResumePreview.vue'
 const props = defineProps<{ modelValue: string; disabled?: boolean; catalog?: boolean }>()
@@ -29,7 +29,7 @@ const previews = Object.fromEntries(templates.map(item => [item.id, templatePrev
   </section>
   <div v-else class="templates" role="group" aria-label="简历模板">
     <button v-for="item in templates" :key="item.id" type="button" :disabled="disabled" :class="['template', { active: modelValue === item.id }]" :aria-pressed="modelValue === item.id" @click="$emit('update:modelValue', item.id)">
-      <span :class="['miniature', item.id]" aria-hidden="true"><i class="head"></i><i class="sub"></i><span class="columns"><span><i v-for="n in 7" :key="n" :class="{ heading: n === 1 || n === 5 }"></i></span><span v-if="item.id === 'sidebar'"><i v-for="n in 5" :key="n"></i></span></span></span>
+      <span :class="['miniature', templateLayout(item.id)]" aria-hidden="true"><span v-if="photoTemplate(item.id)" class="mini-photo">照片</span><i class="head"></i><i class="sub"></i><span class="columns"><span><i v-for="n in 7" :key="n" :class="{ heading: n === 1 || n === 5 }"></i></span><span v-if="templateLayout(item.id) === 'sidebar'"><i v-for="n in 5" :key="n"></i></span></span></span>
       <span class="template-name">{{ item.name }}<span>{{ modelValue === item.id ? '已选' : item.tag }}</span></span><small>{{ item.caption }}</small>
     </button>
   </div>
@@ -64,4 +64,5 @@ const previews = Object.fromEntries(templates.map(item => [item.id, templatePrev
 </style>
 <style scoped>
 .template-name{display:block;white-space:nowrap}.template-name>span{display:block;line-height:1.7;margin-top:3px}
+.miniature{position:relative}.mini-photo{position:absolute;right:6px;top:7px;width:15px;height:21px;border:1px dashed #9db7a5;background:#f0f6f1;color:#5b7a65;display:grid;place-items:center;font-size:6px}
 </style>

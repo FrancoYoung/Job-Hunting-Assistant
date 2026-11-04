@@ -1,4 +1,5 @@
 export { profileRoutes } from './routes'
+export { usableExperience } from './domain/library'
 export * from './api/types'
 export { getModuleStatus, loadProfile, saveProfile, loadConfirmedSnapshot, loadSnapshotAt, loadCompleteness, savePreferences, previewMigration, confirmMigration } from './api/client'
 export { loadConfirmedProfile, loadConfirmedProfileAt, uploadPdf, loadOriginals, deleteOriginal, originalDownloadUrl, previewTextImport } from './api/client'

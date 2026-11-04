@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service;
 import org.apache.pdfbox.pdmodel.*;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.apache.pdfbox.pdmodel.font.*;
+import org.apache.pdfbox.pdmodel.graphics.image.JPEGFactory;
 import java.awt.Color;
 import java.io.*;
 import java.nio.file.*;
@@ -24,16 +25,23 @@ public class PdfExportService {
             var c = version.contact(); boolean english = version.snapshot().language().equals("en");
             var color = Color.decode(design.color()); float margin = design.margin() * 72f / 25.4f;
             float width = PDRectangle.A4.getWidth() - margin * 2;
-            boolean sidebar = design.templateId().equals("sidebar");
-            var heading = new Layout(doc, font, margin, width, margin, margin, design, color, sidebar);
+            String layout = ResumeRules.layout(design.templateId());
+            boolean sidebar = layout.equals("sidebar"), photoTemplate = ResumeRules.photoTemplate(design.templateId());
+            float photoWidth = (design.photo() == null ? 25 : design.photo().widthMm()) * 72f / 25.4f;
+            float photoHeight = (design.photo() == null ? 35 : design.photo().heightMm()) * 72f / 25.4f;
+            float titleWidth = photoTemplate && !sidebar ? width - photoWidth - 16 : width;
+            var heading = new Layout(doc, font, margin, titleWidth, margin, margin, design, color, sidebar);
+            if (photoTemplate && !sidebar) heading.photo(margin + width - photoWidth, heading.y, photoWidth, photoHeight);
             String name = c.name().isBlank() ? (english ? "Resume" : "个人简历") : c.name();
-            if (font.getStringWidth(name) * 23 / 1000 > width) heading.paragraph(name, 23, color);
-            else heading.line(name, 23, color, design.templateId().equals("campus"));
+            if (font.getStringWidth(name) * 23 / 1000 > titleWidth) heading.paragraph(name, 23, color);
+            else heading.line(name, 23, color, layout.equals("campus"));
             if (!sidebar) heading.paragraph(String.join("  |  ", java.util.stream.Stream.of(c.phone(), c.email(), c.city()).filter(s -> !s.isBlank()).toList()), 9, Color.DARK_GRAY);
-            heading.rule(); heading.y -= 14;
+            if (photoTemplate && !sidebar) heading.y = Math.min(heading.y, PDRectangle.A4.getHeight() - margin - photoHeight);
+            heading.width = width; heading.rule(); heading.y -= 14;
             if (sidebar) {
-                float sideWidth = width * .27f, gap = 22;
+                float sideWidth = photoTemplate ? Math.max(width * .27f, 50 * 72f / 25.4f) : width * .27f, gap = 22;
                 var side = new Layout(doc, font, margin, sideWidth, PDRectangle.A4.getHeight() - heading.y, margin, design, color, true);
+                if (photoTemplate) { side.photo(margin + (sideWidth - photoWidth) / 2, side.y, photoWidth, photoHeight); side.y -= photoHeight + 16; }
                 side.paragraph(english ? "CONTACT" : "联系方式", 12, color);
                 for (String value : new String[]{c.phone(), c.email(), c.city()}) if (!value.isBlank()) side.paragraph(value, 9, Color.DARK_GRAY);
                 side.y -= 14;
@@ -55,7 +63,7 @@ public class PdfExportService {
     }
     private PDFont font(PDDocument doc, Version v) throws IOException {
         String text = v.contact().toString() + v.snapshot().sections().toString();
-        if (v.design().templateId().equals("english") && text.codePoints().noneMatch(cp -> cp > 255)) return new PDType1Font(Standard14Fonts.FontName.TIMES_ROMAN);
+        if (ResumeRules.layout(v.design().templateId()).equals("english") && text.codePoints().noneMatch(cp -> cp > 255)) return new PDType1Font(Standard14Fonts.FontName.TIMES_ROMAN);
         var paths = new ArrayList<String>(); if (!configuredFont.isBlank()) paths.add(configuredFont);
         paths.addAll(java.util.List.of("C:/Windows/Fonts/simhei.ttf", "/usr/share/fonts/truetype/noto/NotoSansSC-Regular.ttf", "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttf"));
         for (String value : paths) if (Files.isRegularFile(Path.of(value))) return PDType0Font.load(doc, new File(value));
@@ -64,8 +72,8 @@ public class PdfExportService {
         return new PDType1Font(Standard14Fonts.FontName.HELVETICA);
     }
     private static class Layout {
-        final PDDocument doc; final PDFont font; final float x, width, top, bottom; final Design design; final Color color; final boolean sidebar;
-        int page = 0; float y;
+        final PDDocument doc; final PDFont font; final float x, top, bottom; final Design design; final Color color; final boolean sidebar;
+        int page = 0; float y, width;
         Layout(PDDocument doc, PDFont font, float x, float width, float top, float bottom, Design design, Color color, boolean sidebar) throws IOException {
             this.doc = doc; this.font = font; this.x = x; this.width = width; this.top = top; this.bottom = bottom; this.design = design; this.color = color; this.sidebar = sidebar;
             y = PDRectangle.A4.getHeight() - top; ensure();
@@ -75,9 +83,16 @@ public class PdfExportService {
                 var p = new PDPage(PDRectangle.A4); doc.addPage(p);
                 try (var s = new PDPageContentStream(doc, p)) {
                     if (sidebar) { s.setNonStrokingColor(new Color(240, 245, 243)); s.addRect(0, 0, PDRectangle.A4.getWidth() * .31f, PDRectangle.A4.getHeight()); s.fill(); }
-                    if (design.templateId().equals("business")) { s.setNonStrokingColor(color); s.addRect(0, PDRectangle.A4.getHeight() - 12, PDRectangle.A4.getWidth(), 12); s.fill(); }
-                    if (design.templateId().equals("technical")) { s.setNonStrokingColor(color); s.addRect(0, 0, 7, PDRectangle.A4.getHeight()); s.fill(); }
+                    if (ResumeRules.layout(design.templateId()).equals("business")) { s.setNonStrokingColor(color); s.addRect(0, PDRectangle.A4.getHeight() - 12, PDRectangle.A4.getWidth(), 12); s.fill(); }
+                    if (ResumeRules.layout(design.templateId()).equals("technical")) { s.setNonStrokingColor(color); s.addRect(0, 0, 7, PDRectangle.A4.getHeight()); s.fill(); }
                 }
+            }
+        }
+        void photo(float left, float topY, float photoWidth, float photoHeight) throws IOException {
+            if (design.photo() == null) return;
+            var image = JPEGFactory.createFromImage(doc, ResumePhotoRules.image(design.photo()), .95f, 300);
+            try (var stream = new PDPageContentStream(doc, doc.getPage(page), PDPageContentStream.AppendMode.APPEND, true, true)) {
+                stream.drawImage(image, left, topY - photoHeight, photoWidth, photoHeight);
             }
         }
         void room(float height) throws IOException {
@@ -105,7 +120,7 @@ public class PdfExportService {
         }
         void rule() throws IOException {
             try (var s = new PDPageContentStream(doc, doc.getPage(page), PDPageContentStream.AppendMode.APPEND, true, true)) {
-                s.setStrokingColor(color); s.setLineWidth(design.templateId().equals("campus") ? 2 : .6f); s.moveTo(x, y - 6); s.lineTo(x + width, y - 6); s.stroke();
+                s.setStrokingColor(color); s.setLineWidth(ResumeRules.layout(design.templateId()).equals("campus") ? 2 : .6f); s.moveTo(x, y - 6); s.lineTo(x + width, y - 6); s.stroke();
             }
             y -= 10;
         }
@@ -115,8 +130,8 @@ public class PdfExportService {
             String details = String.join("  |  ", java.util.stream.Stream.of(s.organization(), dates).filter(v -> !v.isBlank()).toList());
             if (!details.isBlank()) paragraph(details, 9, Color.DARK_GRAY);
             paragraph(s.content(), design.fontSize(), new Color(40, 48, 45));
-            y -= design.templateId().equals("technical") ? 10 : 16;
-            if (Set.of("campus", "business").contains(design.templateId())) rule();
+            y -= ResumeRules.layout(design.templateId()).equals("technical") ? 10 : 16;
+            if (Set.of("campus", "business").contains(ResumeRules.layout(design.templateId()))) rule();
         }
         static String kind(String kind, boolean english) {
             if (english) return switch (kind) { case "EDUCATION" -> "Education"; case "SKILL" -> "Skills"; case "PROJECT" -> "Projects"; case "INTERNSHIP" -> "Experience"; case "RESEARCH" -> "Research"; case "LANGUAGE" -> "Languages"; default -> "Activities & achievements"; };

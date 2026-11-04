@@ -3,11 +3,12 @@ import { defaultDesign, templates } from './templates'
 
 export const templateCategories = [
   { id: 'all', label: '全部模板', templates: templates.map(item => item.id) },
-  { id: 'general', label: '通用简历', templates: ['minimal', 'sidebar'] },
-  { id: 'campus', label: '应届生 · 校招', templates: ['minimal', 'campus'] },
-  { id: 'technical', label: '技术 · 开发', templates: ['technical'] },
-  { id: 'business', label: '商务 · 运营', templates: ['business'] },
-  { id: 'sidebar', label: '双栏排版', templates: ['sidebar'] },
+  { id: 'photo', label: '证件照模板', templates: templates.filter(item => item.id.endsWith('-photo')).map(item => item.id) },
+  { id: 'general', label: '通用简历', templates: ['minimal', 'sidebar', 'minimal-photo', 'sidebar-photo'] },
+  { id: 'campus', label: '应届生 · 校招', templates: ['minimal', 'campus', 'campus-photo'] },
+  { id: 'technical', label: '技术 · 开发', templates: ['technical', 'technical-photo'] },
+  { id: 'business', label: '商务 · 运营', templates: ['business', 'business-photo'] },
+  { id: 'sidebar', label: '双栏排版', templates: ['sidebar', 'sidebar-photo'] },
   { id: 'english', label: '英文版式', templates: ['english'] },
 ]
 

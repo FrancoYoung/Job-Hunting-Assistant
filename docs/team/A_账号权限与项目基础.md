@@ -257,6 +257,7 @@
 | `frontend/src/modules/account/components/AvatarSettings.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/components/DeletionJobPanel.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/components/FeatureLoginDialog.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/account/components/JourneyReturnBar.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/components/PasswordChangeForm.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/continuation.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/continuation.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
@@ -265,10 +266,13 @@
 | `frontend/src/modules/account/deletion.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/featureLoginPrompt.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/index.ts` | 本模块唯一跨模块公开入口 |
+| `frontend/src/modules/account/journey.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/account/journey.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/pages/AccountPage.vue` | 注册、登录、退出与游客登录续接页面 |
 | `frontend/src/modules/account/pages/ContinuationPage.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/pages/DeletionJobPage.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/pages/DeletionJobsPage.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/account/pages/HomePage.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/pages/UserAdminPage.vue` | 账号状态、禁用与删除编排页面 |
 | `frontend/src/modules/account/pendingContinuation.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/pendingContinuation.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |

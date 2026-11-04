@@ -14,7 +14,7 @@ import java.util.*;
 import static org.assertj.core.api.Assertions.*;
 
 class PdfExportTest {
-    @Test void sixTemplatesKeepChineseTextAndPaginateLongEntries() throws Exception {
+    @Test void allTemplatesKeepChineseTextAndPaginateLongEntries() throws Exception {
         String font = System.getProperty("resume.qa.font", "C:/Windows/Fonts/simhei.ttf");
         Assumptions.assumeTrue(Files.isRegularFile(Path.of(font)), "Set -Dresume.qa.font to an embeddable Chinese TTF font for Chinese PDF verification");
         String destination = System.getProperty("resume.qa.directory", "");
@@ -32,6 +32,33 @@ class PdfExportTest {
                     var directory = Path.of(destination); Files.createDirectories(directory); Files.write(directory.resolve(template + ".pdf"), bytes);
                     var renderer = new PDFRenderer(document);
                     for (int p = 0; p < document.getNumberOfPages(); p++) javax.imageio.ImageIO.write(renderer.renderImageWithDPI(p, 96), "png", directory.resolve(template + "-" + (p + 1) + ".png").toFile());
+                }
+            }
+        }
+    }
+    @Test void photoTemplatesEmbedOnlyTheSelectedRasterOnTheFirstPage() throws Exception {
+        String font = System.getProperty("resume.qa.font", "C:/Windows/Fonts/simhei.ttf");
+        Assumptions.assumeTrue(Files.isRegularFile(Path.of(font)));
+        String destination = System.getProperty("resume.qa.directory", "");
+        for (String template : ResumeRules.TEMPLATES.stream().filter(ResumeRules::photoTemplate).sorted().toList()) {
+            var photo = ResumePhotoTest.fixture(template.equals("sidebar-photo") ? 35 : 25, template.equals("sidebar-photo") ? 49 : 35);
+            var snapshot = new ResumeSnapshot("r", "v", "rev", "zh-CN", "", "", "1", List.of(new ResumeSnapshot.Section("s1", "虚构课程开发项目", "负责页面开发与接口联调。\n".repeat(75) + "照片版结尾标识", List.of("f1"), "PROJECT", "验收用虚构资料", "2025-01", "2025-06")));
+            var version = new Version("v", "照片验收", Instant.EPOCH, snapshot, new Contact("测试同学", "", "qa@example.invalid", "杭州"), new Design(template, 1, "#24594b", 11, 1.6, 18, photo), null);
+            var bytes = new PdfExportService(font).render(version);
+            try (var document = Loader.loadPDF(bytes)) {
+                assertThat(new PDFTextStripper().getText(document)).contains("测试同学", "照片版结尾标识");
+                assertThat(document.getNumberOfPages()).isGreaterThan(1);
+                int photos = 0;
+                for (int p = 0; p < document.getNumberOfPages(); p++) for (var name : document.getPage(p).getResources().getXObjectNames()) {
+                    if (document.getPage(p).getResources().getXObject(name) instanceof org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject image) {
+                        photos++; assertThat(p).isZero(); assertThat(image.getWidth()).isEqualTo(ResumePhotoRules.pixels(photo.widthMm())); assertThat(image.getHeight()).isEqualTo(ResumePhotoRules.pixels(photo.heightMm()));
+                    }
+                }
+                assertThat(photos).isEqualTo(1);
+                if (!destination.isBlank()) {
+                    var directory = Path.of(destination); Files.createDirectories(directory); Files.write(directory.resolve(template + "-with-photo.pdf"), bytes);
+                    javax.imageio.ImageIO.write(new PDFRenderer(document).renderImageWithDPI(0, 110), "png", directory.resolve(template + "-with-photo.png").toFile());
+                    Files.write(directory.resolve("upload-fixture.jpg"), java.util.Base64.getDecoder().decode(photo.dataUrl().substring("data:image/jpeg;base64,".length())));
                 }
             }
         }

@@ -5,8 +5,14 @@ import java.util.List;
 
 public final class ResumeModels {
     private ResumeModels() { }
+    public record Photo(String dataUrl, int widthMm, int heightMm) { }
     public record Design(String templateId, int templateVersion, String color, int fontSize,
-                         double lineHeight, int margin) { }
+                         double lineHeight, int margin,
+                         @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL) Photo photo) {
+        public Design(String templateId, int templateVersion, String color, int fontSize, double lineHeight, int margin) {
+            this(templateId, templateVersion, color, fontSize, lineHeight, margin, null);
+        }
+    }
     public record Contact(String name, String phone, String email, String city) { }
     public record Version(String id, String label, Instant createdAt, ResumeSnapshot snapshot,
                           Contact contact, Design design, String taskId) { }

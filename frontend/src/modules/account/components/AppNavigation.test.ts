@@ -6,7 +6,7 @@ import type { CurrentUser, SessionStatus } from '../api/types'
 const account = vi.hoisted(() => ({ session: null as unknown }))
 vi.mock('@/modules/account', async () => {
   const { accountEntryLocation } = await import('../routeAccessPolicy')
-  return { useAccountSession: () => account.session, canAccessRoute: () => true, accountEntryLocation, FeatureLoginDialog: { render: () => null }, AccountAvatar: { render: () => null } }
+  return { useAccountSession: () => account.session, canAccessRoute: () => true, accountEntryLocation, FeatureLoginDialog: { render: () => null }, AccountAvatar: { render: () => null }, JourneyReturnBar: { render: () => null } }
 })
 import App from '../../../App.vue'
 

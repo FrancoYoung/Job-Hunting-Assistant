@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { RouterLink, RouterView, useRoute } from 'vue-router'
 import { computed, onMounted } from 'vue'
-import { canAccessRoute, useAccountSession, accountEntryLocation, FeatureLoginDialog, AccountAvatar } from '@/modules/account'
+import { canAccessRoute, useAccountSession, accountEntryLocation, FeatureLoginDialog, AccountAvatar, JourneyReturnBar } from '@/modules/account'
 import { ResumeSubNavigation } from '@/modules/resume'
 import { JobsNavigation } from '@/modules/jobs'
 const session = useAccountSession()
@@ -47,6 +47,7 @@ const links = [{ to: '/', title: '首页' },
     </div></header>
     <ResumeSubNavigation v-if="isResumeWorkspace && !isResumeLibrary && canShowPage && isAuthenticated" />
     <JobsNavigation v-if="isJobsWorkspace && canShowPage" subnavigation :admin="isAuthenticated && user?.role === 'ADMIN'" />
+    <JourneyReturnBar />
     <main class="app-main" :class="{ 'resume-library-main': isResumeLibrary && canShowPage }">
       <RouterView v-if="canShowPage" />
       <div v-else class="module-card" role="status"><h2>正在确认访问权限…</h2><p class="muted">请稍候。</p></div>
