@@ -35,6 +35,23 @@ describe('selective review import', () => {
     expect(new Set(next.experiences.map(e => e.factId)).size).toBe(2)
     expect(next.experiences[0]!.confirmed).toBe(true); expect(next.experiences[1]!.confirmed).toBe(false)
   })
+  it('only explicitly reviewed selected experiences become confirmed; basics and other entries stay pending', () => {
+    const preview = parseText(text)
+    const next = applyPreview(emptyProfile(), preview, { basics: ['name'], factIds: [preview.experiences[1]!.factId] }, true)
+    expect(next.experiences).toHaveLength(1)
+    expect(next.experiences[0]!.confirmed).toBe(true)
+    expect(next.basics.confirmed).toBe(false)
+    expect(preview.experiences.every(entry => !entry.confirmed)).toBe(true)
+  })
+  it('explicit confirmation also confirms a previously imported identical entry without duplication', () => {
+    const preview = parseText(text), draft = applyPreview(emptyProfile(), preview)
+    const selectedId = preview.experiences[1]!.factId
+    const next = applyPreview(draft, preview, { basics: [], factIds: [selectedId] }, true)
+    expect(next.experiences).toHaveLength(draft.experiences.length)
+    expect(next.experiences.find(entry => entry.factId === selectedId)?.confirmed).toBe(true)
+    expect(next.experiences.filter(entry => entry.factId !== selectedId).every(entry => !entry.confirmed)).toBe(true)
+    expect(draft.experiences.every(entry => !entry.confirmed)).toBe(true)
+  })
   it('rejects overflowing imports atomically', () => {
     const draft = emptyProfile()
     draft.experiences = Array.from({ length: 200 }, () => ({ ...newExperience('PROJECT'), title: '虚构项目' }))

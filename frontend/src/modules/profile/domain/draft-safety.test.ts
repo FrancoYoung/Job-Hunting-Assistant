@@ -16,6 +16,16 @@ function serialLock(): GuestLock {
   }
 }
 describe('draft persistence under concurrent work', () => {
+  it('saves filtered and restored reactive entries without leaking Vue proxies into storage', async () => {
+    const storage = memoryStorage(), draft = createProfileDraft(storage, serialLock()); draft.reload()
+    draft.state.document.experiences = ['甲', '乙'].map(title => ({ ...newExperience('PROJECT'), title, originalText: '真实项目描述。' }))
+    const removed = draft.state.document.experiences[0]!
+    draft.state.document.experiences = draft.state.document.experiences.filter(entry => entry.factId !== removed.factId)
+    draft.touch(); await draft.save()
+    expect(draft.state.error).toBe(''); expect(readGuest(storage).experiences.map(entry => entry.title)).toEqual(['乙'])
+    draft.state.document.experiences.push(removed); draft.touch(); await draft.save()
+    expect(draft.state.error).toBe(''); expect(readGuest(storage).experiences.map(entry => entry.title)).toEqual(['乙', '甲'])
+  })
   it('serializes competing writers and rejects the stale revision', async () => {
     const storage = memoryStorage(); const lock = serialLock()
     const first = saveGuest(storage, emptyProfile()); const a = structuredClone(first); const b = structuredClone(first)

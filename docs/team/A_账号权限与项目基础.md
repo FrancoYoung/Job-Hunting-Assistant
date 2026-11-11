@@ -233,6 +233,7 @@
 | `docs/modules/account/integration-tasks.md` | 项目文档 |
 | `docs/modules/account/interface-draft.md` | 项目文档 |
 | `docs/modules/account/main-integration-20261028.md` | 项目文档 |
+| `docs/modules/account/new-user-workflows-20261111.md` | 项目文档 |
 | `docs/modules/account/orchestration-handoff.md` | 项目文档 |
 | `docs/modules/account/orchestration-verification.md` | 项目文档 |
 | `docs/modules/account/startup-and-database-recovery-20261102.md` | 项目文档 |

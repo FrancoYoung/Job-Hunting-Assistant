@@ -1,4 +1,4 @@
-import { computed, reactive, toRaw } from 'vue'
+import { computed, reactive } from 'vue'
 import type { ProfileDocument } from '../api/types'
 import { checkProfile, emptyProfile } from '../domain/profile'
 import { guestStorageKey, decodeGuest, saveGuestLocked, clearGuestLocked, type GuestLock, type GuestStorage } from '../domain/guest-storage'
@@ -72,7 +72,8 @@ export function createProfileDraft(storage: GuestStorage, lock: GuestLock) {
       link.click(); setTimeout(() => URL.revokeObjectURL(url), 0)
     } catch (e) { state.error = errorMessage(e) }
   }
-  function copy() { return structuredClone(toRaw(state.document)) }
+  // Array filters/restores may contain nested Vue proxies; DTOs contain JSON values only.
+  function copy() { return JSON.parse(JSON.stringify(state.document)) as ProfileDocument }
   return { state, completeness: computed(() => checkProfile(state.document)), touch, save, reload, replace, clear, download, copy, inspectStorage }
 }
 

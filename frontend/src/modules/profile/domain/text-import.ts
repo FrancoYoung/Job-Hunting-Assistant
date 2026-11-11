@@ -54,7 +54,7 @@ export interface ImportSelection { basics: (keyof Omit<Basics, 'confirmed'>)[]; 
 export function selectAll(preview: ImportPreview): ImportSelection {
   return { basics: ['name', 'phone', 'email', 'city'], factIds: preview.experiences.map(e => e.factId) }
 }
-export function applyPreview(draft: ProfileDocument, preview: ImportPreview, selection = selectAll(preview)): ProfileDocument {
+export function applyPreview(draft: ProfileDocument, preview: ImportPreview, selection = selectAll(preview), confirmSelected = false): ProfileDocument {
   const next = structuredClone(draft)
   // Fill blank basic fields only. Existing confirmed content always requires a separate edit.
   for (const key of ['name', 'phone', 'email', 'city'] as const) {
@@ -62,12 +62,13 @@ export function applyPreview(draft: ProfileDocument, preview: ImportPreview, sel
   }
   for (const candidate of preview.experiences) {
     if (!selection.factIds.includes(candidate.factId)) continue
-    if (!next.experiences.some(e => e.module === candidate.module && e.customModule === candidate.customModule && e.title === candidate.title
+    const existing = next.experiences.find(e => e.module === candidate.module && e.customModule === candidate.customModule && e.title === candidate.title
       && e.organization === candidate.organization && e.startDate === candidate.startDate && e.endDate === candidate.endDate
-      && e.originalText === candidate.originalText && e.mastery === candidate.mastery)) {
+      && e.originalText === candidate.originalText && e.mastery === candidate.mastery)
+    if (!existing) {
       const factId = next.experiences.some(e => e.factId === candidate.factId) ? crypto.randomUUID() : candidate.factId
-      next.experiences.push({ ...structuredClone(candidate), factId, confirmed: false })
-    }
+      next.experiences.push({ ...structuredClone(candidate), factId, confirmed: confirmSelected && !!candidate.originalText.trim() })
+    } else if (confirmSelected && candidate.originalText.trim()) existing.confirmed = true
   }
   validateProfile(next) // Validate before returning; the caller's current draft remains intact on failure.
   return next

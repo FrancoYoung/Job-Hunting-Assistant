@@ -24,7 +24,7 @@ describe('从账号读取经历', () => {
     expect(draft.state.document.revision).toBe(1)
     expect(draft.state.dirty).toBe(true)
     expect([...memory.values()][0]).toContain('本机虚构草稿')
-    expect(action.message.value).toContain('原本机草稿已保留')
+    expect(action.message.value).toContain('账号资料未因载入而改变')
   })
   it('预览后改动内容或切换账号均阻止载入', async () => {
     for (const kind of ['edit', 'identity']) {

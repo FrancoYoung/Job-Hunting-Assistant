@@ -42,6 +42,30 @@ describe('保存到账号', () => {
     expect(api.save).not.toHaveBeenCalled(); expect(api.merge).not.toHaveBeenCalled()
     expect(action.preview.value).toBeNull(); expect(action.message.value).toContain('无需重复保存')
   })
+  it('从同一账号基线进行日常编辑无需再次确认替换', async () => {
+    const { action, api, draft } = setup()
+    const original = { ...draft.copy(), revision: 7 }
+    action.remember(original)
+    draft.state.document.basics.name = '更新姓名'; draft.touch()
+    api.preview.mockImplementation(async guest => ({ guest, account: original, conflict: true }))
+    await action.save()
+    expect(api.save).toHaveBeenCalledWith(expect.anything(), 7)
+    expect(action.preview.value).toBeNull()
+  })
+  it('已知基线遇到其他页面更新时仍要求核对', async () => {
+    const { action, api, draft } = setup()
+    action.remember({ ...draft.copy(), revision: 7 })
+    api.preview.mockImplementation(async guest => ({ guest, account: { ...emptyProfile(), revision: 8 }, conflict: true }))
+    await action.save()
+    expect(action.preview.value?.account.revision).toBe(8)
+    expect(api.save).not.toHaveBeenCalled()
+  })
+  it('不明来源草稿即便账号为空，也可以强制核对再保存', async () => {
+    const { action, api } = setup()
+    await action.save(true)
+    expect(action.preview.value).not.toBeNull(); expect(api.save).not.toHaveBeenCalled()
+    await action.confirm('REPLACE'); expect(api.save).toHaveBeenCalledTimes(1)
+  })
   it('仅在用户选择合并时调用既有迁移接口', async () => {
     const { action, api } = setup()
     api.preview.mockImplementation(async guest => ({ guest, account: { ...emptyProfile(), revision: 7 }, conflict: true }))

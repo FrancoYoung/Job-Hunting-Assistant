@@ -44,7 +44,7 @@ onMounted(() => dialog.value?.showModal())
         <p v-if="error" id="entry-error" class="error" role="alert" tabindex="-1">{{ error }}</p>
         <div v-if="discard" class="discard" role="alert"><p>放弃本次尚未完成的编辑？</p><button type="button" class="secondary-button" @click="discard = false">继续编辑</button> <button type="button" class="danger-button" @click="emit('close')">放弃编辑</button></div>
       </div>
-      <footer><span>完成编辑后，记得保存经历库</span><button type="button" class="secondary-button" @click="close">取消</button><button class="primary-button" type="submit">{{ isNew ? '加入经历库草稿' : '完成编辑' }}</button></footer>
+      <footer><span>保存后自动同步到经历库</span><button type="button" class="secondary-button" @click="close">取消</button><button class="primary-button" type="submit">{{ draft.confirmed ? '保存经历' : '保存为待核对' }}</button></footer>
     </form>
   </dialog>
 </template>

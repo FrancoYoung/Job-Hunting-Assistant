@@ -1,18 +1,17 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useAccountSession } from '@/modules/account'
-import GuestSync from './GuestSync.vue'
+import { useProfileSync } from '../composables/useProfileSync'
 import { useProfileDraft } from '../composables/useProfileDraft'
 const account = useAccountSession()
 const { state, save, reload, clear, download } = useProfileDraft()
 const confirmClear = ref(false)
 const confirmReload = ref(false)
-const accountSync = ref<InstanceType<typeof GuestSync> | null>(null)
-defineExpose({ readAccount: () => accountSync.value?.readAccount() })
+const sync = useProfileSync()
+defineExpose({ readAccount: () => sync.reader.inspect() })
 </script>
 <template>
   <div class="card">
-    <GuestSync ref="accountSync" />
     <details class="backup-tools"><summary>{{ account.isAuthenticated.value ? '本机草稿与备份' : '保存草稿与备份' }}</summary>
     <p class="small">本机草稿只保存在当前浏览器。清除浏览器数据会丢失；共用电脑请在使用后清除。{{ account.isAuthenticated.value ? '仅保存本机草稿不会更新账号资料。' : '登录后可将资料保存到账号，供岗位匹配和简历工作台使用。' }}</p>
     <div class="actions">

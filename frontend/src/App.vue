@@ -82,3 +82,6 @@ const links = [{ to: '/', title: '首页' },
 @media(max-width: 1000px) { .topbar { flex-wrap: wrap; gap: 16px; padding: 16px 24px; } .identity-control { margin-left: auto; } .primary-navigation { order: 3; width: 100%; } .admin-bar { padding-left: 24px; padding-right: 24px; } }
 @media(max-width: 600px) { .topbar { gap: 12px; padding: 14px 16px; } .brand { font-size: 18px; gap: 8px; } .brand small { display: none; } .brand-mark { width: 34px; height: 36px; } .identity-control { gap: 8px; font-size: 12px; } .identity-control button { padding: 7px 8px; } .identity-name { max-width: 180px; gap: 6px; } .primary-navigation { gap: 4px; } .primary-navigation a { padding: 9px 8px; font-size: 13px; } .admin-bar { padding-left: 16px; padding-right: 16px; gap: 8px; } }
 </style>
+<style scoped>
+@media(max-width:600px){.primary-navigation{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));overflow:visible}.primary-navigation a{display:flex;align-items:center;justify-content:center;white-space:normal;min-height:42px;text-align:center;padding:8px 4px}}
+</style>

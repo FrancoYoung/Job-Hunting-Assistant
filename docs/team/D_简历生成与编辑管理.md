@@ -123,6 +123,7 @@
 | `docs/team/D_简历生成与编辑管理.md` | 本成员分工、验收与文件清单 |
 | `frontend/src/modules/resume/api/client.ts` | 本模块 HTTP 调用入口，业务接口由负责人补充 |
 | `frontend/src/modules/resume/api/types.ts` | 与后端公开契约对应的类型，修改需协调调用方 |
+| `frontend/src/modules/resume/components/ResumeCreation.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/resume/components/ResumeLayout.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/resume/components/ResumeLibrary.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/resume/components/ResumePhotoEditor.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
@@ -141,6 +142,8 @@
 | `frontend/src/modules/resume/model/photo.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/resume/model/resumeSearch.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/resume/model/resumeSearch.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/resume/model/saveRecovery.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/resume/model/saveRecovery.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/resume/model/templateCatalog.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/resume/model/templateCatalog.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/resume/model/templates.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |

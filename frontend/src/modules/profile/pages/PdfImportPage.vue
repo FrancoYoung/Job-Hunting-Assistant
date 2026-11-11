@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter, RouterLink } from 'vue-router'
 import ProfileLayout from '../components/ProfileLayout.vue'
+import { useProfileSync } from '../composables/useProfileSync'
 import { useProfileDraft } from '../composables/useProfileDraft'
 import { parseText, applyPreview, selectAll, type ImportSelection } from '../domain/text-import'
 import { moduleLabels } from '../domain/profile'
@@ -42,7 +43,8 @@ watch(account.epoch, () => {
 })
 const selection = ref<ImportSelection>({ basics: [], factIds: [] })
 const basicLabels = { name: '姓名', phone: '联系电话', email: '邮箱', city: '所在城市' } as const
-const accepted = ref(false)
+const accepted = ref(false), confirmSelected = ref(false)
+const sync = useProfileSync()
 const selectedCount = computed(() => selection.value.factIds.length + selection.value.basics.length)
 const pendingContent = computed(() => !accepted.value && (Boolean(text.value.trim()) || preview.value !== null || busy.value))
 function chooseAll() {
@@ -50,7 +52,7 @@ function chooseAll() {
   selection.value = selectAll(preview.value)
   selection.value.basics = selection.value.basics.filter(key => preview.value!.basics[key] && !state.document.basics[key].trim())
 }
-function showPreview(value: ImportPreview) { preview.value = value; chooseAll() }
+function showPreview(value: ImportPreview) { confirmSelected.value = false; preview.value = value; chooseAll() }
 function failure(e: unknown): string {
   if (e instanceof ApiError && ([401, 403, 501].includes(e.status) || e.code === 'INVALID_RESPONSE'))
     return '当前无法使用账号 PDF 服务，请检查登录状态或稍后重试。你可以继续粘贴文字或手工填写；已有草稿保留。'
@@ -97,11 +99,13 @@ function parse() {
 }
 async function apply() {
   if (!preview.value || !selectedCount.value || busy.value) return
+  busy.value = true; error.value = ''
   try {
-    const next = applyPreview(copy(), preview.value, selection.value)
-    replace(next); accepted.value = true; await router.push(libraryLocation())
+    const next = applyPreview(copy(), preview.value, selection.value, confirmSelected.value)
+    replace(next); accepted.value = true; await sync.save(); await router.push(libraryLocation())
   }
-  catch (e) { error.value = e instanceof Error ? e.message : '加入草稿失败' }
+  catch (e) { error.value = e instanceof Error ? e.message : '加入经历库失败' }
+  finally { busy.value = false }
 }
 async function restore(event: Event) {
   const input = event.target as HTMLInputElement
@@ -118,10 +122,10 @@ async function restore(event: Event) {
 }
 </script>
 <template>
-  <ProfileLayout title="把已有简历，变成可复用的经历" description="上传 PDF 或粘贴文字 → 选择保留的内容 → 回到经历库逐项核对。" :pending-content="pendingContent">
+  <ProfileLayout title="把已有简历，变成可复用的经历" description="上传 PDF 或粘贴文字 → 核对并选择内容 → 一次保存到经历库。" :pending-content="pendingContent">
     <p v-if="loadingCapabilities" class="note" role="status">正在确认 PDF 导入服务…</p>
     <p v-else-if="!pdfReady" class="note">当前无法使用 PDF 导入服务。可以粘贴简历文字或<RouterLink :to="libraryLocation()">直接填写经历</RouterLink>，已有草稿会保留。</p>
-    <p v-else class="note">可以上传文字型 PDF，提取结果会先作为待核对候选。原文未明确的信息留空，勾选导入后仍需逐项确认。</p>
+    <p v-else class="note">可以上传文字型 PDF，提取结果会先作为待核对候选。原文未明确的信息留空，可以在导入时一次确认所选经历。</p>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
     <div class="import-options">
     <div class="card pdf-upload">
@@ -141,7 +145,7 @@ async function restore(event: Event) {
     </div>
     <div v-if="preview" class="card">
       <h2>核对解析结果</h2><p v-for="warning in preview.warnings" :key="warning" class="note">{{ warning }}</p>
-      <p class="small">勾选只代表加入草稿，不代表确认事实。未选择的内容不会导入；可以在经历库继续编辑。</p>
+      <p class="small">先选择要导入的内容并检查原文。可以一次确认所选经历，也可以先保留为待核对。</p>
       <div class="actions"><button class="secondary-button" :disabled="busy" @click="chooseAll">选择全部可导入内容</button><button class="secondary-button" :disabled="busy" @click="selection = { basics: [], factIds: [] }">取消全部选择</button></div>
       <dl v-for="(label, key) in basicLabels" :key="key"><dt>{{ label }}</dt><dd>
         <label v-if="preview.basics[key]" class="check"><input v-model="selection.basics" type="checkbox" :value="key" :disabled="busy || Boolean(state.document.basics[key].trim())">导入{{ label }}：{{ preview.basics[key] }}</label>
@@ -151,8 +155,9 @@ async function restore(event: Event) {
       <article v-for="entry in preview.experiences" :key="entry.factId">
         <label class="check"><input v-model="selection.factIds" type="checkbox" :value="entry.factId" :disabled="busy">导入{{ moduleLabels[entry.module] }}：{{ entry.title }}</label><pre>{{ entry.originalText }}</pre>
       </article>
-      <p class="small">仅补齐选择的空白基本信息，保留已有内容。相同事实不会重复添加；所有新增候选保持待核对状态。</p>
-      <div class="actions"><button class="primary-button" :disabled="!selectedCount || busy" @click="apply">导入所选 {{ selectedCount }} 项并核对</button><button class="secondary-button" :disabled="busy" @click="preview = null; selection = { basics: [], factIds: [] }">取消候选</button></div>
+      <p class="small">仅补齐选择的空白基本信息，保留已有内容。相同事实不会重复添加；未确认的经历将保持待核对状态。</p>
+      <label class="check"><input v-model="confirmSelected" type="checkbox" :disabled="busy">我已逐项核对所选经历，均为真实内容，导入后可用于简历</label>
+      <div class="actions import-submit"><button class="primary-button" :disabled="!selectedCount || busy || sync.busy.value" @click="apply">{{ confirmSelected ? `确认并保存所选 ${selectedCount} 项` : `导入所选 ${selectedCount} 项为待核对` }}</button><button class="secondary-button" :disabled="busy" @click="preview = null; selection = { basics: [], factIds: [] }">取消候选</button></div>
     </div>
     <details class="card"><summary>管理已上传的原文件</summary>
       <h2>当前空间原文件</h2><p class="small">删除原件后，已保存的经历及历史依据仍保留。仅当前账号或游客空间可以读取或删除原件。</p>
@@ -180,3 +185,5 @@ dd { margin: 0; overflow-wrap: anywhere; }
 .file-label { margin-top: 18px; }
 .import-options{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:20px}.import-options>.card{margin:0!important}.import-options{margin-top:20px}.method-label{display:block;font-size:11px;color:#7d9670;letter-spacing:1px;margin-bottom:14px}.pdf-upload{background:#f5f9f1!important}summary{cursor:pointer;font-size:14px;color:#4b6e48}details h2{margin-top:22px}@media(max-width:800px){.import-options{grid-template-columns:1fr}}
 </style>
+
+<style scoped>.import-submit{position:sticky;bottom:10px;background:#fff;padding:14px;border:1px solid #d1e0d6;border-radius:9px;z-index:4}</style>

@@ -1,11 +1,22 @@
 <script setup lang="ts">
-import { nextTick, onMounted, onUnmounted, ref, shallowRef } from 'vue'
+import { nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
+import { useAccountSession } from '@/modules/account'
+import GuestSync from './GuestSync.vue'
+import { useProfileSync } from '../composables/useProfileSync'
 import { RouterLink, onBeforeRouteLeave, useRoute } from 'vue-router'
 import { useProfileDraft } from '../composables/useProfileDraft'
 import { guestStorageKey } from '../domain/guest-storage'
 const props = defineProps<{ title: string; description: string; pendingContent?: boolean }>()
 const { state, inspectStorage } = useProfileDraft()
 const route = useRoute()
+const account = useAccountSession(), sync = useProfileSync()
+let saveTimer: ReturnType<typeof setTimeout> | undefined
+watch(account.epoch, () => { void sync.initialize() }, { immediate: true })
+watch(() => [state.dirty, JSON.stringify(state.document), sync.ready.value, sync.busy.value], () => {
+  clearTimeout(saveTimer)
+  if (sync.ready.value && state.dirty && !state.busy && !state.externalChanged && !sync.error.value && !sync.preview.value && !sync.reader.preview.value)
+    saveTimer = setTimeout(() => { void sync.save() }, 900)
+})
 function location(path: string) { return { path, query: typeof route.query.targetId === 'string' ? { targetId: route.query.targetId } : {} } }
 const leaveDialog = ref<HTMLDialogElement | null>(null)
 const pendingLeave = shallowRef<((leave: boolean) => void) | null>(null)
@@ -13,9 +24,13 @@ function decideLeave(leave: boolean) {
   const resolve = pendingLeave.value; pendingLeave.value = null; leaveDialog.value?.close(); resolve?.(leave)
 }
 function leavingWouldLoseImport() { return props.pendingContent || state.busy }
-onBeforeRouteLeave(to => {
+onBeforeRouteLeave(async to => {
   const leavingModule = !['/profile', '/profile/preferences', '/profile/import', '/profile/continuation'].includes(to.path)
-  if (leavingWouldLoseImport() || (state.dirty && leavingModule))
+  if (!props.pendingContent && !sync.reader.preview.value && !sync.preview.value && (state.dirty || sync.busy.value)) {
+    clearTimeout(saveTimer)
+    if (await sync.flush()) return true
+  }
+  if (leavingWouldLoseImport() || ((state.dirty || (!sync.synced.value && state.saved)) && leavingModule))
     return new Promise<boolean>(resolve => {
       pendingLeave.value?.(false); pendingLeave.value = resolve
       void nextTick(() => leaveDialog.value?.showModal())
@@ -28,16 +43,17 @@ function beforeUnload(event: BeforeUnloadEvent) {
 }
 function storageChanged(event: StorageEvent) { if (event.key === guestStorageKey || event.key === null) inspectStorage() }
 onMounted(() => { inspectStorage(); window.addEventListener('storage', storageChanged); window.addEventListener('beforeunload', beforeUnload) })
-onUnmounted(() => { decideLeave(false); window.removeEventListener('storage', storageChanged); window.removeEventListener('beforeunload', beforeUnload) })
+onUnmounted(() => { clearTimeout(saveTimer); decideLeave(false); window.removeEventListener('storage', storageChanged); window.removeEventListener('beforeunload', beforeUnload) })
 </script>
 <template>
   <section class="profile-workspace">
-    <div class="profile-heading"><div><p class="eyebrow">个人资料 · 真实经历</p><h1>{{ title }}</h1><p class="muted">{{ description }}</p></div><div v-if="$slots.actions" class="heading-actions"><slot name="actions" /></div></div>
+    <div class="profile-heading"><div><p class="eyebrow">个人资料 · 真实经历</p><h1>{{ title }}</h1><p class="muted">{{ description }}</p></div></div>
     <div class="profile-tabs" aria-label="个人资料页面">
       <RouterLink :to="location('/profile')" exact-active-class="selected">经历库</RouterLink>
       <RouterLink :to="location('/profile/preferences')" exact-active-class="selected">求职偏好</RouterLink>
     </div>
     <p v-if="state.externalChanged" class="error" role="alert">本机草稿已在其他页面更新或清除。当前页面内容仍保留，请先导出备份，再到经历库重新读取；保存旧修订不会覆盖新资料。</p>
+    <GuestSync><template #actions><slot name="actions" /></template></GuestSync>
     <slot />
     <dialog ref="leaveDialog" aria-labelledby="profile-leave-title" @cancel.prevent="decideLeave(false)">
       <h2 id="profile-leave-title">仍有未保存的内容</h2>
