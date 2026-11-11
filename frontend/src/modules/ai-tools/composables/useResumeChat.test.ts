@@ -10,6 +10,7 @@ vi.mock('@/modules/resume', () => ({ getResume: vi.fn() }))
 vi.mock('./useWorkspace', () => ({ useWorkspace: () => test.workspace }))
 vi.mock('../api/copilot', () => ({ getConversation: test.get, sendCopilotMessage: test.send, endCopilot: test.finish,
   startCopilot: vi.fn(), analyzeExperiences: vi.fn(), deleteConversation: vi.fn() }))
+vi.mock('../api/stream', () => ({ streamCopilotMessage: (id: string, requestId: string, content: string) => test.send(id, requestId, content) }))
 import { useResumeChat } from './useResumeChat'
 
 const conversation = (id: string, resumeId: string) => ({ id, state: 'OPEN', source: 'MODULE_SNAPSHOT',
@@ -72,6 +73,23 @@ describe('会话切换与请求隔离', () => {
     const model = mount(); await vi.waitFor(() => expect(model.error.value).toContain('不属于所选简历'))
     expect(model.current.value).toBeNull(); expect(model.canSend.value).toBe(false)
     expect((test.workspace as ReturnType<typeof createWorkspace>).pending.size).toBe(0)
+  })
+  it('服务端意外返回其他会话的最终结果时拒绝展示，并保留用户消息', async () => {
+    const model = mount(); await vi.waitFor(() => expect(model.current.value?.id).toBe('c1'))
+    model.message.value = '只修改这份简历'
+    test.send.mockResolvedValue(conversation('other', 'other-resume'))
+    await model.send()
+    expect(model.current.value?.id).toBe('c1'); expect(model.message.value).toBe('只修改这份简历')
+    expect(model.error.value).toContain('不属于当前简历会话')
+  })
+  it('新一轮问题复用 q1 标识时清空旧答案，避免误带到不同问题', async () => {
+    const model = mount(); await vi.waitFor(() => expect(model.current.value?.id).toBe('c1'))
+    model.current.value = { ...conversation('c1', 'r1'), questions: [{ id: 'q1', prompt: '旧问题', options: [] }] }
+    await vi.waitFor(() => expect(model.current.value?.questions?.[0]?.prompt).toBe('旧问题'))
+    model.questionAnswers.value = { q1: '旧答案' }; model.message.value = '请继续'
+    test.send.mockResolvedValue({ ...conversation('c1', 'r1'), questions: [{ id: 'q1', prompt: '新的必要信息？', options: [] }] })
+    await model.send()
+    expect(model.questionAnswers.value).toEqual({})
   })
   it('旧评分请求不能在用户切换会话后强行切回旧会话，即使两者属于同一份简历', async () => {
     const model = mount(); await vi.waitFor(() => expect(model.current.value?.id).toBe('c1'))

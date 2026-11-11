@@ -16,6 +16,7 @@ public final class CopilotModels {
     }
     public record Message(String requestId, String content) { }
     public record Turn(String role, String content) { }
+    public record Question(String id, String prompt, List<String> options) { }
     public record ConversationSummary(String id, String state, String source, Instant createdAt, Instant expiresAt, String title,
                                       String resumeId, String versionId) { }
     public record Evidence(String factId, String quote) { }
@@ -28,5 +29,6 @@ public final class CopilotModels {
                                ResumeSnapshot base, List<Turn> messages, String taskId,
                                Result result, String errorCode, String errorMessage, ScoreModels.Origin scoreOrigin,
                                com.jobassistant.modules.jobs.api.JobTargetDetails target, Analysis analysis,
-                               com.jobassistant.modules.resume.api.ResumeApi.ProposalAdoption adoption) { }
+                               com.jobassistant.modules.resume.api.ResumeApi.ProposalAdoption adoption,
+                               String assistantIntent, List<Question> questions) { }
 }

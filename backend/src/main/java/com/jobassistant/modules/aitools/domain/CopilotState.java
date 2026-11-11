@@ -19,11 +19,14 @@ public final class CopilotState {
         public String state = "OPEN", taskId, errorCode, errorMessage;
         public Instant createdAt = Instant.now(), expires, leaseUntil;
         public ResumeSnapshot base;
+        public com.jobassistant.modules.resume.api.ResumeModels.Contact contact;
         public ProfileSnapshot facts;
         public Result result;
         public Origin scoreOrigin;
         public com.jobassistant.modules.jobs.api.JobTargetDetails target;
         public Analysis analysis;
+        public String assistantIntent = "DISCUSS";
+        public List<Question> questions = List.of();
         public List<com.jobassistant.modules.profile.api.ProfileDocument.Experience> experiences = List.of();
         public List<Turn> turns = new ArrayList<>();
         public Map<String, String> requests = new HashMap<>();

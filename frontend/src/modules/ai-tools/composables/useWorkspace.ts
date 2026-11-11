@@ -1,12 +1,13 @@
 import { inject, onMounted, onUnmounted, provide, ref, watch, type InjectionKey } from 'vue'
 import { useAccountSession } from '@/modules/account'
 import { listResumes, type ResumeSummary } from '@/modules/resume'
-import { listConversations, openCopilotSession, type ConversationSummary, type CopilotInfo } from '../api/copilot'
+import { listConversations, openCopilotSession, testCopilotConnection, type ConversationSummary, type CopilotInfo } from '../api/copilot'
 
 export function createWorkspace() {
   const account = useAccountSession(), resumes = ref<ResumeSummary[]>([]), conversations = ref<ConversationSummary[]>([])
   const info = ref<CopilotInfo | null>(null), loading = ref(false), error = ref(''), drafts = new Map<string, string>()
   const pending = new Map<string, { id: string; text: string }>()
+  const checking = ref(false), connectionMessage = ref('')
   let serial = 0
   async function refresh() {
     const run = ++serial, epoch = account.epoch.value; loading.value = true; error.value = ''
@@ -19,10 +20,17 @@ export function createWorkspace() {
     error.value = results.filter(x => x.status === 'rejected').map(x => x.status === 'rejected' ? String(x.reason?.message || '服务暂不可用') : '').join('；')
     loading.value = false
   }
-  watch(account.epoch, () => { serial++; resumes.value = []; conversations.value = []; info.value = null; error.value = ''; loading.value = false; drafts.clear(); pending.clear() })
+  async function checkConnection() {
+    if (checking.value) return
+    const epoch = account.epoch.value; checking.value = true; connectionMessage.value = ''
+    try { const result = await testCopilotConnection(); if (account.epoch.value === epoch) connectionMessage.value = `已连接 ${result.model}` }
+    catch (e) { if (account.epoch.value === epoch) connectionMessage.value = e instanceof Error ? e.message : '连接检测失败。' }
+    finally { if (account.epoch.value === epoch) checking.value = false }
+  }
+  watch(account.epoch, () => { serial++; resumes.value = []; conversations.value = []; info.value = null; error.value = ''; loading.value = false; checking.value = false; connectionMessage.value = ''; drafts.clear(); pending.clear() })
   onMounted(() => { void refresh() })
   onUnmounted(() => { serial++; drafts.clear(); pending.clear() })
-  return { resumes, conversations, info, loading, error, drafts, pending, refresh }
+  return { resumes, conversations, info, loading, error, drafts, pending, refresh, checking, connectionMessage, checkConnection }
 }
 type Workspace = ReturnType<typeof createWorkspace>
 const key: InjectionKey<Workspace> = Symbol('resume-ai-workspace')

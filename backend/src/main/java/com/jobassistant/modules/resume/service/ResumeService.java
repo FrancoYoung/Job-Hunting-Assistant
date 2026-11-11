@@ -37,6 +37,7 @@ public class ResumeService implements ResumeApi {
     public Version current(Document d) { return d.versions().stream().filter(v -> v.id().equals(d.currentVersionId())).findFirst().orElseThrow(ResumeException::missing); }
     public Version version(String id, String versionId) { return decode(owned(id)).versions().stream().filter(v -> v.id().equals(versionId)).findFirst().orElseThrow(ResumeException::missing); }
     @Override public ResumeSnapshot getSnapshot(String resumeId, String versionId) { return version(resumeId, versionId).snapshot(); }
+    @Override public Contact getContact(String resumeId, String versionId) { return version(resumeId, versionId).contact(); }
     @Override public ProposalAdoption getProposalAdoption(String resumeId, String taskId) {
         ResumeRules.text(taskId, 100, true);
         var d = decode(owned(resumeId));

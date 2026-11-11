@@ -10,10 +10,15 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.*;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
 
 /** No SDK or public dependency changes. Never expose provider response bodies or API keys. */
 @Component
 public class DeepSeekClient {
+    private static final ScheduledExecutorService DEADLINES = Executors.newSingleThreadScheduledExecutor(r -> { var t = new Thread(r, "deepseek-deadlines"); t.setDaemon(true); return t; });
     private final ObjectMapper mapper;
     private final String key;
     private final String model;
@@ -37,6 +42,68 @@ public class DeepSeekClient {
     }
     public boolean configured() { return !key.isBlank(); }
     public String model() { return model; }
+    /** Real provider SSE, with a total deadline including body reads; no artificial typewriter effect. */
+    public JsonNode stream(List<Map<String, String>> messages, Consumer<String> replyDelta) {
+        if (!configured()) throw new CopilotException(503, "AI_NOT_CONFIGURED", "尚未配置 DeepSeek API 密钥，请在项目本地 .env 中设置 DEEPSEEK_API_KEY 并重启后端。");
+        var timedOut = new AtomicBoolean();
+        var decoder = new ReplyJsonStream(); var json = new StringBuilder();
+        long started = System.nanoTime(); ScheduledFuture<?> deadline = null;
+        try {
+            var request = HttpRequest.newBuilder(endpoint).timeout(timeout).header("Authorization", "Bearer " + key)
+                .header("Content-Type", "application/json").header("Accept", "text/event-stream")
+                .POST(HttpRequest.BodyPublishers.ofString(mapper.writeValueAsString(Map.of("model", model, "messages", messages,
+                    "stream", true, "thinking", Map.of("type", "disabled"), "max_tokens", 6000,
+                    "response_format", Map.of("type", "json_object"))))).build();
+            var pending = http.sendAsync(request, HttpResponse.BodyHandlers.ofInputStream());
+            HttpResponse<InputStream> response;
+            try { response = pending.get(timeout.toMillis(), TimeUnit.MILLISECONDS); }
+            catch (TimeoutException e) { pending.cancel(true); throw new HttpTimeoutException("Provider timeout"); }
+            try (var body = response.body()) {
+                int status = response.statusCode();
+                if (status == 401 || status == 403) throw new CopilotException(502, "AI_AUTH_FAILED", "DeepSeek 认证失败，请检查服务端密钥。");
+                if (status == 429) throw new CopilotException(503, "AI_RATE_LIMITED", "DeepSeek 请求受限，请稍后重试。");
+                if (status != 200) throw new CopilotException(502, "AI_UPSTREAM_FAILED", "DeepSeek 暂时无法完成请求，请稍后重试。");
+                if (!response.headers().firstValue("content-type").orElse("").contains("text/event-stream")) throw invalid();
+                long remaining = Math.max(1, timeout.toMillis() - TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started));
+                deadline = DEADLINES.schedule(() -> { timedOut.set(true); try { body.close(); } catch (IOException ignored) { } }, remaining, TimeUnit.MILLISECONDS);
+                var reader = new BufferedReader(new InputStreamReader(body, StandardCharsets.UTF_8));
+                boolean stopped = false, done = false; int total = 0;
+                for (String line; (line = boundedLine(reader)) != null;) {
+                    total += line.length(); if (total > 512_000) throw invalid();
+                    if (!line.startsWith("data:")) continue;
+                    String data = line.substring(5).strip(); if (data.isEmpty()) continue;
+                    if (data.equals("[DONE]")) { done = true; break; }
+                    var chunk = mapper.readTree(data); if (chunk.has("error")) throw invalid();
+                    var choice = chunk.path("choices").path(0);
+                    var content = choice.path("delta").path("content");
+                    if (content.isString()) {
+                        json.append(content.asText()); if (json.length() > 64000) throw invalid();
+                        String delta = decoder.append(content.asText()); if (!delta.isEmpty()) replyDelta.accept(delta);
+                    }
+                    if (!choice.path("finish_reason").isMissingNode() && !choice.path("finish_reason").isNull()) {
+                        if (!choice.path("finish_reason").asText().equals("stop")) throw invalid(); stopped = true;
+                    }
+                }
+                if (timedOut.get()) throw new HttpTimeoutException("Body timeout");
+                var output = mapper.readTree(json.toString());
+                if (!stopped || !done || output == null || !output.isObject() || !output.path("reply").isString()
+                    || output.path("reply").asText().isBlank() || !output.path("reply").asText().equals(decoder.reply())) throw invalid();
+                return output;
+            }
+        } catch (CopilotException e) { throw e; }
+        catch (InterruptedException e) { Thread.currentThread().interrupt(); throw new CopilotException(503, "AI_INTERRUPTED", "请求已中断，原简历保留。"); }
+        catch (HttpTimeoutException e) { throw new CopilotException(504, "AI_TIMEOUT", "DeepSeek 响应超时，本次未完成的回复未保存，请重试。"); }
+        catch (IOException | ExecutionException e) {
+            if (timedOut.get() || e.getCause() instanceof HttpTimeoutException) throw new CopilotException(504, "AI_TIMEOUT", "DeepSeek 响应超时，请重试。");
+            throw new CopilotException(502, "AI_CONNECTION_FAILED", "DeepSeek 连接中断，本次未完成的回复未保存，请重试。");
+        } catch (RuntimeException e) { throw invalid(); }
+        finally { if (deadline != null) deadline.cancel(false); }
+    }
+    private static String boundedLine(Reader reader) throws IOException {
+        var line = new StringBuilder(); int c;
+        while ((c = reader.read()) != -1) { if (c == '\n') break; if (c != '\r') line.append((char)c); if (line.length() > 65536) throw invalid(); }
+        return c == -1 && line.isEmpty() ? null : line.toString();
+    }
     public JsonNode complete(List<Map<String, String>> messages) {
         if (!configured()) throw new CopilotException(503, "AI_NOT_CONFIGURED", "尚未配置 DeepSeek API 密钥，请在服务端配置后重试。");
         try {

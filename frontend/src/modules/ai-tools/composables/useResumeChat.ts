@@ -5,12 +5,15 @@ import { getResume, type ResumeVersion } from '@/modules/resume'
 import { ApiError } from '@/shared/api/http'
 import { analyzeExperiences, deleteConversation, endCopilot, getConversation, sendCopilotMessage, startCopilot, type CopilotConversation } from '../api/copilot'
 import { useWorkspace } from './useWorkspace'
+import { streamCopilotMessage } from '../api/stream'
 
 export function useResumeChat() {
   const workspace = useWorkspace(), account = useAccountSession(), journey = useJobJourney(), route = useRoute(), router = useRouter()
   const current = ref<CopilotConversation | null>(null), version = ref<ResumeVersion | null>(null), resumeName = ref('')
   const message = ref(''), consent = ref(false), loading = ref(false), busy = ref(false), extraBusy = ref(false), error = ref(''), details = ref(false)
   const transcript = ref<HTMLElement>(), deleteConfirm = ref(false)
+  const streamingText = ref(''), streamActive = ref(false), agentSteps = ref<{ step: string; message: string }[]>([]), questionAnswers = ref<Record<string, string>>({})
+  let streamAbort: AbortController | null = null
   const resumeId = computed(() => typeof route.query.resumeId === 'string' ? route.query.resumeId : '')
   const conversationId = computed(() => typeof route.query.conversationId === 'string' ? route.query.conversationId : '')
   const selected = computed(() => workspace.resumes.value.find(r => r.id === resumeId.value))
@@ -18,15 +21,18 @@ export function useResumeChat() {
   const locked = computed(() => loading.value || busy.value || extraBusy.value || ['CHATTING', 'ENDING'].includes(current.value?.state || ''))
   const canSend = computed(() => !locked.value && (current.value ? current.value.state === 'OPEN' : !!version.value && consent.value) && workspace.info.value?.configured === true)
   const pending = workspace.pending
+  watch(() => [current.value?.id, JSON.stringify(current.value?.questions)], () => { questionAnswers.value = {} })
   let serial = 0, alive = true, lastScope = '', lastEpoch = account.epoch.value
   const valid = (run: number, epoch: number) => alive && serial === run && account.epoch.value === epoch
   async function scroll() { await nextTick(); transcript.value?.scrollTo({ top: transcript.value.scrollHeight, behavior: 'smooth' }) }
   function keepDraft() { if (account.epoch.value === lastEpoch && lastScope) workspace.drafts.set(lastScope, message.value) }
   async function load() {
+    streamAbort?.abort(); streamAbort = null
     keepDraft()
     const run = ++serial, epoch = account.epoch.value; lastEpoch = epoch; lastScope = scope.value
     message.value = workspace.drafts.get(scope.value) || ''; consent.value = false; current.value = null; version.value = null; resumeName.value = ''
     loading.value = true; busy.value = false; extraBusy.value = false; error.value = ''; deleteConfirm.value = false
+    streamingText.value = ''; streamActive.value = false; agentSteps.value = []; questionAnswers.value = {}
     try {
       if (conversationId.value) {
         const value = await getConversation(conversationId.value)
@@ -67,15 +73,28 @@ export function useResumeChat() {
       const key = conversation.id
       if (pending.get(key)?.text !== text) pending.set(key, { id: crypto.randomUUID(), text })
       const request = pending.get(key)!
-      const value = await sendCopilotMessage(key, request.id, text)
+      const controller = new AbortController(); streamAbort = controller; streamActive.value = true; streamingText.value = ''; agentSteps.value = []
+      const value = await streamCopilotMessage(key, request.id, text, controller.signal, event => {
+        if (!valid(run, epoch)) return
+        if (event.event === 'delta' && typeof event.data.text === 'string') { streamingText.value += event.data.text; void scroll() }
+        if (event.event === 'status' && typeof event.data.step === 'string' && typeof event.data.message === 'string') agentSteps.value.push({ step: event.data.step, message: event.data.message })
+      })
+      if (value.id !== key || value.base.resumeId !== conversation.base.resumeId) throw new ApiError(502, 'INVALID_RESPONSE', '流式结果不属于当前简历会话，已停止显示。')
+      agentSteps.value = agentSteps.value.map(step => ({ ...step, message: step.step === 'read' ? '简历与确认经历已读取' : step.step === 'edit'
+        ? value.result ? '修改需求分析已完成' : '候选生成未完成，可重试'
+        : step.step === 'check' ? value.result?.status === 'READY' ? '修改内容已通过本轮一致性核对' : value.result ? '一致性核对发现冲突，请先处理' : '核对未完成，可重试' : step.message }))
       pending.delete(key); workspace.drafts.delete(`conversation:${key}`)
       if (!valid(run, epoch)) return
       current.value = value; message.value = ''; workspace.drafts.delete(lastScope)
       await scroll()
-    } catch (e) { if (valid(run, epoch)) error.value = e instanceof Error ? e.message : '消息发送失败，文本已保留。' }
+    } catch (e) { if (valid(run, epoch)) {
+      error.value = e instanceof Error && e.name === 'AbortError' ? '已停止接收，未完成回复不计为已保存。原文保留，可重试或刷新状态。' : e instanceof Error ? e.message : '消息发送失败，文本已保留。'
+      agentSteps.value = agentSteps.value.map(step => ({ ...step, message: step.step === 'read' ? '简历与确认经历已读取' : '本轮处理已中止，尚未确认完成' }))
+    } }
     finally {
       if (valid(run, epoch)) {
         busy.value = false
+        streamingText.value = ''; streamActive.value = false; streamAbort = null
         if (created && conversation) {
           workspace.drafts.set(`conversation:${conversation.id}`, message.value)
           const failure = error.value
@@ -125,6 +144,13 @@ export function useResumeChat() {
     await router.push({ path: '/ai-tools', query: { ...(value.source === 'MODULE_SNAPSHOT' ? { resumeId: value.base.resumeId } : {}), conversationId: value.id } })
   }
   function supplement(requirement: string, ids: string[]) { message.value = `针对“${requirement}”，请基于已确认经历 ${ids.join('、')} 补入当前简历遗漏的内容，保留单位和日期，不添加未经证实的技能或成果。` }
-  onUnmounted(() => { keepDraft(); alive = false; serial++ })
-  return { workspace, current, version, resumeId, selected, resumeName, message, consent, loading, busy, locked, canSend, error, details, extraBusy, transcript, deleteConfirm, send, act, supplement, acceptSuggestion, load }
+  async function submitAnswers() {
+    const questions = current.value?.questions || []
+    if (!questions.length || questions.some(q => !questionAnswers.value[q.id]?.trim())) { error.value = '请逐项回答，也可以选择“暂不确定”。'; return }
+    message.value = '针对你刚才的问题，我的回答是：\n' + questions.map(q => `${q.prompt.slice(0, 160)}\n答：${questionAnswers.value[q.id]?.slice(0, 400)}`).join('\n\n')
+    await send()
+  }
+  onUnmounted(() => { keepDraft(); alive = false; serial++; streamAbort?.abort() })
+  return { workspace, current, version, resumeId, selected, resumeName, message, consent, loading, busy, locked, canSend, error, details, extraBusy, transcript, deleteConfirm, send, act, supplement, acceptSuggestion, load,
+    streamingText, streamActive, agentSteps, questionAnswers, submitAnswers, stop: () => streamAbort?.abort() }
 }

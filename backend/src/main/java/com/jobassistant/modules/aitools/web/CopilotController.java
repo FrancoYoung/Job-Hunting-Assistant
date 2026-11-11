@@ -16,18 +16,27 @@ import java.util.UUID;
 @Profile("local | mysql | account-test")
 @RequestMapping("/api/ai-tools/copilot")
 public class CopilotController {
+    private final tools.jackson.databind.ObjectMapper streamMapper = new tools.jackson.databind.ObjectMapper();
     private final ChatService chat;
     private final DeepSeekClient ai;
     private final ScoringService scores;
     private final AiToolsAccountAccess access;
     public CopilotController(ChatService chat, DeepSeekClient ai, ScoringService scores, AiToolsAccountAccess access) { this.chat = chat; this.ai = ai; this.scores = scores; this.access = access; }
-    public record Info(boolean configured, String model, String mode, String csrfHeader, String csrfToken, String storageMode, int retentionDays) { }
+    public record Info(boolean configured, String model, String mode, String csrfHeader, String csrfToken, String storageMode, int retentionDays, String promptVersion) { }
     @GetMapping("/session")
     public ApiResponse<Info> session(HttpServletRequest request) {
         owner(request);
         var csrf = (CsrfToken)request.getAttribute(CsrfToken.class.getName());
         return ApiResponse.ok(new Info(ai.configured(), ai.model(), "ACCOUNT_USER", csrf.getHeaderName(), csrf.getToken(),
-            chat.storage().persistent() ? "MYSQL" : "MEMORY", chat.retentionDays()));
+            chat.storage().persistent() ? "MYSQL" : "MEMORY", chat.retentionDays(), ResumeAgentPrompt.VERSION));
+    }
+    @PostMapping("/connection-test")
+    public ApiResponse<?> connectionTest(HttpServletRequest request) {
+        String owner = owner(request);
+        var result = ai.complete(java.util.List.of(java.util.Map.of("role", "system", "content", "Return only JSON {\"ok\":true}. This is a connection test with no personal data."),
+            java.util.Map.of("role", "user", "content", "Check connection.")));
+        if (!result.path("ok").asBoolean()) throw DeepSeekClient.invalid();
+        return access.publish(owner, () -> ApiResponse.ok(java.util.Map.of("connected", true, "model", ai.model(), "promptVersion", ResumeAgentPrompt.VERSION)));
     }
     @GetMapping("/conversations")
     public ApiResponse<java.util.List<ConversationSummary>> list(HttpServletRequest request) { return ApiResponse.ok(chat.list(owner(request))); }
@@ -37,6 +46,27 @@ public class CopilotController {
     public ApiResponse<Conversation> get(HttpServletRequest request, @PathVariable String id) { return ApiResponse.ok(chat.get(owner(request), id)); }
     @PostMapping("/conversations/{id}/messages")
     public ApiResponse<Conversation> message(HttpServletRequest request, @PathVariable String id, @RequestBody Message message) { return ApiResponse.ok(chat.message(owner(request), id, message)); }
+    @PostMapping(value = "/conversations/{id}/messages/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public void stream(HttpServletRequest request, HttpServletResponse response, @PathVariable String id, @RequestBody Message message) throws java.io.IOException {
+        String owner = owner(request);
+        java.util.function.BiConsumer<String, Object> send = (event, data) -> {
+            try {
+                response.setContentType("text/event-stream;charset=UTF-8"); response.setHeader("X-Accel-Buffering", "no");
+                response.getWriter().write("event: " + event + "\ndata: " + streamMapper.writeValueAsString(data) + "\n\n");
+                response.getWriter().flush();
+                if (response.getWriter().checkError()) throw new java.io.IOException("Client disconnected");
+            } catch (java.io.IOException e) { throw new CopilotException(499, "AI_CANCELLED", "连接已断开，未完成回复不会保存。"); }
+        };
+        try { send.accept("done", chat.streamMessage(owner, id, message, send)); }
+        catch (CopilotException e) {
+            if (e.status() == 499) return;
+            if (response.isCommitted()) send.accept("error", java.util.Map.of("status", e.status(), "code", e.code(), "message", e.getMessage()));
+            else {
+                response.setStatus(e.status()); response.setContentType("application/json;charset=UTF-8");
+                response.getWriter().write(streamMapper.writeValueAsString(ApiResponse.error(e.code(), e.getMessage())));
+            }
+        }
+    }
     @PostMapping("/conversations/{id}/end")
     public ApiResponse<Conversation> finish(HttpServletRequest request, @PathVariable String id) { return ApiResponse.ok(chat.finish(owner(request), id)); }
     @PostMapping("/conversations/{id}/analysis")

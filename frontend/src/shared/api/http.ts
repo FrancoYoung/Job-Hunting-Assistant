@@ -18,6 +18,29 @@ let security: RequestSecurity | null = null
 /** The account module supplies tokens and handles session events; HTTP does not infer identity. */
 export function configureRequestSecurity(configuration: RequestSecurity | null): void { security = configuration }
 
+/** Authenticated POST streaming reuses A's CSRF, account epoch and failure handling. */
+export async function requestStream<T>(url: string, init: RequestInit, consume: (response: Response) => Promise<T>): Promise<T> {
+  const current = security, context = current?.getContext()
+  try {
+    if (!current) throw new ApiError(0, 'CSRF_NOT_READY', '安全令牌尚未准备，请刷新后重试。')
+    const csrf = await current.getCsrfToken(), headers = new Headers(init.headers)
+    if (context !== current.getContext()) throw new ApiError(0, 'SESSION_CHANGED', '登录身份已变化，请重新读取。')
+    headers.set(csrf.headerName, csrf.token); headers.set('Accept', 'text/event-stream')
+    let response: Response
+    try { response = await fetch(url, { ...init, headers, credentials: 'same-origin', cache: 'no-store' }) }
+    catch (e) { if (e instanceof Error && e.name === 'AbortError') throw e; throw new ApiError(0, 'NETWORK_ERROR', '流式连接失败，消息已保留，请检查网络后重试。') }
+    if (context !== current.getContext()) { await response.body?.cancel(); throw new ApiError(0, 'SESSION_CHANGED', '登录身份已变化，请重新读取。') }
+    if (!response.ok) { const body = await response.json().catch(() => null); throw new ApiError(response.status, body?.code || 'REQUEST_FAILED', body?.message || '请求失败，请重试。') }
+    if (!response.headers.get('content-type')?.includes('text/event-stream')) { await response.body?.cancel(); throw new ApiError(response.status, 'INVALID_RESPONSE', '服务端未返回流式响应。') }
+    const value = await consume(response)
+    if (context !== current.getContext()) throw new ApiError(0, 'SESSION_CHANGED', '登录身份已变化，请重新读取。')
+    return value
+  } catch (e) {
+    if (e instanceof ApiError) current?.onError({ error: e, url, method: 'POST', context })
+    throw e
+  }
+}
+
 export async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const currentSecurity = security
   const context = currentSecurity?.getContext()

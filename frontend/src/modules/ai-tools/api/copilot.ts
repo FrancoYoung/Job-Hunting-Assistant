@@ -3,7 +3,7 @@ import type { ProfileSnapshot } from '@/modules/profile'
 import type { ChangeProposal } from './types'
 import { accountRequest as request } from './accountRequest'
 
-export interface CopilotInfo { configured: boolean; model: string; mode: string; csrfHeader: string; csrfToken: string; storageMode?: 'MYSQL' | 'MEMORY'; retentionDays?: number }
+export interface CopilotInfo { configured: boolean; model: string; mode: string; csrfHeader: string; csrfToken: string; storageMode?: 'MYSQL' | 'MEMORY'; retentionDays?: number; promptVersion?: string }
 export interface ConversationSummary { id: string; state: string; source: string; createdAt: string; expiresAt: string; title: string; resumeId: string | null; versionId: string | null }
 export interface CopilotStart {
   resumeId?: string; versionId?: string; localResume?: ResumeSnapshot; localFacts?: ProfileSnapshot
@@ -24,6 +24,8 @@ export interface CopilotConversation {
   scoreOrigin?: { scoreId: string; suggestionId: string; sectionId: string; dimension: string; target: import('@/modules/jobs').JobTarget | null } | null
   adoption?: { status: 'ADOPTED' | 'NOT_ADOPTED' | 'UNAVAILABLE'; resumeId: string; versionId: string | null;
     versionNumber: number; label: string | null; savedAt: string | null; currentVersion: boolean } | null
+  assistantIntent?: 'DISCUSS' | 'CLARIFY' | 'EDIT'
+  questions?: { id: string; prompt: string; options: string[] }[]
 }
 const root = '/api/ai-tools/copilot'
 let info: CopilotInfo | null = null
@@ -41,3 +43,4 @@ export const endCopilot = (id: string) => mutate<CopilotConversation>(`/conversa
 export const analyzeExperiences = (id: string) => mutate<CopilotConversation>(`/conversations/${encodeURIComponent(id)}/analysis`)
 export const deleteConversation = (id: string) => mutate<void>(`/conversations/${encodeURIComponent(id)}`, undefined, 'DELETE')
 export const getProposal = (taskId: string) => request<ChangeProposal>(`${root}/proposals/${encodeURIComponent(taskId)}`)
+export const testCopilotConnection = () => mutate<{ connected: boolean; model: string; promptVersion: string }>('/connection-test', {})
