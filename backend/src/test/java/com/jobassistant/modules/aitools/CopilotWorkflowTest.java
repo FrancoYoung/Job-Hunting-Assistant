@@ -100,6 +100,10 @@ class CopilotWorkflowTest {
         when(resumes.getSnapshot("r1", "v1")).thenReturn(base()); when(profiles.getConfirmedSnapshot("u1")).thenReturn(facts());
         replies("{\"reply\":\"可以润色。\"}");
         var s = chat.start("session", new Start("r1", "v1", null, null, false, true));
+        assertThat(chat.list("session")).singleElement().satisfies(summary -> {
+            assertThat(summary.resumeId()).isEqualTo("r1"); assertThat(summary.versionId()).isEqualTo("v1");
+        });
+        assertThat(chat.list("another-owner")).isEmpty();
         chat.message("session", s.id(), new Message("m1", "润色"));
         when(resumes.getSnapshot("r1", "v1")).thenReturn(new ResumeSnapshot("r1", "v1", "rev2", "zh-CN", "", "", "p1", base().sections()));
         assertThatThrownBy(() -> chat.finish("session", s.id())).isInstanceOfSatisfying(CopilotException.class, e -> assertThat(e.code()).isEqualTo("STALE_CONTEXT"));

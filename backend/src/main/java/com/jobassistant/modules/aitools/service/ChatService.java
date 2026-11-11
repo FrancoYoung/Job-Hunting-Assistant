@@ -89,7 +89,11 @@ public class ChatService {
     public List<ConversationSummary> list(String owner) {
         return store.list(CONVERSATION, owner, null).stream().filter(e -> e.expiresAt().isAfter(Instant.now()))
             .map(e -> owned(owner, e.id())).map(s -> new ConversationSummary(s.id, s.state, s.source, s.createdAt,
-                s.expires, s.base.sections().getFirst().title())).toList();
+                s.expires, s.turns.stream().filter(t -> "user".equals(t.role())).findFirst()
+                    .map(t -> t.content().replaceAll("\\s+", " ").substring(0, Math.min(48, t.content().replaceAll("\\s+", " ").length())))
+                    .orElse(s.base.sections().getFirst().title()),
+                "MODULE_SNAPSHOT".equals(s.source) ? s.base.resumeId() : null,
+                "MODULE_SNAPSHOT".equals(s.source) ? s.base.versionId() : null)).toList();
     }
     /** Immutable scope for E scoring; not an HTTP endpoint and never accepts browser owner IDs. */
     public record ScoringContext(ResumeSnapshot base, ProfileSnapshot facts, String source, Instant expiresAt) { }

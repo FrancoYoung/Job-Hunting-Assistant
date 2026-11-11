@@ -27,7 +27,8 @@ class CopilotHttpTest {
         String id = mapper.readTree(body).path("data").path("id").asText();
         mvc.perform(get("/api/ai-tools/copilot/conversations").session(alice)).andExpect(status().isOk())
             .andExpect(jsonPath("$.data.length()").value(1)).andExpect(jsonPath("$.data[0].id").value(id))
-            .andExpect(jsonPath("$.data[0].title").value("项目")).andExpect(header().string("Cache-Control", "no-store"));
+            .andExpect(jsonPath("$.data[0].title").value("项目")).andExpect(jsonPath("$.data[0].resumeId").isEmpty())
+            .andExpect(jsonPath("$.data[0].versionId").isEmpty()).andExpect(header().string("Cache-Control", "no-store"));
         mvc.perform(get("/api/ai-tools/copilot/conversations").session(bob)).andExpect(status().isOk()).andExpect(jsonPath("$.data").isEmpty());
         mvc.perform(delete("/api/ai-tools/copilot/conversations/" + id).session(alice).with(csrf())).andExpect(status().isOk());
         mvc.perform(get("/api/ai-tools/copilot/conversations").session(alice)).andExpect(status().isOk()).andExpect(jsonPath("$.data").isEmpty());

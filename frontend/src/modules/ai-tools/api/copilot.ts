@@ -4,7 +4,7 @@ import type { ChangeProposal } from './types'
 import { accountRequest as request } from './accountRequest'
 
 export interface CopilotInfo { configured: boolean; model: string; mode: string; csrfHeader: string; csrfToken: string; storageMode?: 'MYSQL' | 'MEMORY'; retentionDays?: number }
-export interface ConversationSummary { id: string; state: string; source: string; createdAt: string; expiresAt: string; title: string }
+export interface ConversationSummary { id: string; state: string; source: string; createdAt: string; expiresAt: string; title: string; resumeId: string | null; versionId: string | null }
 export interface CopilotStart {
   resumeId?: string; versionId?: string; localResume?: ResumeSnapshot; localFacts?: ProfileSnapshot
   localConfirmed: boolean; externalProcessingConsent: boolean

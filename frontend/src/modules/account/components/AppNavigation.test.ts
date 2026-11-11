@@ -70,14 +70,16 @@ describe('product navigation', () => {
       expect(navigation).not.toContain('AI 定向优化')
     }
   })
-  it('hides the targeted AI workspace entry while retaining standalone AI tools', async () => {
+  it('lets the independent AI workspace own navigation while preserving normal product navigation elsewhere', async () => {
     const targeted = await render('STUDENT', '/ai-tools?workspace=resume')
     expect(targeted).not.toContain('aria-label="简历导航"')
     const primary = targeted.match(/<nav[^>]*aria-label="求职功能"[\s\S]*?<\/nav>/)?.[0] ?? ''
-    expect(primary).toMatch(/aria-current="page"[^>]*>AI 优化与工具<\/a>/)
-    expect(primary.match(/aria-current="page"/g)).toHaveLength(1)
+    expect(primary).toBe('')
+    expect(targeted).toContain('ai-workspace-main')
     const standalone = await render('STUDENT', '/ai-tools')
     expect(standalone).not.toContain('aria-label="简历导航"')
+    expect(standalone).toContain('ai-workspace-main')
+    expect(await render('STUDENT', '/profile')).toContain('aria-label="求职功能"')
     expect(await render(null, '/resumes')).not.toContain('aria-label="简历导航"')
   })
 })

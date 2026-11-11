@@ -6,7 +6,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.annotation.*;
 
-@RestControllerAdvice(assignableTypes = {CopilotController.class, PhotoController.class})
+@RestControllerAdvice(assignableTypes = {CopilotController.class, PhotoController.class, TranslationController.class})
 public class CopilotExceptionHandler {
     @ExceptionHandler(CopilotException.class)
     public ResponseEntity<ApiResponse<Void>> copilot(CopilotException e) {

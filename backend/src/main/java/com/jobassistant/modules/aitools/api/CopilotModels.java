@@ -16,7 +16,8 @@ public final class CopilotModels {
     }
     public record Message(String requestId, String content) { }
     public record Turn(String role, String content) { }
-    public record ConversationSummary(String id, String state, String source, Instant createdAt, Instant expiresAt, String title) { }
+    public record ConversationSummary(String id, String state, String source, Instant createdAt, Instant expiresAt, String title,
+                                      String resumeId, String versionId) { }
     public record Evidence(String factId, String quote) { }
     public record Check(String sectionId, String status, List<String> factIds, String reason, List<Evidence> evidence) { }
     public record Result(String status, String source, List<String> requirements,

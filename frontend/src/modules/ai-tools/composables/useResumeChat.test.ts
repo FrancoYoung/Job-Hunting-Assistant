@@ -1,0 +1,86 @@
+import { createRenderer, reactive, ref } from 'vue'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { CopilotConversation, CopilotInfo } from '../api/copilot'
+import type { createWorkspace } from './useWorkspace'
+const test = vi.hoisted(() => ({ route: null as unknown, workspace: null as unknown, epoch: null as unknown,
+  get: vi.fn(), send: vi.fn(), finish: vi.fn(), push: vi.fn() }))
+vi.mock('vue-router', () => ({ useRoute: () => test.route, useRouter: () => ({ replace: test.push, push: test.push }) }))
+vi.mock('@/modules/account', () => ({ useAccountSession: () => ({ epoch: test.epoch }), useJobJourney: () => ({ conversation: vi.fn() }) }))
+vi.mock('@/modules/resume', () => ({ getResume: vi.fn() }))
+vi.mock('./useWorkspace', () => ({ useWorkspace: () => test.workspace }))
+vi.mock('../api/copilot', () => ({ getConversation: test.get, sendCopilotMessage: test.send, endCopilot: test.finish,
+  startCopilot: vi.fn(), analyzeExperiences: vi.fn(), deleteConversation: vi.fn() }))
+import { useResumeChat } from './useResumeChat'
+
+const conversation = (id: string, resumeId: string) => ({ id, state: 'OPEN', source: 'MODULE_SNAPSHOT',
+  base: { resumeId, versionId: `v-${resumeId}`, revision: 'rev', targetId: '', sections: [] }, messages: [], result: null }) as unknown as CopilotConversation
+const renderer = createRenderer({ insert: () => {}, remove: () => {}, createElement: () => ({}), createText: () => ({}), createComment: () => ({}),
+  setText: () => {}, setElementText: () => {}, parentNode: () => null, nextSibling: () => null, patchProp: () => {} })
+let stop: (() => void) | undefined
+function mount() {
+  let model!: ReturnType<typeof useResumeChat>
+  const app = renderer.createApp({ setup() { model = useResumeChat(); return () => null } })
+  app.mount({}); stop = () => app.unmount(); return model
+}
+beforeEach(() => {
+  vi.clearAllMocks()
+  test.route = reactive({ query: { resumeId: 'r1', conversationId: 'c1' } })
+  test.epoch = ref(1)
+  test.workspace = { resumes: ref([]), conversations: ref([]), info: ref({ configured: true } as CopilotInfo), drafts: new Map(), pending: new Map(), refresh: vi.fn(async () => {}) }
+  test.get.mockImplementation(async id => conversation(id, id === 'c1' ? 'r1' : 'r2'))
+})
+afterEach(() => { stop?.(); stop = undefined })
+function change() { (test.route as { query: unknown }).query = { resumeId: 'r2', conversationId: 'c2' } }
+describe('会话切换与请求隔离', () => {
+  it('结束后的第二次状态查询晚到，不能覆盖另一个简历的会话', async () => {
+    const model = mount(); await vi.waitFor(() => expect(model.current.value?.id).toBe('c1'))
+    const ended = { ...conversation('c1', 'r1'), state: 'ENDED' as const }
+    test.finish.mockResolvedValue(ended)
+    let release!: (value: CopilotConversation) => void
+    test.get.mockImplementation(id => id === 'c1' ? new Promise(resolve => { release = resolve }) : Promise.resolve(conversation('c2', 'r2')))
+    const action = model.act('finish')
+    await vi.waitFor(() => expect(release).toBeTypeOf('function'))
+    change(); await vi.waitFor(() => expect(model.current.value?.id).toBe('c2'))
+    release(ended); await action
+    expect(model.current.value?.id).toBe('c2'); expect(model.busy.value).toBe(false)
+  })
+  it('发送失败后重试使用同一消息 ID，工具页往返也不会丢失待确认请求', async () => {
+    const model = mount(); await vi.waitFor(() => expect(model.current.value?.id).toBe('c1'))
+    model.message.value = '精简项目描述'; test.send.mockRejectedValueOnce(new Error('网络中断'))
+    await model.send()
+    expect(model.message.value).toBe('精简项目描述')
+    const requestId = test.send.mock.calls[0]![1]
+    stop?.(); stop = undefined
+    const returned = mount(); await vi.waitFor(() => expect(returned.current.value?.id).toBe('c1'))
+    test.send.mockResolvedValue(conversation('c1', 'r1')); await returned.send()
+    expect(test.send.mock.calls[1]![1]).toBe(requestId)
+    expect(returned.message.value).toBe('')
+  })
+  it('不同会话有独立草稿，迟到的消息不会写入当前简历', async () => {
+    const model = mount(); await vi.waitFor(() => expect(model.current.value?.id).toBe('c1'))
+    model.message.value = '仅属于简历一的消息'
+    let release!: (value: CopilotConversation) => void
+    test.send.mockImplementation(() => new Promise(resolve => { release = resolve }))
+    const action = model.send(); change()
+    await vi.waitFor(() => expect(model.current.value?.id).toBe('c2'))
+    expect(model.message.value).toBe('')
+    release(conversation('c1', 'r1')); await action
+    expect(model.current.value?.base.resumeId).toBe('r2'); expect(model.message.value).toBe('')
+  })
+  it('会话与路由指定简历不一致时拒绝展示，不能发送消息', async () => {
+    test.get.mockResolvedValue(conversation('c1', 'other'))
+    const model = mount(); await vi.waitFor(() => expect(model.error.value).toContain('不属于所选简历'))
+    expect(model.current.value).toBeNull(); expect(model.canSend.value).toBe(false)
+    expect((test.workspace as ReturnType<typeof createWorkspace>).pending.size).toBe(0)
+  })
+  it('旧评分请求不能在用户切换会话后强行切回旧会话，即使两者属于同一份简历', async () => {
+    const model = mount(); await vi.waitFor(() => expect(model.current.value?.id).toBe('c1'))
+    await model.acceptSuggestion(conversation('score-fork', 'r1'), 'different-conversation')
+    expect(test.push).not.toHaveBeenCalled()
+    let release!: () => void
+    ;(test.workspace as ReturnType<typeof createWorkspace>).refresh = vi.fn(() => new Promise<void>(resolve => { release = resolve }))
+    const action = model.acceptSuggestion(conversation('score-fork', 'r1'), 'c1')
+    change(); await vi.waitFor(() => expect(model.current.value?.id).toBe('c2'))
+    release(); await action; expect(test.push).not.toHaveBeenCalled()
+  })
+})

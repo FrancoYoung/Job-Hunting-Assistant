@@ -1,4 +1,57 @@
 <script setup lang="ts">
-import ResumeCopilotPanel from '../components/ResumeCopilotPanel.vue'
+import { computed } from 'vue'
+import { RouterLink } from 'vue-router'
+import { useResumeChat } from '../composables/useResumeChat'
+import { conversationStateLabel } from '../model/workspace'
+import ConversationReview from '../components/ConversationReview.vue'
+import ResumeScorePanel from '../components/ResumeScorePanel.vue'
+const chat = useResumeChat()
+const { workspace, current, version, resumeId, selected, resumeName, message, consent, loading, busy, locked, canSend, error, details, extraBusy, transcript, deleteConfirm, send, act, supplement, acceptSuggestion } = chat
+const heading = computed(() => selected.value?.name || resumeName.value || (current.value ? '历史简历会话' : '每份简历，都有自己的对话'))
+const suggestions = [
+  { icon: '↗', title: '突出项目亮点', prompt: '请帮我梳理项目经历的重点，让职责和成果更清晰，保留真实事实。' },
+  { icon: '◎', title: '贴合目标岗位', prompt: '请对照当前目标岗位，找出简历还可以补充哪些已确认经历。' },
+  { icon: '≋', title: '精简简历表达', prompt: '请检查冗长和重复的表达，在不改变事实的前提下精简内容。' },
+]
+function hotkey(event: KeyboardEvent) { if ((event.ctrlKey || event.metaKey) && event.key === 'Enter' && !event.isComposing) { event.preventDefault(); void send() } }
 </script>
-<template><ResumeCopilotPanel /></template>
+<template>
+  <div class="chat-workbench" :class="{ 'with-context': details }">
+    <div class="chat-main">
+      <header class="chat-heading"><div><h1>{{ heading }}</h1><p v-if="current">{{ conversationStateLabel(current.state) }} · {{ current.source === 'MODULE_SNAPSHOT' ? '基于已保存简历' : '历史手动资料' }}</p><p v-else-if="version">新会话 · {{ version.label }} · {{ version.snapshot.language === 'en' ? '英文简历' : '中文简历' }}</p><p v-else>选一份简历，开始有上下文的优化</p></div><div class="chat-heading-actions"><RouterLink v-if="resumeId" :to="{ path: '/resumes/editor', query: { id: resumeId } }">打开简历 ↗</RouterLink><button v-if="current || version" :aria-expanded="details" :disabled="extraBusy" @click="details = !details">{{ details ? '收起依据' : '简历与岗位' }}</button><button v-if="current" :disabled="busy || loading" @click="act('refresh')">刷新状态</button></div></header>
+      <p v-if="error" class="chat-error" role="alert">{{ error }}</p>
+      <p v-if="workspace.info.value?.configured === false" class="chat-service-note" role="status">AI 服务尚未配置，暂时无法发送消息或翻译。已有会话仍可查看。</p>
+      <div ref="transcript" class="chat-transcript" aria-live="polite" :aria-busy="locked">
+        <p v-if="loading" class="chat-loading" role="status">正在读取简历与会话…</p>
+        <section v-else-if="!current" class="chat-welcome">
+          <span class="welcome-symbol" aria-hidden="true">✳</span><p class="welcome-eyebrow">你的经历，值得更好的表达</p><h2>{{ version ? '这份简历，想从哪里开始？' : '先选一份简历，我们再聊聊' }}</h2><p>{{ version ? '我会结合这份简历与已确认经历，帮你梳理亮点、匹配岗位和打磨表达。' : '左侧每一份简历就像一个独立项目，相关会话都会保存在它的下面。' }}</p>
+          <div v-if="!version && !error" class="resume-quick-picks"><RouterLink v-for="item in workspace.resumes.value.slice(0, 4)" :key="item.id" :to="{ path: '/ai-tools', query: { resumeId: item.id } }"><span aria-hidden="true">▤</span><strong>{{ item.name }}</strong><small>开始新会话 →</small></RouterLink><RouterLink v-if="!workspace.resumes.value.length && !workspace.loading.value" to="/resumes?new=1" class="welcome-create">＋ 创建第一份简历</RouterLink></div>
+          <div v-if="version" class="prompt-starters"><button v-for="item in suggestions" :key="item.title" @click="message = item.prompt"><span aria-hidden="true">{{ item.icon }}</span><strong>{{ item.title }}</strong><small>{{ item.prompt }}</small></button></div>
+          <p v-if="version" class="welcome-version">会话将绑定当前保存版本；正式内容由你审核后再保存。</p>
+        </section>
+        <div v-else class="conversation-content">
+          <p v-if="!current.messages.length" class="empty-conversation">会话已准备好，描述一下这份简历想改进的地方。</p>
+          <article v-for="(turn, index) in current.messages" :key="index" class="chat-turn" :class="turn.role"><div class="turn-author"><span aria-hidden="true">{{ turn.role === 'user' ? '你' : '✳' }}</span><strong>{{ turn.role === 'user' ? '你' : '简历助手' }}</strong></div><p>{{ turn.content }}</p></article>
+          <p v-if="busy" class="assistant-thinking" role="status"><span aria-hidden="true">✳</span> 正在处理，请稍候…</p>
+          <p v-else-if="['CHATTING', 'ENDING'].includes(current.state)" class="chat-service-note">该会话仍在处理中，可以刷新状态查看结果。</p>
+          <p v-if="current.errorMessage" class="chat-error" role="alert">{{ current.errorMessage }}</p>
+          <ConversationReview :conversation="current" />
+          <div v-if="current.state === 'ENDED'" class="finished-action"><RouterLink :to="{ path: '/ai-tools', query: current.source === 'MODULE_SNAPSHOT' ? { resumeId: current.base.resumeId } : {} }">＋ 为这份简历开启下一轮会话</RouterLink></div>
+        </div>
+      </div>
+      <div class="composer-area">
+        <form class="chat-composer" @submit.prevent="send"><label class="sr-only" for="ai-message">给简历助手的消息</label><textarea id="ai-message" v-model="message" rows="3" maxlength="2000" :disabled="locked || (!version && !current) || !!current && current.state !== 'OPEN'" :placeholder="current?.state === 'ENDED' ? '本轮已结束，开启新会话继续优化' : version || current ? '说说你想怎么优化这份简历…' : '先从左侧选择一份简历'" @keydown="hotkey"></textarea><div class="composer-bottom"><span class="composer-hint">{{ message.length ? `${message.length} / 2000` : 'Ctrl / ⌘ + Enter 发送' }}</span><div><button v-if="current && ['OPEN', 'END_FAILED'].includes(current.state)" type="button" class="generate-suggestions" :disabled="locked || !current.messages.some(m => m.role === 'user') || !workspace.info.value?.configured" @click="act('finish')">{{ current.state === 'END_FAILED' ? '重试生成建议' : '生成修改建议' }}</button><button type="submit" class="send-message" :disabled="!canSend || !message.trim()" aria-label="发送消息">↑</button></div></div></form>
+        <label v-if="version && !current" class="conversation-consent"><input v-model="consent" type="checkbox" :disabled="busy">允许将本轮简历、已确认经历与消息发送至 DeepSeek，用于本次优化</label>
+        <div class="composer-footnote"><span>AI 优化表达，真实经历由你确认。</span><span v-if="workspace.info.value">{{ workspace.info.value.model }} · {{ workspace.info.value.storageMode === 'MYSQL' ? `会话保留 ${workspace.info.value.retentionDays} 天` : '临时记录，重启后失效' }}</span></div>
+      </div>
+    </div>
+    <aside v-if="details" class="chat-context" aria-label="简历与岗位依据"><header><h2>本轮上下文</h2><button :disabled="extraBusy" aria-label="关闭简历与岗位依据" @click="details = false">×</button></header>
+      <section><span class="context-label">简历依据</span><p class="context-help">{{ current ? '会话开启时的保存版本，讨论不会直接改动它。' : '新会话将使用以下已保存内容。' }}</p><details v-for="section in (current?.base || version?.snapshot)?.sections" :key="section.sectionId"><summary>{{ section.title }}</summary><p class="context-source">{{ section.content }}</p></details></section>
+      <section v-if="current?.target"><span class="context-label">目标公司与岗位</span><h3>{{ current.target.company }} · {{ current.target.target.title }}</h3><ul><li v-for="requirement in current.target.target.coreRequirements" :key="requirement">{{ requirement }}</li></ul><button class="context-action" :disabled="locked || current.state !== 'OPEN' || !workspace.info.value?.configured" @click="act('analyze')">{{ current.analysis ? '已分析经历覆盖' : '分析可补充的经历' }}</button><article v-for="(gap, i) in current.analysis?.gaps" :key="i" class="context-gap"><span :class="gap.status">{{ { COVERED: '已覆盖', AVAILABLE: '可补入', MISSING: '缺少事实' }[gap.status] }}</span><h4>{{ gap.requirement }}</h4><p>{{ gap.reason }}</p><p v-if="gap.question">{{ gap.question }}</p><button v-if="gap.status === 'AVAILABLE'" :disabled="!canSend" @click="supplement(gap.requirement, gap.factIds)">带入讨论</button><RouterLink v-if="gap.status === 'MISSING'" to="/profile">去经历库补充 →</RouterLink></article></section>
+      <section v-else><span class="context-label">目标岗位</span><p class="context-help">{{ version?.snapshot.targetId ? '已绑定岗位，开启会话后可查看岗位要求。' : '尚未指定岗位，可先通用润色，或到工作台设置目标。' }}</p><RouterLink v-if="resumeId" :to="{ path: '/resumes/editor', query: { id: resumeId } }">在工作台设置岗位 →</RouterLink></section>
+      <details v-if="current" class="context-score"><summary>简历评分与优化建议</summary><ResumeScorePanel v-for="contextConversation in [current]" :key="contextConversation.id" :conversation="contextConversation" :configured="workspace.info.value?.configured" :disabled="locked" @busy="value => { if (current?.id === contextConversation.id) extraBusy = value }" @optimize="value => acceptSuggestion(value, contextConversation.id)" /></details>
+      <section v-if="current" class="context-delete"><button :disabled="locked" @click="deleteConfirm = true">删除本轮会话</button><div v-if="deleteConfirm" role="alert"><p>将删除本轮消息、候选与关联评分，正式简历保留。确认删除？</p><button :disabled="locked" @click="act('delete')">确认删除</button><button @click="deleteConfirm = false">取消</button></div></section>
+    </aside>
+  </div>
+</template>
+<style scoped src="../workspace.css"></style>

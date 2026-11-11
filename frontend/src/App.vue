@@ -10,6 +10,7 @@ const canShowPage = computed(() => canAccessRoute(route, session))
 const isResumeWorkspace = computed(() => /^\/resumes(?:\/|$)/.test(route.path))
 const isResumeLibrary = computed(() => route.path === '/resumes' && route.query.new !== '1')
 const isJobsWorkspace = computed(() => /^\/jobs(?:\/|$)/.test(route.path))
+const isAiWorkspace = computed(() => /^\/ai-tools(?:\/|$)/.test(route.path) && canShowPage.value && session.isAuthenticated.value)
 function isMainLinkActive(path: string) {
   if (path === '/resumes') return isResumeWorkspace.value
   if (path === '/ai-tools' && isResumeWorkspace.value) return false
@@ -29,7 +30,7 @@ const links = [{ to: '/', title: '首页' },
 </script>
 <template>
   <div class="app-shell">
-    <header class="site-header"><div class="topbar">
+    <header v-if="!isAiWorkspace" class="site-header"><div class="topbar">
       <div class="brand"><span class="brand-mark">J</span><div>求职助手<small>Job Hunting Assistant</small></div></div>
       <nav aria-label="求职功能" class="primary-navigation">
         <RouterLink v-for="link in links" :key="link.to" :to="link.to" custom v-slot="{ href, navigate }">
@@ -47,8 +48,8 @@ const links = [{ to: '/', title: '首页' },
     </div></header>
     <ResumeSubNavigation v-if="isResumeWorkspace && !isResumeLibrary && canShowPage && isAuthenticated" />
     <JobsNavigation v-if="isJobsWorkspace && canShowPage" subnavigation :admin="isAuthenticated && user?.role === 'ADMIN'" />
-    <JourneyReturnBar />
-    <main class="app-main" :class="{ 'resume-library-main': isResumeLibrary && canShowPage }">
+    <JourneyReturnBar v-if="!isAiWorkspace" />
+    <main class="app-main" :class="{ 'resume-library-main': isResumeLibrary && canShowPage, 'ai-workspace-main': isAiWorkspace }">
       <RouterView v-if="canShowPage" />
       <div v-else class="module-card" role="status"><h2>正在确认访问权限…</h2><p class="muted">请稍候。</p></div>
     </main>
@@ -58,6 +59,7 @@ const links = [{ to: '/', title: '首页' },
 <style scoped>
 .site-header { background: #1d6b50; border-bottom: 1px solid #16543f; }
 .app-main.resume-library-main { max-width: 1440px; padding: 0; }
+.app-main.ai-workspace-main { max-width:none;padding:0;margin:0;width:100%; }
 .topbar { max-width: 1440px; width: 100%; margin: 0 auto; min-height: 84px; padding: 18px 32px; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
 .brand { display: flex; flex-shrink: 0; align-items: center; gap: 10px; color: #fff; font-size: 20px; font-weight: 650; white-space: nowrap; }
 .brand small { display: block; margin-top: 4px; color: #c5e2d2; font-size: 10px; font-weight: 400; }
