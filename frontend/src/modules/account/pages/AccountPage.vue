@@ -73,7 +73,7 @@ function applyServerErrors(cause: ApiError): void {
 
 function readableError(cause: unknown): string {
   if (!(cause instanceof ApiError)) return '操作未完成，请稍后重试。'
-  if (cause.status === 501) return '当前后端使用 local 开发模式，注册和登录需要启动 MySQL 模式。'
+  if (cause.status === 501) return '账号服务暂不可用，请稍后重试。'
   if (cause.code === 'INVALID_CREDENTIALS') return '用户名或密码不正确，请检查后重试。'
   if (cause.code === 'CSRF_INVALID') return '安全令牌已更新，请再次点击提交。'
   if (cause.code === 'RATE_LIMITED' && cause.data && typeof cause.data === 'object') {
@@ -178,7 +178,7 @@ onBeforeUnmount(() => { password.value = ''; confirmPassword.value = ''; clearIn
         <div v-else-if="status === 'ERROR'" class="state-panel">
           <h2>暂时无法确认登录状态</h2>
           <p class="error-message" role="alert">{{ error?.message || '请求未完成，请重试。' }}</p>
-          <button class="primary-button" type="button" @click="session.retry()">重新连接</button>
+          <div class="state-actions"><button class="primary-button" type="button" @click="session.retry()">重新连接</button><RouterLink class="secondary-link" to="/jobs">继续浏览岗位</RouterLink></div>
         </div>
         <div v-else-if="isAuthenticated && user" class="state-panel">
           <span class="signed-in-badge">已登录</span><h2 class="user-name">{{ user.username }}</h2>
@@ -267,6 +267,8 @@ input:focus-visible { outline: 3px solid #16746740; border-color: #167467; outli
 .success-message { color: #17654e; background: #edf8f1; } .purpose-message { color: #17654e; background: #edf8f1; margin-top: 0; }
 .signed-in-badge { display: inline-block; background: #e9f6ed; color: #17654e; padding: 5px 10px; font-size: 12px; border-radius: 20px; }
 .user-name { margin: 18px 0 0; font-size: 23px; overflow-wrap: anywhere; } .account-actions { display: flex; flex-wrap: wrap; gap: 18px; align-items: center; margin: 24px 0; font-size: 14px; }
+.state-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 18px; }
+.secondary-link { display: inline-block; padding: 10px 15px; border: 1px solid #b8cdce; border-radius: 6px; color: #24474b; background: #fff; text-decoration: none; }
 .primary-link { padding: 10px 15px; background: #167467; border-radius: 6px; color: #fff; text-decoration: none; }
 .secondary-button { padding: 10px 15px; border: 1px solid #b8cdce; border-radius: 6px; color: #24474b; background: #fff; }
 .state-panel h2 { margin-top: 0; } .state-panel .user-name { margin-top: 18px; }

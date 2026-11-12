@@ -37,8 +37,8 @@ onBeforeUnmount(() => { metadataSerial++; catalog.cancel() })
 </script>
 <template>
   <section class="job-board" aria-labelledby="positions-title">
-    <h1 id="positions-title" class="visually-hidden">招聘职位</h1>
     <div class="board-main">
+      <header class="board-heading"><p class="board-eyebrow">找岗位</p><h1 id="positions-title">找到适合你的实习和校招机会</h1><p>先浏览职位或粘贴自己的 JD，再决定是否保存为求职目标。</p></header>
       <form class="search-panel" aria-label="搜索和筛选职位" @submit.prevent="search()">
         <div class="search-line"><label class="visually-hidden" for="position-search">公司或职位名称</label><input id="position-search" v-model="form.keyword" maxlength="100" placeholder="输入公司或职位名称搜索"><button class="search-button" type="submit" :disabled="loading">{{ loading ? '搜索中…' : '搜索' }}</button></div>
         <div class="filter-line"><label>岗位分类<select v-model="form.categoryId" :disabled="!!categoryError" @change="search()"><option value="">全部职位</option><option v-for="category in categories" :key="category.id" :value="category.id">{{ category.value.name }}</option></select></label><label>城市<input v-model="form.city" maxlength="100" placeholder="全部城市"></label><label>学历<select v-model="form.education" @change="search()"><option value="">全部学历</option><option>大专</option><option>本科</option><option>硕士</option><option>博士</option></select></label><button class="reset-button" type="button" @click="reset">重置</button></div>

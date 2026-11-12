@@ -67,13 +67,13 @@ describe('account route policy', () => {
     } finally { dispose() }
   })
 
-  it('routes a failed guest initialization to a clear account error instead of entering the form', async () => {
+  it('keeps job browsing available when guest initialization is unavailable', async () => {
     const { router, status, ensureGuest, dispose } = setup()
     ensureGuest.mockImplementation(async () => { status.value = 'ERROR'; throw new Error('local mode') })
     try {
       await router.push('/jobs')
-      expect(router.currentRoute.value.name).toBe('AccountPage')
-      expect(router.currentRoute.value.query).toMatchObject({ reason: 'guest-unavailable', redirect: '/jobs' })
+      expect(router.currentRoute.value.name).toBe('JobsPage')
+      expect(router.currentRoute.value.query).toEqual({})
     } finally { dispose() }
   })
 

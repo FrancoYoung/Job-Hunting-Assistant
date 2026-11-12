@@ -22,7 +22,7 @@ describe('product navigation', () => {
   it('guests see Home and the four business entries with a header login link carrying the current page', async () => {
     const html = await render(null)
     expect(html).toContain('/account?redirect=/jobs?keyword=vue')
-    for (const label of ['首页', '个人经历库', '岗位与匹配', '简历工作台', 'AI 优化与工具']) expect(html).toContain(label)
+    for (const label of ['首页', '我的经历', '找岗位', '我的简历', 'AI 工具']) expect(html).toContain(label)
     for (const label of ['团队开发工作区', '账号与权限', '模块负责人', '成员 A', '管理中心']) expect(html).not.toContain(label)
   })
   it('students have account settings in the header and no admin entry', async () => {

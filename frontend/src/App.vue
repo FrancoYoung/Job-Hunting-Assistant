@@ -23,10 +23,10 @@ async function signOut() {
   try { await session.logout() } catch { /* The session exposes the error and requires an explicit retry. */ }
 }
 const links = [{ to: '/', title: '首页' },
-{ to: '/profile', title: '个人经历库' },
-{ to: '/jobs', title: '岗位与匹配' },
-{ to: '/resumes', title: '简历工作台' },
-{ to: '/ai-tools', title: 'AI 优化与工具' }]
+{ to: '/profile', title: '我的经历' },
+{ to: '/jobs', title: '找岗位' },
+{ to: '/resumes', title: '我的简历' },
+{ to: '/ai-tools', title: 'AI 工具' }]
 </script>
 <template>
   <div class="app-shell">
@@ -40,7 +40,7 @@ const links = [{ to: '/', title: '首页' },
       <div class="identity-control" aria-live="polite">
         <template v-if="isAuthenticated && user"><RouterLink to="/account" class="identity-name" :aria-label="`${user.username}，账号设置`" :title="`${user.username} · 账号设置`"><AccountAvatar :username="user.username" /></RouterLink></template>
         <span v-else-if="status === 'LOADING'" class="badge">正在确认身份…</span>
-        <template v-else-if="status === 'ERROR'"><span class="identity-warning">身份查询失败</span><button type="button" @click="session.retry()">重试</button></template>
+        <template v-else-if="status === 'ERROR'"><span class="identity-warning">身份暂不可用</span><button type="button" @click="session.retry()">重试</button></template>
         <template v-else><span class="badge">{{ status === 'EXPIRED' ? '登录已过期' : status === 'DISABLED' ? '账号受限' : status === 'GUEST' ? '游客' : '未登录' }}</span><RouterLink :to="loginLocation">登录 / 注册</RouterLink><button v-if="status === 'GUEST'" type="button" :disabled="Boolean(busy)" @click="signOut">{{ busy === 'LOGOUT' ? '正在退出…' : '退出游客' }}</button></template>
       </div>
     </div><div v-if="isAuthenticated && user?.role === 'ADMIN'" class="admin-bar">

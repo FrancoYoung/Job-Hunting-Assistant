@@ -3,3 +3,5 @@
 @media(max-width:1000px){.job-board{grid-template-columns:minmax(0,1fr) 240px;gap:16px}.filter-line{gap:8px}.search-panel{padding:16px}.result-count{gap:10px}}
 @media(max-width:800px){.job-board{grid-template-columns:minmax(0,1fr)}.board-sidebar{position:static;grid-template-columns:repeat(2,minmax(0,1fr))}.list-message{min-height:270px}}
 @media(max-width:520px){.filter-line{grid-template-columns:1fr 1fr}.reset-button{justify-self:end}.board-sidebar{grid-template-columns:1fr}.search-panel{padding:14px}.search-line{gap:8px}.search-button{padding:10px 16px}.results-toolbar{gap:10px}.result-count{gap:10px;font-size:11px}.results-toolbar nav{gap:18px}.list-message{padding:30px 20px}}
+.board-heading{margin:0 0 18px}.board-eyebrow{margin:0 0 7px;font-size:12px;font-weight:650;letter-spacing:1.5px;color:#1d6b50}.board-heading h1{margin:0 0 8px;font-size:27px;line-height:1.45;color:#294436}.board-heading>p:last-child{margin:0;font-size:13px;line-height:1.8;color:#627368}
+@media(max-width:520px){.board-heading h1{font-size:23px}}

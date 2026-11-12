@@ -52,7 +52,7 @@ async function getCsrfToken(): Promise<CsrfToken> {
 
 function asApiError(cause: unknown): ApiError {
   if (cause instanceof ApiError && cause.status === 501 && cause.code === 'NOT_IMPLEMENTED') {
-    return new ApiError(501, cause.code, '当前后端未启用账号数据库。请使用 MySQL 模式启动后，点击“重新连接”。', cause.data)
+    return new ApiError(501, cause.code, '账号服务暂不可用，请稍后重试。', cause.data)
   }
   return cause instanceof ApiError ? cause : new ApiError(0, 'REQUEST_FAILED', '请求未完成，请重试。')
 }
@@ -212,7 +212,7 @@ async function ensureGuest(): Promise<void> {
       if (requestEpoch === epoch.value) {
         const failure = asApiError(cause)
         discardIdentity('ERROR', failure.status === 501
-          ? new ApiError(501, failure.code, '当前 local 开发模式不提供游客空间，请启动 MySQL 模式后重试。', failure.data)
+          ? new ApiError(501, failure.code, '暂时无法创建临时浏览空间，岗位浏览仍可继续；登录后可保存资料。', failure.data)
           : failure)
       }
       throw cause

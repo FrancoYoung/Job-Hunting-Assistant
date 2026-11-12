@@ -57,7 +57,7 @@ describe('account session', () => {
     const { session } = await createSession(fetchMock)
     await session.initialize()
     expect(session.status.value).toBe('ERROR')
-    expect(session.error.value?.message).toContain('MySQL')
+    expect(session.error.value?.message).toContain('账号服务暂不可用')
     expect(session.error.value?.message).not.toContain('business feature')
   })
   it('recognizes a server-confirmed guest without exposing a guest identifier', async () => {
@@ -97,7 +97,7 @@ describe('account session', () => {
     expect(session.status.value).toBe('ERROR')
     expect(session.actor.value).toBeNull()
     expect(session.guestAvailable.value).toBe(false)
-    expect(session.error.value?.message).toContain('MySQL')
+    expect(session.error.value?.message).toContain('岗位浏览仍可继续')
   })
 
   it('keeps a confirmed user and its unbound guest flag without initiating migration', async () => {

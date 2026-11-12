@@ -35,7 +35,9 @@ export function canAccessRoute(route: AccessRoute, session: Pick<AccessSession, 
   const authenticated = session.status.value === 'AUTHENTICATED' && Boolean(session.user.value)
   if (access === 'ADMIN') return authenticated && session.user.value?.role === 'ADMIN'
   if (access === 'USER') return authenticated
-  return authenticated || session.status.value === 'GUEST'
+  // Job browsing remains available when the optional guest session cannot be created.
+  // Private routes still require a confirmed user identity.
+  return authenticated || session.status.value === 'GUEST' || (access === 'GUEST' && session.status.value === 'ERROR')
 }
 
 /** Returns only a registered internal destination that the confirmed account may enter. */
@@ -72,7 +74,7 @@ export function installAccountRouteGuards(router: Router, session: AccessSession
     if (isNotFound(to) || routeAccessPolicy(to.path) === 'PUBLIC') return true
     await session.initialize()
     if (canAccessRoute(to, session)) return true
-    if (session.status.value === 'ERROR' || session.status.value === 'LOADING') return accountDestination(to, 'identity-unavailable')
+    if ((session.status.value === 'ERROR' || session.status.value === 'LOADING') && routeAccessPolicy(to.path) !== 'GUEST') return accountDestination(to, 'identity-unavailable')
     if (session.status.value === 'DISABLED') return accountDestination(to, 'account-restricted', false)
     const policy = routeAccessPolicy(to.path)
     if (policy === 'ADMIN' && session.status.value === 'AUTHENTICATED') return accountDestination(to, 'forbidden', false)
@@ -83,7 +85,7 @@ export function installAccountRouteGuards(router: Router, session: AccessSession
     }
     if (policy === 'GUEST' && session.status.value === 'ANONYMOUS') {
       try { await session.ensureGuest() }
-      catch { return accountDestination(to, 'guest-unavailable') }
+      catch { return true }
       return canAccessRoute(to, session) ? true : accountDestination(to, 'guest-unavailable')
     }
     return accountDestination(to)
