@@ -52,6 +52,15 @@ class ProfileServiceTest {
         var repeated = entry("same", ProfileDocument.Module.PROJECT, "课程项目", true);
         assertThatThrownBy(() -> service.save(withEntries(complete(), List.of(repeated, repeated)), 1)).hasMessageContaining("不可重复");
     }
+    @Test void repeatedAgentAnswerAfterRevisionAdvanceIsIdempotent() {
+        var first = service.save(complete(), 0);
+        var answer = new ProfileAnswerSync.Answer("q1", "conversation-1", null, "项目结果是什么？", "完成演示");
+        var saved = service.supplementAnswers(owner, first.profileId(), first.revision(), List.of(answer));
+        var repeated = service.supplementAnswers(owner, first.profileId(), first.revision(), List.of(answer));
+        assertThat(repeated.snapshot().revision()).isEqualTo(saved.snapshot().revision());
+        assertThat(repeated.factIds()).containsExactlyElementsOf(saved.factIds());
+        assertThat(service.read().experiences()).hasSize(first.experiences().size() + 1);
+    }
     @Test void differentAccountsCannotReadOrChangeEachOthersData() {
         var first = service.save(complete(), 0);
         owner = "fictional-account-b";

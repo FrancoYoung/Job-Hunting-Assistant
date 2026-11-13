@@ -75,8 +75,14 @@ public class ProfileService implements ProfileApi {
                                                        List<ProfileAnswerSync.Answer> answers) {
         requireOwner(userId); String owner = requireWritableOwner();
         var current = repository.find(owner).orElseThrow(ProfileException::conflict);
-        if (!current.profileId().equals(profileId) || current.revision() != expectedRevision) throw ProfileException.conflict();
+        if (!current.profileId().equals(profileId)) throw ProfileException.conflict();
         if (answers == null || answers.isEmpty() || answers.size() > 3) invalid("每轮只能同步 1–3 条明确回答。");
+        if (current.revision() != expectedRevision) {
+            var repeated = answers.stream().map(answer -> existingAnswerFactId(current, answer).orElse(null)).toList();
+            if (repeated.stream().noneMatch(Objects::isNull) && new HashSet<>(repeated).size() == repeated.size())
+                return new ProfileAnswerSync.Result(snapshot(current), confirmedDetails(current), repeated);
+            throw ProfileException.conflict();
+        }
         var entries = new ArrayList<>(current.experiences()); var written = new ArrayList<String>(); var ids = new HashSet<String>();
         for (var answer : answers) {
             if (answer == null || answer.id() == null || !ids.add(answer.id()) || answer.id().length() > 100
@@ -114,6 +120,14 @@ public class ProfileService implements ProfileApi {
         }
         var saved = save(new ProfileDocument(current.profileId(), current.revision(), current.basics(), entries, current.preferences(), current.migrationKeys()), expectedRevision);
         return new ProfileAnswerSync.Result(snapshot(saved), confirmedDetails(saved), List.copyOf(written));
+    }
+
+    private Optional<String> existingAnswerFactId(ProfileDocument current, ProfileAnswerSync.Answer answer) {
+        if (answer == null || answer.id() == null || answer.id().isBlank() || answer.conversationId() == null || answer.conversationId().isBlank()
+                || answer.question() == null || answer.question().isBlank() || answer.answer() == null || answer.answer().isBlank()) return Optional.empty();
+        var trace = new ProfileDocument.AnswerSource(answer.id(), answer.conversationId(), answer.question(), answer.answer());
+        return current.experiences().stream().filter(entry -> entry.source().answers().stream().anyMatch(trace::equals))
+            .map(ProfileDocument.Experience::factId).findFirst();
     }
 
     @Override

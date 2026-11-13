@@ -203,7 +203,7 @@ public class ChatService {
             try { expectedRevision = Long.parseLong(s.facts.revision()); }
             catch (NumberFormatException invalidRevision) { throw new CopilotException(409, "STALE_CONTEXT", "经历修订不可用于同步，请重新读取简历。"); }
             var profile = profiles.supplementAnswers(s.accountId, s.facts.profileId(), expectedRevision, profileAnswers);
-            var rebound = resumes.refreshAnswerFacts(s.base, profile.details().revision(), "answer-" + UUID.randomUUID());
+            var rebound = resumes.refreshAnswerFacts(s.base, profile.details().revision(), answerSyncRequestId(s, profileAnswers));
             s.base = rebound;
             s.facts = new ProfileSnapshot(profile.details().profileId(), profile.details().revision(), List.copyOf(profile.snapshot().facts()));
             s.experiences = List.copyOf(profile.details().experiences());
@@ -212,6 +212,11 @@ public class ChatService {
             publish(owner, () -> { save(s); return null; });
             return view(s);
         }
+    }
+    private String answerSyncRequestId(Session session, List<com.jobassistant.modules.profile.api.ProfileAnswerSync.Answer> answers) {
+        String fingerprint = answers.stream().sorted(Comparator.comparing(com.jobassistant.modules.profile.api.ProfileAnswerSync.Answer::id))
+            .map(answer -> answer.id() + "\u001f" + answer.answer()).collect(java.util.stream.Collectors.joining("\u001e"));
+        return "answer-" + UUID.nameUUIDFromBytes((session.id + "\u001f" + fingerprint).getBytes(java.nio.charset.StandardCharsets.UTF_8));
     }
     private Conversation answer(String owner, String id, Message input, java.util.function.BiConsumer<String, Object> events) {
         var s = owned(owner, id);
