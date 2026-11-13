@@ -7,12 +7,22 @@ import { analyzeExperiences, deleteConversation, endCopilot, getConversation, se
 import { useWorkspace } from './useWorkspace'
 import { streamCopilotMessage } from '../api/stream'
 
+export const QUESTION_UNCERTAIN = '暂不确定，请先基于已有确认事实处理'
+
+export function toggleQuestionOptionValues(selected: string[], option: string) {
+  return selected.includes(option) ? selected.filter(value => value !== option) : [...selected, option]
+}
+
+export function composeQuestionAnswer(selected: string[], customAnswer: string | undefined) {
+  return [...selected, customAnswer?.trim() || ''].filter(Boolean).join('；')
+}
+
 export function useResumeChat() {
   const workspace = useWorkspace(), account = useAccountSession(), journey = useJobJourney(), route = useRoute(), router = useRouter()
   const current = ref<CopilotConversation | null>(null), version = ref<ResumeVersion | null>(null), resumeName = ref('')
   const message = ref(''), consent = ref(false), factSyncConsent = ref(true), loading = ref(false), busy = ref(false), extraBusy = ref(false), error = ref(''), details = ref(false)
   const transcript = ref<HTMLElement>(), deleteConfirm = ref(false)
-  const streamingText = ref(''), streamActive = ref(false), agentSteps = ref<{ step: string; message: string }[]>([]), questionAnswers = ref<Record<string, string>>({})
+  const streamingText = ref(''), streamActive = ref(false), agentSteps = ref<{ step: string; message: string }[]>([]), questionAnswers = ref<Record<string, string>>({}), questionSelections = ref<Record<string, string[]>>({})
   let streamAbort: AbortController | null = null
   const resumeId = computed(() => typeof route.query.resumeId === 'string' ? route.query.resumeId : '')
   const conversationId = computed(() => typeof route.query.conversationId === 'string' ? route.query.conversationId : '')
@@ -21,7 +31,7 @@ export function useResumeChat() {
   const locked = computed(() => loading.value || busy.value || extraBusy.value || ['CHATTING', 'ENDING'].includes(current.value?.state || ''))
   const canSend = computed(() => !locked.value && (current.value ? current.value.state === 'OPEN' : !!version.value && consent.value) && workspace.info.value?.configured === true)
   const pending = workspace.pending
-  watch(() => [current.value?.id, JSON.stringify(current.value?.questions)], () => { questionAnswers.value = {}; factSyncConsent.value = true })
+  watch(() => [current.value?.id, JSON.stringify(current.value?.questions)], () => { questionAnswers.value = {}; questionSelections.value = {}; factSyncConsent.value = true })
   let serial = 0, alive = true, lastScope = '', lastEpoch = account.epoch.value
   const valid = (run: number, epoch: number) => alive && serial === run && account.epoch.value === epoch
   async function scroll() { await nextTick(); transcript.value?.scrollTo({ top: transcript.value.scrollHeight, behavior: 'smooth' }) }
@@ -32,7 +42,7 @@ export function useResumeChat() {
     const run = ++serial, epoch = account.epoch.value; lastEpoch = epoch; lastScope = scope.value
     message.value = workspace.drafts.get(scope.value) || ''; consent.value = false; factSyncConsent.value = true; current.value = null; version.value = null; resumeName.value = ''
     loading.value = true; busy.value = false; extraBusy.value = false; error.value = ''; deleteConfirm.value = false
-    streamingText.value = ''; streamActive.value = false; agentSteps.value = []; questionAnswers.value = {}
+    streamingText.value = ''; streamActive.value = false; agentSteps.value = []; questionAnswers.value = {}; questionSelections.value = {}
     try {
       if (conversationId.value) {
         const value = await getConversation(conversationId.value)
@@ -144,17 +154,29 @@ export function useResumeChat() {
     await router.push({ path: '/ai-tools', query: { ...(value.source === 'MODULE_SNAPSHOT' ? { resumeId: value.base.resumeId } : {}), conversationId: value.id } })
   }
   function supplement(requirement: string, ids: string[]) { message.value = `针对“${requirement}”，请基于已确认经历 ${ids.join('、')} 补入当前简历遗漏的内容，保留单位和日期，不添加未经证实的技能或成果。` }
+  function toggleQuestionOption(questionId: string, option: string) {
+    const selected = questionSelections.value[questionId] || []
+    questionSelections.value = { ...questionSelections.value, [questionId]: toggleQuestionOptionValues(selected, option) }
+    if (questionAnswers.value[questionId] === QUESTION_UNCERTAIN) questionAnswers.value = { ...questionAnswers.value, [questionId]: '' }
+  }
+  function chooseQuestionUncertain(questionId: string) {
+    questionSelections.value = { ...questionSelections.value, [questionId]: [] }
+    questionAnswers.value = { ...questionAnswers.value, [questionId]: QUESTION_UNCERTAIN }
+  }
+  function clearQuestionUncertain(questionId: string) {
+    if (questionAnswers.value[questionId] === QUESTION_UNCERTAIN) questionAnswers.value = { ...questionAnswers.value, [questionId]: '' }
+  }
   async function submitAnswers() {
     const questions = current.value?.questions || []
-    if (!questions.length || questions.some(q => !questionAnswers.value[q.id]?.trim())) { error.value = '请逐项回答，也可以选择“暂不确定”。'; return }
-    const answers = questions.map(q => ({ id: q.id, question: q.prompt, answer: questionAnswers.value[q.id]!.trim() }))
-    if (current.value && factSyncConsent.value && answers.some(answer => answer.answer !== '暂不确定，请先基于已有确认事实处理')) {
+    const answers = questions.map(q => ({ id: q.id, question: q.prompt, answer: composeQuestionAnswer(questionSelections.value[q.id] || [], questionAnswers.value[q.id]) }))
+    if (!questions.length || answers.some(answer => !answer.answer)) { error.value = '请逐项回答，也可以选择“暂不确定”。'; return }
+    if (current.value && factSyncConsent.value && answers.some(answer => answer.answer !== QUESTION_UNCERTAIN)) {
       const run = serial, epoch = account.epoch.value
       busy.value = true; error.value = ''
       try {
         const value = await syncCopilotAnswers(current.value.id, answers, true)
         if (!valid(run, epoch)) return
-        current.value = value; questionAnswers.value = {}; factSyncConsent.value = true
+        current.value = value; questionAnswers.value = {}; questionSelections.value = {}; factSyncConsent.value = true
         busy.value = false
         message.value = '我补充了问题卡片中的信息，并允许同步到经历库：\n' + answers.map(answer => `${answer.question}\n答：${answer.answer}`).join('\n\n')
         await send()
@@ -167,5 +189,5 @@ export function useResumeChat() {
   }
   onUnmounted(() => { keepDraft(); alive = false; serial++; streamAbort?.abort() })
   return { workspace, current, version, resumeId, selected, resumeName, message, consent, loading, busy, locked, canSend, error, details, extraBusy, transcript, deleteConfirm, send, act, supplement, acceptSuggestion, load,
-    streamingText, streamActive, agentSteps, questionAnswers, submitAnswers, stop: () => streamAbort?.abort() }
+    streamingText, streamActive, agentSteps, questionAnswers, questionSelections, toggleQuestionOption, chooseQuestionUncertain, clearQuestionUncertain, submitAnswers, stop: () => streamAbort?.abort() }
 }

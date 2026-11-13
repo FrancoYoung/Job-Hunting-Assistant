@@ -50,6 +50,7 @@ class AgentStreamWorkflowTest {
         when(resumes.getSnapshot("r1", "v1")).thenReturn(base);
         var facts = new ProfileSnapshot("p", "1", List.of(new ProfileSnapshot.Fact("f1", "project", "负责前端页面开发。", true))); when(profiles.getConfirmedSnapshot("u1")).thenReturn(facts);
         var session = formal.start("u1", new Start("r1", "v1", null, null, false, true));
+        assertThat(session.allowAutonomousChanges()).isTrue();
         var asked = formal.streamMessage("u1", session.id(), new Message("q1", "请补充结果"), (event, data) -> {});
         var updated = new ResumeSnapshot("r1", "v2", "rev2", "zh-CN", "", "", "2", CopilotWorkflowTest.base().sections());
         var profile = new ProfileAnswerSync.Result(new ProfileSnapshot("p", "2", facts.facts()), new ConfirmedProfile("p", "2", ProfileDocument.empty().basics(), List.of(), ProfileDocument.empty().preferences(), new ProfileCheck(false, List.of())), List.of("f1"));

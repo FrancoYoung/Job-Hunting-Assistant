@@ -3,15 +3,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CopilotConversation, CopilotInfo } from '../api/copilot'
 import type { createWorkspace } from './useWorkspace'
 const test = vi.hoisted(() => ({ route: null as unknown, workspace: null as unknown, epoch: null as unknown,
-  get: vi.fn(), send: vi.fn(), finish: vi.fn(), push: vi.fn() }))
+  get: vi.fn(), send: vi.fn(), sync: vi.fn(), finish: vi.fn(), push: vi.fn() }))
 vi.mock('vue-router', () => ({ useRoute: () => test.route, useRouter: () => ({ replace: test.push, push: test.push }) }))
 vi.mock('@/modules/account', () => ({ useAccountSession: () => ({ epoch: test.epoch }), useJobJourney: () => ({ conversation: vi.fn() }) }))
 vi.mock('@/modules/resume', () => ({ getResume: vi.fn() }))
 vi.mock('./useWorkspace', () => ({ useWorkspace: () => test.workspace }))
 vi.mock('../api/copilot', () => ({ getConversation: test.get, sendCopilotMessage: test.send, endCopilot: test.finish,
-  startCopilot: vi.fn(), analyzeExperiences: vi.fn(), deleteConversation: vi.fn() }))
+  startCopilot: vi.fn(), analyzeExperiences: vi.fn(), deleteConversation: vi.fn(), syncCopilotAnswers: test.sync }))
 vi.mock('../api/stream', () => ({ streamCopilotMessage: (id: string, requestId: string, content: string) => test.send(id, requestId, content) }))
-import { useResumeChat } from './useResumeChat'
+import { composeQuestionAnswer, QUESTION_UNCERTAIN, toggleQuestionOptionValues, useResumeChat } from './useResumeChat'
 
 const conversation = (id: string, resumeId: string) => ({ id, state: 'OPEN', source: 'MODULE_SNAPSHOT',
   base: { resumeId, versionId: `v-${resumeId}`, revision: 'rev', targetId: '', sections: [] }, messages: [], result: null }) as unknown as CopilotConversation
@@ -100,5 +100,31 @@ describe('会话切换与请求隔离', () => {
     const action = model.acceptSuggestion(conversation('score-fork', 'r1'), 'c1')
     change(); await vi.waitFor(() => expect(model.current.value?.id).toBe('c2'))
     release(); await action; expect(test.push).not.toHaveBeenCalled()
+  })
+})
+
+describe('问题卡片多选', () => {
+  it('同一选项再次点击会取消选择，并按顺序合并自定义回答', () => {
+    let selected = toggleQuestionOptionValues([], '前端开发')
+    selected = toggleQuestionOptionValues(selected, '软件测试')
+    expect(selected).toEqual(['前端开发', '软件测试'])
+    expect(toggleQuestionOptionValues(selected, '前端开发')).toEqual(['软件测试'])
+    expect(composeQuestionAnswer(['软件测试'], '有自动化测试经验')).toBe('软件测试；有自动化测试经验')
+  })
+
+  it('暂不确定仍然作为明确回答传递', () => {
+    expect(composeQuestionAnswer([], QUESTION_UNCERTAIN)).toBe(QUESTION_UNCERTAIN)
+  })
+
+  it('提交多选答案会先自动同步事实，再继续发送下一轮输入', async () => {
+    const model = mount(); await vi.waitFor(() => expect(model.current.value?.id).toBe('c1'))
+    model.current.value = { ...conversation('c1', 'r1'), questions: [{ id: 'q1', prompt: '希望突出哪些方向？', options: ['前端开发', '自动化测试'] }] }
+    await vi.waitFor(() => expect(model.current.value?.questions).toHaveLength(1))
+    model.toggleQuestionOption('q1', '前端开发'); model.toggleQuestionOption('q1', '自动化测试')
+    const synced = { ...conversation('c1', 'r1'), questions: [] }
+    test.sync.mockResolvedValue(synced); test.send.mockResolvedValue(synced)
+    await model.submitAnswers()
+    expect(test.sync).toHaveBeenCalledWith('c1', [{ id: 'q1', question: '希望突出哪些方向？', answer: '前端开发；自动化测试' }], true)
+    expect(test.send).toHaveBeenCalledWith('c1', expect.any(String), expect.stringContaining('前端开发；自动化测试'))
   })
 })
