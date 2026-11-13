@@ -3,14 +3,14 @@ import { useRoute, useRouter } from 'vue-router'
 import { useAccountSession, useJobJourney } from '@/modules/account'
 import { getResume, type ResumeVersion } from '@/modules/resume'
 import { ApiError } from '@/shared/api/http'
-import { analyzeExperiences, deleteConversation, endCopilot, getConversation, sendCopilotMessage, startCopilot, type CopilotConversation } from '../api/copilot'
+import { analyzeExperiences, deleteConversation, endCopilot, getConversation, sendCopilotMessage, startCopilot, syncCopilotAnswers, type CopilotConversation } from '../api/copilot'
 import { useWorkspace } from './useWorkspace'
 import { streamCopilotMessage } from '../api/stream'
 
 export function useResumeChat() {
   const workspace = useWorkspace(), account = useAccountSession(), journey = useJobJourney(), route = useRoute(), router = useRouter()
   const current = ref<CopilotConversation | null>(null), version = ref<ResumeVersion | null>(null), resumeName = ref('')
-  const message = ref(''), consent = ref(false), loading = ref(false), busy = ref(false), extraBusy = ref(false), error = ref(''), details = ref(false)
+  const message = ref(''), consent = ref(false), editConsent = ref(false), factSyncConsent = ref(false), loading = ref(false), busy = ref(false), extraBusy = ref(false), error = ref(''), details = ref(false)
   const transcript = ref<HTMLElement>(), deleteConfirm = ref(false)
   const streamingText = ref(''), streamActive = ref(false), agentSteps = ref<{ step: string; message: string }[]>([]), questionAnswers = ref<Record<string, string>>({})
   let streamAbort: AbortController | null = null
@@ -21,7 +21,7 @@ export function useResumeChat() {
   const locked = computed(() => loading.value || busy.value || extraBusy.value || ['CHATTING', 'ENDING'].includes(current.value?.state || ''))
   const canSend = computed(() => !locked.value && (current.value ? current.value.state === 'OPEN' : !!version.value && consent.value) && workspace.info.value?.configured === true)
   const pending = workspace.pending
-  watch(() => [current.value?.id, JSON.stringify(current.value?.questions)], () => { questionAnswers.value = {} })
+  watch(() => [current.value?.id, JSON.stringify(current.value?.questions)], () => { questionAnswers.value = {}; factSyncConsent.value = false })
   let serial = 0, alive = true, lastScope = '', lastEpoch = account.epoch.value
   const valid = (run: number, epoch: number) => alive && serial === run && account.epoch.value === epoch
   async function scroll() { await nextTick(); transcript.value?.scrollTo({ top: transcript.value.scrollHeight, behavior: 'smooth' }) }
@@ -30,7 +30,7 @@ export function useResumeChat() {
     streamAbort?.abort(); streamAbort = null
     keepDraft()
     const run = ++serial, epoch = account.epoch.value; lastEpoch = epoch; lastScope = scope.value
-    message.value = workspace.drafts.get(scope.value) || ''; consent.value = false; current.value = null; version.value = null; resumeName.value = ''
+    message.value = workspace.drafts.get(scope.value) || ''; consent.value = false; editConsent.value = false; factSyncConsent.value = false; current.value = null; version.value = null; resumeName.value = ''
     loading.value = true; busy.value = false; extraBusy.value = false; error.value = ''; deleteConfirm.value = false
     streamingText.value = ''; streamActive.value = false; agentSteps.value = []; questionAnswers.value = {}
     try {
@@ -64,7 +64,7 @@ export function useResumeChat() {
     try {
       if (!conversation) {
         if (!base || !consent.value) return
-        conversation = await startCopilot({ resumeId: resumeId.value, versionId: base.id, externalProcessingConsent: true, localConfirmed: false })
+        conversation = await startCopilot({ resumeId: resumeId.value, versionId: base.id, externalProcessingConsent: true, localConfirmed: false, allowAutonomousChanges: editConsent.value })
         created = true
         workspace.drafts.set(`conversation:${conversation.id}`, text)
         if (!valid(run, epoch)) return
@@ -147,10 +147,25 @@ export function useResumeChat() {
   async function submitAnswers() {
     const questions = current.value?.questions || []
     if (!questions.length || questions.some(q => !questionAnswers.value[q.id]?.trim())) { error.value = '请逐项回答，也可以选择“暂不确定”。'; return }
-    message.value = '针对你刚才的问题，我的回答是：\n' + questions.map(q => `${q.prompt.slice(0, 160)}\n答：${questionAnswers.value[q.id]?.slice(0, 400)}`).join('\n\n')
-    await send()
+    const answers = questions.map(q => ({ id: q.id, question: q.prompt, answer: questionAnswers.value[q.id]!.trim() }))
+    if (current.value && factSyncConsent.value && answers.some(answer => answer.answer !== '暂不确定，请先基于已有确认事实处理')) {
+      const run = serial, epoch = account.epoch.value
+      busy.value = true; error.value = ''
+      try {
+        const value = await syncCopilotAnswers(current.value.id, answers, true)
+        if (!valid(run, epoch)) return
+        current.value = value; questionAnswers.value = {}; factSyncConsent.value = false
+        busy.value = false
+        message.value = '我补充了问题卡片中的信息，并允许同步到经历库：\n' + answers.map(answer => `${answer.question}\n答：${answer.answer}`).join('\n\n')
+        await send()
+      } catch (e) { if (valid(run, epoch)) error.value = e instanceof Error ? e.message : '经历同步失败，回答仍保留在问题卡片中。' }
+      finally { if (valid(run, epoch)) busy.value = false }
+    } else {
+      message.value = '针对你刚才的问题，我的回答是：\n' + answers.map(answer => `${answer.question.slice(0, 160)}\n答：${answer.answer.slice(0, 400)}`).join('\n\n')
+      await send()
+    }
   }
   onUnmounted(() => { keepDraft(); alive = false; serial++; streamAbort?.abort() })
   return { workspace, current, version, resumeId, selected, resumeName, message, consent, loading, busy, locked, canSend, error, details, extraBusy, transcript, deleteConfirm, send, act, supplement, acceptSuggestion, load,
-    streamingText, streamActive, agentSteps, questionAnswers, submitAnswers, stop: () => streamAbort?.abort() }
+    streamingText, streamActive, agentSteps, questionAnswers, factSyncConsent, editConsent, submitAnswers, stop: () => streamAbort?.abort() }
 }

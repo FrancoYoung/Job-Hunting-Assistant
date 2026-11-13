@@ -9,12 +9,19 @@ import java.util.List;
 public final class CopilotModels {
     private CopilotModels() { }
     public record Start(String resumeId, String versionId, ResumeSnapshot localResume,
-                        ProfileSnapshot localFacts, Boolean localConfirmed, Boolean externalProcessingConsent, String targetId) {
+                        ProfileSnapshot localFacts, Boolean localConfirmed, Boolean externalProcessingConsent,
+                        Boolean allowAutonomousChanges, String targetId) {
         public Start(String resumeId, String versionId, ResumeSnapshot localResume, ProfileSnapshot localFacts, Boolean localConfirmed, Boolean externalProcessingConsent) {
-            this(resumeId, versionId, localResume, localFacts, localConfirmed, externalProcessingConsent, null);
+            this(resumeId, versionId, localResume, localFacts, localConfirmed, externalProcessingConsent, false, null);
+        }
+        public Start(String resumeId, String versionId, ResumeSnapshot localResume, ProfileSnapshot localFacts,
+                     Boolean localConfirmed, Boolean externalProcessingConsent, String targetId) {
+            this(resumeId, versionId, localResume, localFacts, localConfirmed, externalProcessingConsent, false, targetId);
         }
     }
     public record Message(String requestId, String content) { }
+    public record Answer(String id, String question, String answer, String factId) { }
+    public record AnswerSyncRequest(List<Answer> answers, boolean allowProfileSync) { }
     public record Turn(String role, String content) { }
     public record Question(String id, String prompt, List<String> options) { }
     public record ConversationSummary(String id, String state, String source, Instant createdAt, Instant expiresAt, String title,
@@ -30,5 +37,5 @@ public final class CopilotModels {
                                Result result, String errorCode, String errorMessage, ScoreModels.Origin scoreOrigin,
                                com.jobassistant.modules.jobs.api.JobTargetDetails target, Analysis analysis,
                                com.jobassistant.modules.resume.api.ResumeApi.ProposalAdoption adoption,
-                               String assistantIntent, List<Question> questions) { }
+                               String assistantIntent, List<Question> questions, boolean allowAutonomousChanges) { }
 }

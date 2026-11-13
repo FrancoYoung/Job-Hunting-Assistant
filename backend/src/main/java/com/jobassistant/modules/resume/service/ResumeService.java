@@ -10,7 +10,7 @@ import tools.jackson.databind.ObjectMapper;
 import java.time.Instant;
 import java.util.*;
 
-/** D alone publishes formal resumes. E depends only on this read-only ResumeApi. */
+/** D alone publishes formal resumes. E writes only through the explicit public answer-context API. */
 @Service
 public class ResumeService implements ResumeApi {
     public record Receipt(String key, String fingerprint, String versionId) { }
@@ -28,6 +28,29 @@ public class ResumeService implements ResumeApi {
     public String mode() { return store.mode(); }
     public String owner() { return access.owner(); }
     public ConfirmedProfile facts() { return profiles.getConfirmedDetails(owner()); }
+    @Override public ResumeSnapshot refreshAnswerFacts(ResumeSnapshot expected, String profileRevision, String requestId) {
+        if (expected == null) throw ResumeException.invalid("简历依据不能为空。");
+        ResumeRules.text(requestId, 100, true);
+        String owner = owner();
+        return access.write(owner, () -> {
+            var entry = owned(expected.resumeId()); var document = decode(entry); var version = current(document);
+            String key = "answers:" + requestId, fingerprint = expected.versionId() + ":" + expected.revision() + ":" + profileRevision;
+            var receipt = document.receipts().stream().filter(r -> r.key().equals(key)).findFirst();
+            if (receipt.isPresent()) {
+                if (!receipt.get().fingerprint().equals(fingerprint) || !receipt.get().versionId().equals(document.currentVersionId())) throw ResumeException.conflict();
+                return version.snapshot();
+            }
+            if (!version.snapshot().equals(expected)) throw ResumeException.conflict();
+            var facts = profiles.getConfirmedSnapshot(owner);
+            if (!facts.revision().equals(profileRevision) || !facts.profileId().equals(profiles.getConfirmedDetails(owner).profileId())) throw ResumeException.conflict();
+            var ids = facts.facts().stream().filter(ProfileSnapshot.Fact::confirmed).map(ProfileSnapshot.Fact::factId).collect(java.util.stream.Collectors.toSet());
+            if (expected.sections().stream().anyMatch(s -> !ids.containsAll(s.factIds()))) throw ResumeException.conflict();
+            if (!expected.targetId().isBlank() && !jobs.getTarget(expected.targetId()).revision().equals(expected.targetRevision())) throw ResumeException.conflict();
+            var rebound = new ResumeSnapshot(expected.resumeId(), expected.versionId(), expected.revision(), expected.language(), expected.targetId(), expected.targetRevision(), profileRevision, expected.sections());
+            var saved = append(entry, document, rebound, version.contact(), version.design(), "问答补充经历依据", key, fingerprint, null);
+            return saved.versions().stream().filter(v -> v.id().equals(saved.currentVersionId())).findFirst().orElseThrow().snapshot();
+        });
+    }
     public List<Summary> list() {
         return store.list(owner()).stream().map(e -> { var d = decode(e); return new Summary(e.id(), d.name(), d.currentVersionId(), e.revision(), e.updatedAt(), mode()); }).toList();
     }

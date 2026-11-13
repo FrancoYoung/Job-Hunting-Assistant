@@ -10,14 +10,16 @@ const emit = defineEmits<{ update: [value: CopilotConversation] }>()
 const account = useAccountSession(), selected = ref<string[]>([]), busy = ref(false), error = ref(''), notice = ref(''), saved = ref<ResumeView | null>(null)
 const pending = ref<{ revision: number; ids: string[] } | null>(null)
 let serial = 0, alive = true
+let autoAttempted = ''
 const result = computed(() => props.conversation.result)
 const adopted = computed(() => props.conversation.adoption?.status === 'ADOPTED')
 const changed = computed(() => result.value?.proposal.candidate?.sections.filter(s => JSON.stringify(s) !== JSON.stringify(props.conversation.base.sections.find(old => old.sectionId === s.sectionId))) || [])
 const downloadVersion = computed(() => saved.value?.currentVersionId || (adopted.value ? props.conversation.adoption?.versionId : null))
 watch(() => [props.conversation.id, props.conversation.result?.proposal.taskId, account.epoch.value], () => {
   serial++; selected.value = changed.value.map(s => s.sectionId); busy.value = false; error.value = ''; notice.value = ''; saved.value = null; pending.value = null
+  autoAttempted = ''
 }, { immediate: true })
-async function save() {
+async function save(auto = false) {
   if (busy.value || !selected.value.length || !result.value || result.value.status !== 'READY') return
   const run = serial, epoch = account.epoch.value, conversationId = props.conversation.id, resumeId = props.conversation.base.resumeId, taskId = result.value.proposal.taskId
   const valid = () => alive && serial === run && account.epoch.value === epoch
@@ -30,12 +32,24 @@ async function save() {
     const input = pending.value
     const value = await confirmResume(resumeId, input.revision, taskId, input.ids)
     if (!valid()) return
-    saved.value = value; pending.value = null; notice.value = '已保存新版本，原版本保留。可以下载 PDF。'
+    saved.value = value; pending.value = null; notice.value = auto
+      ? '已按你的授权自动采纳通过事实核对的修改，原版本保留。可以下载 PDF。'
+      : '已保存新版本，原版本保留。可以下载 PDF。'
     try { const receipt = await getConversation(conversationId); if (valid()) emit('update', receipt) }
     catch { /* D's successful save remains authoritative; the PDF uses its returned version ID. */ }
   } catch (e) { if (valid()) error.value = e instanceof Error ? e.message : '保存未确认成功，请刷新或重试同一次保存。' }
   finally { if (valid()) busy.value = false }
 }
+watch(() => [props.conversation.allowAutonomousChanges, props.conversation.source, props.conversation.result?.status,
+  props.conversation.result?.proposal.taskId, props.conversation.adoption?.status], () => {
+  const conversation = props.conversation, candidate = conversation.result?.proposal.candidate
+  const key = `${conversation.id}:${conversation.result?.proposal.taskId || ''}`
+  if (conversation.allowAutonomousChanges && conversation.source === 'MODULE_SNAPSHOT' && conversation.result?.status === 'READY'
+      && !!candidate && conversation.adoption?.status !== 'ADOPTED' && !saved.value && autoAttempted !== key) {
+    autoAttempted = key
+    void save(true)
+  }
+}, { immediate: true })
 async function download() {
   if (!downloadVersion.value || busy.value) return
   const run = serial, epoch = account.epoch.value, id = props.conversation.base.resumeId, versionId = downloadVersion.value
@@ -58,11 +72,11 @@ onUnmounted(() => { alive = false; serial++ })
     <details v-if="result.proposal.candidate" open><summary>选择要采纳的修改并查看对比</summary><article v-for="section in changed" :key="section.sectionId"><h3><label><input v-model="selected" type="checkbox" :value="section.sectionId" :disabled="busy || adopted || !!pending || !!saved"> {{ section.title }}</label></h3><div class="review-compare"><div><small>修改前</small><p>{{ conversation.base.sections.find(s => s.sectionId === section.sectionId)?.content || '当前简历尚未使用此经历' }}</p></div><div><small>修改建议</small><p>{{ section.content }}</p></div></div></article></details>
     <details><summary>查看事实依据与核对结果</summary><p v-for="check in result.checks" :key="check.sectionId">{{ check.status === 'SUPPORTED' ? '✓' : '待核对' }} {{ check.reason }}<small v-for="(evidence, i) in check.evidence" :key="i">依据：{{ evidence.quote }}</small></p></details>
     <RouterLink v-if="adopted" class="review-submit" :to="{ path: '/resumes/versions', query: { id: conversation.base.resumeId } }">查看已保存版本 →</RouterLink>
-    <button v-else-if="result.status === 'READY' && conversation.source === 'MODULE_SNAPSHOT' && !saved" class="review-submit" :disabled="busy || !selected.length" @click="save">{{ busy ? '正在核对并保存…' : pending ? '重试本次确认保存' : `确认采纳 ${selected.length} 项并保存简历` }}</button>
+    <button v-else-if="result.status === 'READY' && conversation.source === 'MODULE_SNAPSHOT' && !saved" class="review-submit" :disabled="busy || !selected.length" @click="() => save()">{{ busy ? '正在核对并保存…' : pending ? '重试本次确认保存' : `确认采纳 ${selected.length} 项并保存简历` }}</button>
     <button v-if="downloadVersion" class="review-submit download-button" :disabled="busy" @click="download">下载已保存简历 PDF ↓</button>
     <RouterLink v-if="!adopted && result.status === 'READY' && conversation.source === 'MODULE_SNAPSHOT'" class="advanced-edit" :to="{ path: '/resumes/editor', query: { id: conversation.base.resumeId, conversationId: conversation.id } }">进入完整工作台审核 →</RouterLink>
     <p v-if="notice" role="status" class="review-note">{{ notice }}</p><p v-if="error" role="alert" class="review-conflict">{{ error }}</p>
-    <p class="review-note">{{ adopted ? '采纳记录已保留，后续修改可另开会话。' : '建议不会自动覆盖简历，保存前会再次核对版本与事实。' }}</p>
+    <p class="review-note">{{ adopted ? '采纳记录已保留，后续修改可另开会话。' : conversation.allowAutonomousChanges ? '已授权自动采纳通过事实核对的候选；原版本保留，发生冲突时不会保存。' : '建议不会自动覆盖简历，保存前会再次核对版本与事实。' }}</p>
   </section>
 </template>
 <style scoped>

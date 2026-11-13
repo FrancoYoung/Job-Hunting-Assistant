@@ -46,7 +46,7 @@ public class DeepSeekClient {
     public JsonNode stream(List<Map<String, String>> messages, Consumer<String> replyDelta) {
         if (!configured()) throw new CopilotException(503, "AI_NOT_CONFIGURED", "尚未配置 DeepSeek API 密钥，请在项目本地 .env 中设置 DEEPSEEK_API_KEY 并重启后端。");
         var timedOut = new AtomicBoolean();
-        var decoder = new ReplyJsonStream(); var json = new StringBuilder();
+        var decoder = new ReplyJsonStream(); var json = new StringBuilder(); boolean decoderFailed = false;
         long started = System.nanoTime(); ScheduledFuture<?> deadline = null;
         try {
             var request = HttpRequest.newBuilder(endpoint).timeout(timeout).header("Authorization", "Bearer " + key)
@@ -78,7 +78,12 @@ public class DeepSeekClient {
                     var content = choice.path("delta").path("content");
                     if (content.isString()) {
                         json.append(content.asText()); if (json.length() > 64000) throw invalid();
-                        String delta = decoder.append(content.asText()); if (!delta.isEmpty()) replyDelta.accept(delta);
+                        String delta = "";
+                        if (!decoderFailed) {
+                            try { delta = decoder.append(content.asText()); }
+                            catch (CopilotException ignored) { decoderFailed = true; }
+                        }
+                        if (!delta.isEmpty()) replyDelta.accept(delta);
                     }
                     if (!choice.path("finish_reason").isMissingNode() && !choice.path("finish_reason").isNull()) {
                         if (!choice.path("finish_reason").asText().equals("stop")) throw invalid(); stopped = true;
@@ -86,8 +91,12 @@ public class DeepSeekClient {
                 }
                 if (timedOut.get()) throw new HttpTimeoutException("Body timeout");
                 var output = mapper.readTree(json.toString());
+                String reply = output == null ? "" : output.path("reply").asText("");
                 if (!stopped || !done || output == null || !output.isObject() || !output.path("reply").isString()
-                    || output.path("reply").asText().isBlank() || !output.path("reply").asText().equals(decoder.reply())) throw invalid();
+                    || reply.isBlank() || reply.length() > 4000) throw invalid();
+                // The complete JSON is authoritative. The incremental extractor is only for live display;
+                // a provider may split a valid escape or field sequence across chunks in ways it cannot decode.
+                if (!decoderFailed && !decoder.reply().isEmpty() && !reply.equals(decoder.reply())) throw invalid();
                 return output;
             }
         } catch (CopilotException e) { throw e; }

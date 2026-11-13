@@ -18,7 +18,7 @@ const scoringRequests = ref(0), discussion = ref<HTMLElement | null>(null)
 const source = ref<'local' | 'module'>('module')
 const resumeId = ref(props.resumeId ?? (typeof route.query.resumeId === 'string' ? route.query.resumeId : '')), versionId = ref(props.versionId ?? (typeof route.query.versionId === 'string' ? route.query.versionId : ''))
 const title = ref('项目经历'), content = ref(''), facts = ref('')
-const confirmed = ref(false), consent = ref(false)
+const confirmed = ref(false), consent = ref(false), editConsent = ref(false)
 const storageKey = 'ai-tools.copilot.conversation'
 const account = useAccountSession()
 const journey = useJobJourney()
@@ -27,7 +27,7 @@ const resumes = ref<ResumeSummary[]>([]), targetId = ref(''), savedTargetId = re
 const chosenTarget = ref<JobTargetDetails | null>(null)
 const targetNeedsSave = computed(() => source.value === 'module' && targetId.value !== savedTargetId.value)
 watch(account.epoch, () => {
-  current.value = null; message.value = ''; content.value = ''; facts.value = ''; consent.value = false; confirmed.value = false
+  current.value = null; message.value = ''; content.value = ''; facts.value = ''; consent.value = false; editConsent.value = false; confirmed.value = false
   pendingMessage = null; error.value = ''; sessionStorage.removeItem(storageKey)
   history.value = []
   resumes.value = []; targetId.value = ''; savedTargetId.value = ''; chosenTarget.value = null
@@ -97,7 +97,7 @@ function chooseTarget(value: JobTargetDetails | null) { chosenTarget.value = val
 async function start() {
   await run(async () => {
     if (targetNeedsSave.value) throw new Error('请先在简历工作台保存所选公司岗位，再开启优化。')
-    const input: CopilotStart = { localConfirmed: confirmed.value, externalProcessingConsent: consent.value, ...(targetId.value ? { targetId: targetId.value } : {}) }
+    const input: CopilotStart = { localConfirmed: confirmed.value, externalProcessingConsent: consent.value, allowAutonomousChanges: source.value === 'module' && editConsent.value, ...(targetId.value ? { targetId: targetId.value } : {}) }
     if (source.value === 'module') { input.resumeId = resumeId.value.trim(); input.versionId = versionId.value.trim() }
     else {
       const rows = facts.value.split('\n').map(value => value.trim()).filter(Boolean)
@@ -169,7 +169,7 @@ function download() {
   <section class="copilot">
     <header><div><p class="eyebrow">AI 简历优化</p><h2>让真实经历，对应目标岗位</h2><p class="muted">选择简历与岗位，讨论修改方向，审核建议后保存新版本。</p></div></header>
     <nav class="optimization-steps" aria-label="AI 优化步骤"><span><b>1</b> 选择简历与岗位</span><i aria-hidden="true">→</i><span><b>2</b> 讨论并生成建议</span><i aria-hidden="true">→</i><span><b>3</b> 审核后保存新版本</span></nav>
-    <details class="storage-details"><summary>记录保存与资料使用说明</summary><p class="muted"><template v-if="info?.storageMode === 'MYSQL'">对话与候选保留 {{ info.retentionDays }} 天，可从历史记录继续查看。</template><template v-else-if="info">当前为内存联调存储，记录保留 2 小时，重启后失效。</template><template v-else>正在确认记录保存方式。</template>优化建议需由你在简历工作台审核后保存。</p></details>
+    <details class="storage-details"><summary>记录保存与资料使用说明</summary><p class="muted"><template v-if="info?.storageMode === 'MYSQL'">对话与候选保留 {{ info.retentionDays }} 天，可从历史记录继续查看。</template><template v-else-if="info">当前为内存联调存储，记录保留 2 小时，重启后失效。</template><template v-else>正在确认记录保存方式。</template><template v-if="current?.allowAutonomousChanges">本轮已授权自动采纳通过事实核对的候选，原简历版本会保留。</template><template v-else>优化建议需由你在简历工作台审核后保存。</template></p></details>
     <p v-if="info && !info.configured" class="notice warning">DeepSeek API 密钥尚未配置。可以准备资料、开启会话；发送消息和生成候选会明确提示未配置。</p>
     <p v-else-if="info" class="provider">模型：{{ info.model }} · 服务端调用 DeepSeek</p>
     <p v-if="error" role="alert" class="error">{{ error }}</p>
@@ -199,6 +199,7 @@ function download() {
       <p v-if="targetNeedsSave" class="notice">所选目标与当前简历不同。<RouterLink :to="{ path: '/resumes/editor', query: { id: resumeId, targetId } }">先在工作台保存此目标 →</RouterLink></p>
       <p v-else-if="!targetId" class="muted">未指定目标时可进行通用润色；定向经历分析需要选择具体岗位或核对后的 JD。</p>
       <label class="check"><input v-model="consent" type="checkbox" :disabled="busy">允许将本轮简历、事实资料和消息发送至 DeepSeek 处理</label>
+      <label v-if="source === 'module'" class="check"><input v-model="editConsent" type="checkbox" :disabled="busy">允许 DeepSeek 直接采纳通过事实核对的修改（保留原版本，可恢复）</label>
       <button class="primary" :disabled="busy || !consent || targetNeedsSave || (source === 'local' ? !confirmed : !resumeId)" @click="start">{{ busy ? '正在开启…' : '开启定向优化' }}</button>
     </div>
     <template v-else>

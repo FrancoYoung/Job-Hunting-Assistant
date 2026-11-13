@@ -117,6 +117,7 @@ A 的完整岗位选择/生成接续仍缺 C `TargetContinuationParticipant`，D
 | `backend/src/main/java/com/jobassistant/modules/profile/api/ImportPreview.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/profile/api/PdfImportResult.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/profile/api/PdfOriginal.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/profile/api/ProfileAnswerSync.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/profile/api/ProfileApi.java` | 本模块公开 Java 接口，业务实现尚未完成 |
 | `backend/src/main/java/com/jobassistant/modules/profile/api/ProfileCheck.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/profile/api/ProfileCleanupApi.java` | 按文件名承担对应工程职责；变更由所属成员审核 |

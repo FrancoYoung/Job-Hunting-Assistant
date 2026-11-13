@@ -5,6 +5,10 @@ public interface ResumeApi {
     ResumeSnapshot getSnapshot(String resumeId, String versionId);
     /** Optional version-bound contact context; photos are deliberately excluded from text AI requests. */
     default ResumeModels.Contact getContact(String resumeId, String versionId) { return null; }
+    /** Rebind unchanged content to a user-authorized answer revision, preserving the old version. */
+    default ResumeSnapshot refreshAnswerFacts(ResumeSnapshot expected, String profileRevision, String requestId) {
+        throw new com.jobassistant.shared.error.ModuleNotReadyException("resume answer context");
+    }
     /** Read D's durable publication receipt under the current authenticated owner. */
     default ProposalAdoption getProposalAdoption(String resumeId, String taskId) {
         throw new com.jobassistant.shared.error.ModuleNotReadyException("resume adoption");

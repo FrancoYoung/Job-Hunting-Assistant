@@ -6,6 +6,7 @@ import com.jobassistant.modules.profile.api.ProfileSnapshot;
 import com.jobassistant.modules.profile.api.ProfileDocument;
 import com.jobassistant.modules.profile.api.ProfileCheck;
 import com.jobassistant.modules.profile.api.ConfirmedProfile;
+import com.jobassistant.modules.profile.api.ProfileAnswerSync;
 import com.jobassistant.modules.profile.repository.ProfileRepository;
 import com.jobassistant.modules.account.api.AccountApi;
 import com.jobassistant.modules.account.api.orchestration.AccountWriteGuard;
@@ -68,6 +69,52 @@ public class ProfileService implements ProfileApi {
     private void invalid(String message) { throw new ProfileException(HttpStatus.BAD_REQUEST, "PROFILE_INVALID", message); }
 
     public ProfileCheck check() { return ProfileCheck.inspect(read()); }
+
+    @Override @Transactional
+    public ProfileAnswerSync.Result supplementAnswers(String userId, String profileId, long expectedRevision,
+                                                       List<ProfileAnswerSync.Answer> answers) {
+        requireOwner(userId); String owner = requireWritableOwner();
+        var current = repository.find(owner).orElseThrow(ProfileException::conflict);
+        if (!current.profileId().equals(profileId) || current.revision() != expectedRevision) throw ProfileException.conflict();
+        if (answers == null || answers.isEmpty() || answers.size() > 3) invalid("每轮只能同步 1–3 条明确回答。");
+        var entries = new ArrayList<>(current.experiences()); var written = new ArrayList<String>(); var ids = new HashSet<String>();
+        for (var answer : answers) {
+            if (answer == null || answer.id() == null || !ids.add(answer.id()) || answer.id().length() > 100
+                    || answer.conversationId() == null || answer.conversationId().isBlank() || answer.conversationId().length() > 100
+                    || answer.question() == null || answer.question().isBlank() || answer.question().length() > 500
+                    || answer.answer() == null || answer.answer().isBlank() || answer.answer().length() > 400) invalid("回答及来源格式无效。");
+            var trace = new ProfileDocument.AnswerSource(answer.id(), answer.conversationId(), answer.question(), answer.answer());
+            var prior = entries.stream().filter(e -> e.source().answers().stream().anyMatch(t -> t.id().equals(answer.id()))).findFirst();
+            if (prior.isPresent()) {
+                if (prior.get().source().answers().stream().noneMatch(trace::equals)) throw ProfileException.conflict();
+                written.add(prior.get().factId()); continue;
+            }
+            if (answer.factId() == null || answer.factId().isBlank()) {
+                String factId = UUID.nameUUIDFromBytes(("ai-answer:" + owner + ":" + answer.id()).getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
+                if (entries.stream().anyMatch(e -> e.factId().equals(factId))) throw ProfileException.conflict();
+                String title = "问答补充：" + answer.question().substring(0, Math.min(90, answer.question().length()));
+                entries.add(new ProfileDocument.Experience(factId, ProfileDocument.Module.CUSTOM, "对话补充", title, "", "", "",
+                    answer.answer(), true, ProfileDocument.Mastery.UNSPECIFIED,
+                    new ProfileDocument.Source(ProfileDocument.Origin.MANUAL, "", null, List.of(trace))));
+                written.add(factId);
+            } else {
+                int index = -1; for (int i = 0; i < entries.size(); i++) if (entries.get(i).factId().equals(answer.factId())) index = i;
+                if (index < 0) invalid("回答关联的经历不存在，请重新核对。");
+                var old = entries.get(index);
+                if (!old.confirmed() || old.module() == ProfileDocument.Module.SKILL && old.mastery() == ProfileDocument.Mastery.NOT_MASTERED)
+                    invalid("不能通过问答自动确认未核对的经历或改变未掌握的技能状态。");
+                var traces = new ArrayList<>(old.source().answers()); traces.add(trace);
+                if (traces.size() > 50) traces.removeFirst();
+                String text = old.originalText() + "\n\n补充（" + answer.question() + "）：\n" + answer.answer();
+                entries.set(index, new ProfileDocument.Experience(old.factId(), old.module(), old.customModule(), old.title(), old.organization(),
+                    old.startDate(), old.endDate(), text, true, old.mastery(),
+                    new ProfileDocument.Source(old.source().origin(), old.source().excerpt(), old.source().importId(), traces)));
+                written.add(old.factId());
+            }
+        }
+        var saved = save(new ProfileDocument(current.profileId(), current.revision(), current.basics(), entries, current.preferences(), current.migrationKeys()), expectedRevision);
+        return new ProfileAnswerSync.Result(snapshot(saved), confirmedDetails(saved), List.copyOf(written));
+    }
 
     @Override
     public ProfileSnapshot getSnapshotAt(String userId, long revision) {

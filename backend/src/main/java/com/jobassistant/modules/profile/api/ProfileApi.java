@@ -7,4 +7,8 @@ public interface ProfileApi {
     ProfileDocument.Preferences getConfirmedPreferences(String userId);
     ConfirmedProfile getConfirmedDetails(String userId);
     ConfirmedProfile getConfirmedDetailsAt(String userId, long revision);
+    default ProfileAnswerSync.Result supplementAnswers(String userId, String profileId, long expectedRevision,
+                                                       java.util.List<ProfileAnswerSync.Answer> answers) {
+        throw new com.jobassistant.shared.error.ModuleNotReadyException("profile answer synchronization");
+    }
 }

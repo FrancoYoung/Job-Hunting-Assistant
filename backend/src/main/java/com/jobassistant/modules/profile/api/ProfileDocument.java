@@ -27,8 +27,13 @@ public record ProfileDocument(
     public enum Mastery { MASTERED, NOT_MASTERED, UNSPECIFIED }
     public enum Origin { MANUAL, TEXT_IMPORT, PDF_IMPORT }
 
-    public record Source(@NotNull Origin origin, @NotNull @Size(max = 10000) String excerpt, @Size(max = 100) String importId) {
-        public Source(Origin origin, String excerpt) { this(origin, excerpt, null); }
+    public record AnswerSource(@NotBlank @Size(max = 100) String id, @NotBlank @Size(max = 100) String conversationId,
+                               @NotBlank @Size(max = 500) String question, @NotBlank @Size(max = 400) String answer) { }
+    public record Source(@NotNull Origin origin, @NotNull @Size(max = 10000) String excerpt, @Size(max = 100) String importId,
+                         @Size(max = 50) List<@NotNull @Valid AnswerSource> answers) {
+        public Source { answers = answers == null ? List.of() : List.copyOf(answers); }
+        public Source(Origin origin, String excerpt) { this(origin, excerpt, null, List.of()); }
+        public Source(Origin origin, String excerpt, String importId) { this(origin, excerpt, importId, List.of()); }
     }
 
     public record Experience(

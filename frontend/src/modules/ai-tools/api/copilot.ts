@@ -8,8 +8,10 @@ export interface ConversationSummary { id: string; state: string; source: string
 export interface CopilotStart {
   resumeId?: string; versionId?: string; localResume?: ResumeSnapshot; localFacts?: ProfileSnapshot
   localConfirmed: boolean; externalProcessingConsent: boolean
+  allowAutonomousChanges?: boolean
   targetId?: string
 }
+export interface AnswerSyncInput { id: string; question: string; answer: string; factId?: string }
 export interface CopilotResult {
   status: 'READY' | 'BLOCKED'; source: string; requirements: string[]
   checks: { sectionId: string; status: string; factIds: string[]; reason: string; evidence: { factId: string; quote: string }[] }[]
@@ -26,6 +28,7 @@ export interface CopilotConversation {
     versionNumber: number; label: string | null; savedAt: string | null; currentVersion: boolean } | null
   assistantIntent?: 'DISCUSS' | 'CLARIFY' | 'EDIT'
   questions?: { id: string; prompt: string; options: string[] }[]
+  allowAutonomousChanges?: boolean
 }
 const root = '/api/ai-tools/copilot'
 let info: CopilotInfo | null = null
@@ -40,6 +43,7 @@ export const listConversations = () => request<ConversationSummary[]>(`${root}/c
 export const sendCopilotMessage = (id: string, requestId: string, content: string) =>
   mutate<CopilotConversation>(`/conversations/${encodeURIComponent(id)}/messages`, { requestId, content })
 export const endCopilot = (id: string) => mutate<CopilotConversation>(`/conversations/${encodeURIComponent(id)}/end`)
+export const syncCopilotAnswers = (id: string, answers: AnswerSyncInput[], allowProfileSync = false) => mutate<CopilotConversation>(`/conversations/${encodeURIComponent(id)}/answers/sync`, { answers, allowProfileSync })
 export const analyzeExperiences = (id: string) => mutate<CopilotConversation>(`/conversations/${encodeURIComponent(id)}/analysis`)
 export const deleteConversation = (id: string) => mutate<void>(`/conversations/${encodeURIComponent(id)}`, undefined, 'DELETE')
 export const getProposal = (taskId: string) => request<ChangeProposal>(`${root}/proposals/${encodeURIComponent(taskId)}`)
