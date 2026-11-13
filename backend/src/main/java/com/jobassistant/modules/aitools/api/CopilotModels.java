@@ -12,11 +12,11 @@ public final class CopilotModels {
                         ProfileSnapshot localFacts, Boolean localConfirmed, Boolean externalProcessingConsent,
                         Boolean allowAutonomousChanges, String targetId) {
         public Start(String resumeId, String versionId, ResumeSnapshot localResume, ProfileSnapshot localFacts, Boolean localConfirmed, Boolean externalProcessingConsent) {
-            this(resumeId, versionId, localResume, localFacts, localConfirmed, externalProcessingConsent, false, null);
+            this(resumeId, versionId, localResume, localFacts, localConfirmed, externalProcessingConsent, true, null);
         }
         public Start(String resumeId, String versionId, ResumeSnapshot localResume, ProfileSnapshot localFacts,
                      Boolean localConfirmed, Boolean externalProcessingConsent, String targetId) {
-            this(resumeId, versionId, localResume, localFacts, localConfirmed, externalProcessingConsent, false, targetId);
+            this(resumeId, versionId, localResume, localFacts, localConfirmed, externalProcessingConsent, true, targetId);
         }
     }
     public record Message(String requestId, String content) { }

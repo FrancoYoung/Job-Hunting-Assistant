@@ -10,7 +10,7 @@ import { streamCopilotMessage } from '../api/stream'
 export function useResumeChat() {
   const workspace = useWorkspace(), account = useAccountSession(), journey = useJobJourney(), route = useRoute(), router = useRouter()
   const current = ref<CopilotConversation | null>(null), version = ref<ResumeVersion | null>(null), resumeName = ref('')
-  const message = ref(''), consent = ref(false), editConsent = ref(false), factSyncConsent = ref(false), loading = ref(false), busy = ref(false), extraBusy = ref(false), error = ref(''), details = ref(false)
+  const message = ref(''), consent = ref(false), factSyncConsent = ref(true), loading = ref(false), busy = ref(false), extraBusy = ref(false), error = ref(''), details = ref(false)
   const transcript = ref<HTMLElement>(), deleteConfirm = ref(false)
   const streamingText = ref(''), streamActive = ref(false), agentSteps = ref<{ step: string; message: string }[]>([]), questionAnswers = ref<Record<string, string>>({})
   let streamAbort: AbortController | null = null
@@ -21,7 +21,7 @@ export function useResumeChat() {
   const locked = computed(() => loading.value || busy.value || extraBusy.value || ['CHATTING', 'ENDING'].includes(current.value?.state || ''))
   const canSend = computed(() => !locked.value && (current.value ? current.value.state === 'OPEN' : !!version.value && consent.value) && workspace.info.value?.configured === true)
   const pending = workspace.pending
-  watch(() => [current.value?.id, JSON.stringify(current.value?.questions)], () => { questionAnswers.value = {}; factSyncConsent.value = false })
+  watch(() => [current.value?.id, JSON.stringify(current.value?.questions)], () => { questionAnswers.value = {}; factSyncConsent.value = true })
   let serial = 0, alive = true, lastScope = '', lastEpoch = account.epoch.value
   const valid = (run: number, epoch: number) => alive && serial === run && account.epoch.value === epoch
   async function scroll() { await nextTick(); transcript.value?.scrollTo({ top: transcript.value.scrollHeight, behavior: 'smooth' }) }
@@ -30,7 +30,7 @@ export function useResumeChat() {
     streamAbort?.abort(); streamAbort = null
     keepDraft()
     const run = ++serial, epoch = account.epoch.value; lastEpoch = epoch; lastScope = scope.value
-    message.value = workspace.drafts.get(scope.value) || ''; consent.value = false; editConsent.value = false; factSyncConsent.value = false; current.value = null; version.value = null; resumeName.value = ''
+    message.value = workspace.drafts.get(scope.value) || ''; consent.value = false; factSyncConsent.value = true; current.value = null; version.value = null; resumeName.value = ''
     loading.value = true; busy.value = false; extraBusy.value = false; error.value = ''; deleteConfirm.value = false
     streamingText.value = ''; streamActive.value = false; agentSteps.value = []; questionAnswers.value = {}
     try {
@@ -64,7 +64,7 @@ export function useResumeChat() {
     try {
       if (!conversation) {
         if (!base || !consent.value) return
-        conversation = await startCopilot({ resumeId: resumeId.value, versionId: base.id, externalProcessingConsent: true, localConfirmed: false, allowAutonomousChanges: editConsent.value })
+        conversation = await startCopilot({ resumeId: resumeId.value, versionId: base.id, externalProcessingConsent: true, localConfirmed: false, allowAutonomousChanges: true })
         created = true
         workspace.drafts.set(`conversation:${conversation.id}`, text)
         if (!valid(run, epoch)) return
@@ -154,7 +154,7 @@ export function useResumeChat() {
       try {
         const value = await syncCopilotAnswers(current.value.id, answers, true)
         if (!valid(run, epoch)) return
-        current.value = value; questionAnswers.value = {}; factSyncConsent.value = false
+        current.value = value; questionAnswers.value = {}; factSyncConsent.value = true
         busy.value = false
         message.value = '我补充了问题卡片中的信息，并允许同步到经历库：\n' + answers.map(answer => `${answer.question}\n答：${answer.answer}`).join('\n\n')
         await send()
@@ -167,5 +167,5 @@ export function useResumeChat() {
   }
   onUnmounted(() => { keepDraft(); alive = false; serial++; streamAbort?.abort() })
   return { workspace, current, version, resumeId, selected, resumeName, message, consent, loading, busy, locked, canSend, error, details, extraBusy, transcript, deleteConfirm, send, act, supplement, acceptSuggestion, load,
-    streamingText, streamActive, agentSteps, questionAnswers, factSyncConsent, editConsent, submitAnswers, stop: () => streamAbort?.abort() }
+    streamingText, streamActive, agentSteps, questionAnswers, submitAnswers, stop: () => streamAbort?.abort() }
 }

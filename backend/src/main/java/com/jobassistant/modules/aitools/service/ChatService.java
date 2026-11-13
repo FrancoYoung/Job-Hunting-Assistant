@@ -63,7 +63,7 @@ public class ChatService {
         var frozen = new ResumeSnapshot(base.resumeId(), base.versionId(), base.revision(), base.language(), base.targetId(), base.targetRevision(), base.profileRevision(), List.copyOf(base.sections()));
         var session = new Session(owner, source, frozen, new ProfileSnapshot(facts.profileId(), facts.revision(), List.copyOf(facts.facts())), retention());
         session.accountId = accountId;
-        session.allowAutonomousChanges = accountId != null && Boolean.TRUE.equals(input.allowAutonomousChanges());
+        session.allowAutonomousChanges = accountId != null && (input.allowAutonomousChanges() == null || Boolean.TRUE.equals(input.allowAutonomousChanges()));
         if (accountId != null) session.contact = resumes.getContact(base.resumeId(), base.versionId());
         String targetId = accountId == null ? input.targetId() : base.targetId();
         if (accountId != null && input.targetId() != null && !input.targetId().equals(base.targetId()))
