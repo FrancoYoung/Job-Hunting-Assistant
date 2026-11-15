@@ -82,7 +82,7 @@ class CampusCollectionTest {
         assertThat(reqs.get(1).group()).isEqualTo(com.jobassistant.modules.jobs.domain.Requirement.Group.BONUS);
         var role = CampusJobNormalizer.role(vacancy("123").title());
         var p = CampusJobNormalizer.posting("NETEASE_INTERNS", vacancy("123"), role, "category", "direction", Instant.now());
-        assertThat(p.validUntil()).isNull(); assertThat(p.conditions().grade()).isEmpty();
+        assertThat(p.validUntil()).isEqualTo(CampusJobNormalizer.DEFAULT_VALID_UNTIL); assertThat(p.conditions().grade()).isEmpty();
         assertThat(p.rawJd()).contains("摘要", "官方原文").doesNotContain("编写软件");
     }
     @Test void upsertCreatesPublicRealReferenceAndRefreshesWithoutDuplicates() {

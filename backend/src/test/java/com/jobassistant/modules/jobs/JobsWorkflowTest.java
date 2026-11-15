@@ -330,6 +330,18 @@ class JobsWorkflowTest {
         assertThatThrownBy(() -> jobs.select("RECRUITMENT", "stale", 1)).isInstanceOf(JobsException.class);
     }
 
+    @Test void explicitDeadlineTakesPrecedenceOverStaleReviewWindow() {
+        direction();
+        var stale = importedPosting(Instant.now().minusSeconds(8 * 86400L), Instant.now().minusSeconds(86400));
+        var withDeadline = new Posting(stale.title(), stale.categoryId(), stale.directionId(), stale.company(), stale.responsibilities(),
+                stale.rawJd(), stale.requirements(), stale.conditions(), stale.status(), stale.source(), stale.sourceUrl(), stale.sourceKey(),
+                Instant.parse("2027-02-10T23:59:59Z"), stale.sourceEvidence());
+        catalog.save(Kind.RECRUITMENT, "deadline", 0, withDeadline);
+        assertThat(catalog.list(Kind.RECRUITMENT, "", "", "", "", false, 1, 20).items()).hasSize(1);
+        assertThat(catalog.publicOne(Kind.RECRUITMENT, "deadline").value().status()).isEqualTo("ACTIVE");
+        assertThat(catalog.publicOne(Kind.RECRUITMENT, "deadline").value().validUntil()).isEqualTo(Instant.parse("2027-02-10T23:59:59Z"));
+    }
+
     @Test void foreignOrOverlongVerificationWindowsCannotPublishWithoutADeadline() {
         direction();
         assertThatThrownBy(() -> catalog.save(Kind.RECRUITMENT, "bad", 0,

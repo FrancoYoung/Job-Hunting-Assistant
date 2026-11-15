@@ -9,9 +9,10 @@ import java.time.Instant;
 import java.util.*;
 import java.util.regex.Pattern;
 
-/** Conservative rules, no generated experience, deadlines or inferred graduation year. */
+/** Conservative rules, no generated experience or inferred graduation year. */
 public final class CampusJobNormalizer {
     private CampusJobNormalizer() {}
+    public static final Instant DEFAULT_VALID_UNTIL = Instant.parse("2027-02-10T23:59:59Z");
     public record Role(String id, String label, String category, String categoryName) {}
     public static Role role(String title) {
         if (title.matches(".*(硬件|电气|机械|散热|电源|射频|声学|光学|固件|嵌入式|天线|芯片|电路|逻辑技术|工业设计|包装设计).*")) return null;
@@ -70,7 +71,7 @@ public final class CampusJobNormalizer {
                 + "\n要求线索：" + skills + "\n具体职责、毕业范围及投递条件请到官方原文核对；未披露截止日期。";
         var evidence = new SourceEvidence(source, now, vacancy.publishedDate(), vacancy.employmentType(), vacancy.cities(), now.plusSeconds(7 * 86400L), hash(vacancy.duties() + "\n" + vacancy.requirements()));
         return new Posting(vacancy.title(), categoryId, directionId, vacancy.company(), summary, jd, requirements,
-                new Conditions(String.join("、", vacancy.cities()), "", ""), "ACTIVE", source, vacancy.url(), vacancy.id(), null, evidence);
+                new Conditions(String.join("、", vacancy.cities()), "", ""), "ACTIVE", source, vacancy.url(), vacancy.id(), DEFAULT_VALID_UNTIL, evidence);
     }
     private static String hash(String value) {
         try { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8))); }

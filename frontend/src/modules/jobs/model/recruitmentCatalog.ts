@@ -20,6 +20,10 @@ export function postingDate(value: string): string {
   const date = new Date(value)
   return Number.isNaN(date.valueOf()) ? '更新时间未说明' : date.toLocaleDateString('zh-CN')
 }
+export function deadlineDate(value: string): string {
+  const date = new Date(value)
+  return Number.isNaN(date.valueOf()) ? '日期未说明' : date.toISOString().slice(0, 10).replaceAll('-', '/')
+}
 
 interface CatalogApi {
   listPostings(kind: 'recruitments', query: Record<string, string>): Promise<Page<Resource<Posting>>>

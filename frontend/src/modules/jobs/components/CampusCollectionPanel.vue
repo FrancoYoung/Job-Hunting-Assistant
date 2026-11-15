@@ -9,7 +9,7 @@ onUnmounted(dispose)
 <template>
   <section class="collection" aria-labelledby="campus-collection-title">
     <h2 id="campus-collection-title">官方实习与校招采集</h2>
-    <p>选择企业后一键采集并更新到前台。仅发布可验证的国内职位摘要；无明确截止时间的职位在核验后展示 7 天，之后等待重新核验。</p>
+    <p>选择企业后一键采集并更新到前台。仅发布可验证的国内职位摘要；当前官方岗位有效期统一到 2027-02-10，无明确截止时间的职位仍按核验周期展示。</p>
     <p>同一来源每次至少间隔 1 分钟。人工修改或归档的职位保留；采集有页数上限，未返回的职位不会被自动判定为下架。</p>
     <p v-if="loading" role="status">正在加载官方来源与运行记录…</p>
     <fieldset :disabled="loading || submitting || running"><legend>选择采集来源</legend>

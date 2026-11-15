@@ -7,6 +7,7 @@ import MatchResultPanel from './MatchResultPanel.vue'
 import JobsAvailabilityNotice from './JobsAvailabilityNotice.vue'
 import TargetSavedNotice from './TargetSavedNotice.vue'
 import { useJobsAvailability } from '../model/useJobsAvailability'
+import { deadlineDate } from '../model/recruitmentCatalog'
 const props = defineProps<{ kind: api.Kind }>()
 const router = useRouter()
 const items = ref<api.Resource<api.Posting>[]>([]), categories = ref<api.Resource<api.Category>[]>([]), directions = ref<api.Resource<api.Posting>[]>([])
@@ -92,7 +93,7 @@ watch(() => props.kind, () => { page.value = 1; void load() })
       <section v-if="selected.value.sourceEvidence" class="source-note" aria-label="来源核验信息">
         <p>招聘类型／资料用途：{{ selected.value.sourceEvidence.employmentType }} · 官网标注日期：{{ selected.value.sourceEvidence.publishedDate || '来源未披露' }}</p>
         <p>最近核验：{{ new Date(selected.value.sourceEvidence.retrievedAt).toLocaleString() }}</p>
-        <template v-if="kind === 'recruitments'"><p>招聘截止：{{ selected.value.validUntil ? new Date(selected.value.validUntil).toLocaleString() : '来源未披露，以官网投递状态为准' }}</p><p>本次资料复核周期至 {{ new Date(selected.value.sourceEvidence.reviewAfter).toLocaleString() }}，这是本站复核时间，不是招聘截止时间。</p></template>
+        <template v-if="kind === 'recruitments'"><p>招聘截止：{{ selected.value.validUntil ? deadlineDate(selected.value.validUntil) : '来源未披露，以官网投递状态为准' }}</p><p v-if="!selected.value.validUntil">本次资料复核周期至 {{ new Date(selected.value.sourceEvidence.reviewAfter).toLocaleString() }}，这是本站复核时间，不是招聘截止时间。</p></template>
         <p>以下为公开信息整理摘要，能力要点供核对；完整职位描述请查看官方来源。</p>
       </section>
       <a v-if="selected.value.sourceUrl" :href="selected.value.sourceUrl" target="_blank" rel="noopener noreferrer">查看原始来源</a>

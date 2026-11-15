@@ -73,8 +73,13 @@ public class CatalogService {
     }
     public Resource<Posting> effective(Resource<Posting> value) {
         var p = value.value();
-        if ("ACTIVE".equals(p.status()) && p.validUntil() != null && !p.validUntil().isAfter(Instant.now()))
-            return new Resource<>(value.id(), value.revision(), value.updatedAt(), withStatus(p, "EXPIRED"));
+        if ("ACTIVE".equals(p.status()) && p.validUntil() != null) {
+            if (!p.validUntil().isAfter(Instant.now()))
+                return new Resource<>(value.id(), value.revision(), value.updatedAt(), withStatus(p, "EXPIRED"));
+            // An explicit employer deadline is the authoritative validity window.
+            // The seven-day reviewAfter fallback applies only when no deadline was supplied.
+            return value;
+        }
         if ("ACTIVE".equals(p.status()) && p.sourceEvidence() != null && p.sourceEvidence().reviewAfter() != null
                 && !p.sourceEvidence().reviewAfter().isAfter(Instant.now()))
             return new Resource<>(value.id(), value.revision(), value.updatedAt(), withStatus(p, "RECHECK"));

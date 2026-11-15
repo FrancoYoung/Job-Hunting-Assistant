@@ -12,13 +12,14 @@ describe('company directory uses the recruitment catalog', () => {
     expect(state.loading.value).toBe(false)
   })
   it('groups exact company names, deduplicates jobs and cities, and excludes inactive or unnamed postings', () => {
-    const companies = groupCompanies([job('n1'), job('n2', ' 网易 '), job('n1'), job('expired', '网易', 'EXPIRED'), job('draft', '网易', 'DRAFT'), job('no-company', ''), job('l1', '联想'), job('unknown', '新公司')])
+    const companies = groupCompanies([job('n1'), job('n2', ' 网易 '), job('n1'), job('expired', '网易', 'EXPIRED'), job('draft', '网易', 'DRAFT'), job('no-company', ''), job('l1', '联想'), job('t1', '腾讯音乐娱乐集团'), job('unknown', '新公司')])
     const netease = companies.find(c => c.name === '网易')!
     expect(netease.positions.map(p => p.id)).toEqual(['n1', 'n2'])
     expect(netease.cities).toEqual(['杭州', '北京'])
     expect(netease.profile?.source).toBe('https://www.netease.com/')
+    expect(companies.find(c => c.name === '腾讯音乐娱乐集团')?.profile?.logo).toBe('tme')
     expect(companies.find(c => c.name === '新公司')?.profile).toBeUndefined()
-    expect(companies).toHaveLength(3)
+    expect(companies).toHaveLength(4)
   })
   it('loads every result page before publishing company job counts', async () => {
     const first = Array.from({ length: 100 }, (_, i) => job(String(i)))

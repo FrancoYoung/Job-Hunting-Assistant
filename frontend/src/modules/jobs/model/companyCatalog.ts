@@ -4,22 +4,29 @@ import type { Page, Posting, Resource } from '../api/business'
 export interface CompanyProfile {
   industry: string
   listing: string
+  business: string
   overview: string
   source: string
   website: string
-  logo: 'netease' | 'lenovo'
+  verifiedAt: string
+  logo: 'netease' | 'lenovo' | 'tme'
 }
-// Editorial company summaries, verified against these official sources on 2026-11-03.
+// Editorial company summaries, verified against the linked official sources.
 const profiles: Record<string, CompanyProfile> = {
   网易: {
-    industry: '互联网', listing: '已上市', logo: 'netease',
+    industry: '互联网', listing: '已上市', business: '游戏、音乐、学习、资讯与邮箱等互联网服务', logo: 'netease', verifiedAt: '2026-11-03',
     overview: '网易成立于1997年，业务涵盖游戏、在线音乐、智能学习、资讯与电子邮件等互联网服务。旗下拥有网易云音乐、有道和网易严选等产品，围绕内容、社区与科技应用开展业务。',
     source: 'https://www.netease.com/', website: 'https://www.netease.com/',
   },
   联想: {
-    industry: '智能设备与技术服务', listing: '已上市', logo: 'lenovo',
+    industry: '智能设备与技术服务', listing: '已上市', business: '个人电脑、智能设备、基础设施与企业服务', logo: 'lenovo', verifiedAt: '2026-11-03',
     overview: '联想是一家全球化科技企业，面向个人与企业提供智能设备、基础设施及相关解决方案与服务。业务涉及个人电脑、移动设备、服务器和企业服务，并持续推进人工智能在终端、企业和行业场景中的应用。',
     source: 'https://talent.lenovo.com.cn/understand/introduce', website: 'https://www.lenovo.com.cn/',
+  },
+  '腾讯音乐娱乐集团': {
+    industry: '音乐与音频娱乐', listing: 'NYSE: TME · HKEX: 1698', business: '在线音乐、在线音频、全民K歌、音乐直播与音乐 IP 服务', logo: 'tme', verifiedAt: '2026-11-15',
+    overview: '腾讯音乐娱乐集团（TME）是中国的音乐与音频娱乐平台，运营 QQ 音乐、酷狗音乐、酷我音乐、全民K歌等产品，围绕音乐内容、平台服务与音乐 IP 体验开展业务。',
+    source: 'https://ir.tencentmusic.com/Overview', website: 'https://ir.tencentmusic.com/Overview',
   },
 }
 export interface Company {

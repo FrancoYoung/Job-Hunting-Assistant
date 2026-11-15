@@ -136,6 +136,7 @@
 | `backend/src/main/java/com/jobassistant/modules/jobs/web/JobsErrorHandler.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/resources/db/migration/jobs/README.md` | 本模块 SQL 迁移位置及命名规则 |
 | `backend/src/main/resources/db/migration/jobs/V202610141940003__create_jobs_document.sql` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/resources/db/migration/jobs/V202611152005001__set_public_recruitment_deadline.sql` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/test/java/com/jobassistant/modules/jobs/CampusCollectionTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/test/java/com/jobassistant/modules/jobs/JobsIntegrationConfigurationTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/test/java/com/jobassistant/modules/jobs/JobsModuleTest.java` | 本模块测试入口，保证骨架不会返回虚假业务成功 |
