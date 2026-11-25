@@ -4,11 +4,12 @@ import { RouterLink } from 'vue-router'
 import type { CopilotConversation } from '../api/copilot'
 import { getConversation } from '../api/copilot'
 import { confirmResume, getResume, getResumePdf, type ResumeView } from '@/modules/resume'
-import { useAccountSession } from '@/modules/account'
+import { useAccountSession, useJobJourney } from '@/modules/account'
 import { ApiError } from '@/shared/api/http'
 const props = defineProps<{ conversation: CopilotConversation }>()
 const emit = defineEmits<{ update: [value: CopilotConversation] }>()
 const account = useAccountSession(), selected = ref<string[]>([]), busy = ref(false), error = ref(''), notice = ref(''), saved = ref<ResumeView | null>(null)
+const journey = useJobJourney()
 const pending = ref<{ revision: number; ids: string[] } | null>(null)
 const ownerEpoch = ref(account.epoch.value)
 let serial = 0, alive = true
@@ -34,7 +35,8 @@ const title = computed(() => {
   return formal.value ? '建议已准备好，等你审核' : '本轮修改建议已生成'
 })
 const changed = computed(() => result.value?.proposal.candidate?.sections.filter(s => JSON.stringify(s) !== JSON.stringify(props.conversation.base.sections.find(old => old.sectionId === s.sectionId))) || [])
-const downloadVersion = computed(() => saved.value?.currentVersionId || (adopted.value ? props.conversation.adoption?.versionId : null))
+const downloadVersion = computed(() => adopted.value ? props.conversation.adoption?.versionId :
+  saved.value?.versions.find(version => version.taskId === result.value?.proposal.taskId)?.id)
 watch([() => props.conversation.id, () => result.value?.proposal.taskId, account.epoch], ([id, task, epoch], [oldId, oldTask]) => {
   if (id !== oldId || task !== oldTask) ownerEpoch.value = epoch
   serial++; selected.value = changed.value.map(s => s.sectionId); busy.value = false; error.value = ''; notice.value = ''; saved.value = null; pending.value = null
@@ -90,14 +92,26 @@ watch([() => props.conversation.id, () => result.value?.proposal.taskId, process
 async function download() {
   if (!downloadVersion.value || busy.value || ownerEpoch.value !== account.epoch.value) return
   const run = serial, epoch = account.epoch.value, id = props.conversation.base.resumeId, versionId = downloadVersion.value
-  busy.value = true; error.value = ''
+  const valid = () => alive && run === serial && epoch === account.epoch.value
+  busy.value = true; error.value = ''; notice.value = ''
   try {
     const blob = await getResumePdf(id, versionId)
-    if (!alive || run !== serial || epoch !== account.epoch.value) return
+    if (!valid()) return
     const url = URL.createObjectURL(blob), link = document.createElement('a')
     link.href = url; link.download = `${(saved.value?.name || '优化后的简历').replace(/[\\/:*?"<>|]/g, '-')}.pdf`; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000)
-  } catch (e) { if (alive && run === serial) error.value = e instanceof Error ? e.message : 'PDF 下载失败，请重试。' }
-  finally { if (alive && run === serial) busy.value = false }
+    const progress = journey.state.value
+    if (!progress.active || progress.resumeId !== id || !progress.targetId) return
+    try {
+      const latest = await getResume(id)
+      const targetId = latest.versions.find(version => version.id === versionId)?.snapshot.targetId
+      if (valid() && latest.currentVersionId === versionId && targetId && targetId === journey.state.value.targetId) {
+        journey.exported(id, versionId, targetId)
+      }
+    } catch {
+      if (valid()) notice.value = 'PDF 已下载，暂时无法核对向导进度。'
+    }
+  } catch (e) { if (valid()) error.value = e instanceof Error ? e.message : 'PDF 下载失败，请重试。' }
+  finally { if (valid()) busy.value = false }
 }
 onUnmounted(() => { alive = false; serial++ })
 </script>

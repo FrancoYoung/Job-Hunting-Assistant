@@ -2,13 +2,15 @@
 import { h, nextTick, ref, shallowRef } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
 import { ApiError } from '@/shared/api/http'
-import { confirmResume, getResume, type ResumeView } from '@/modules/resume'
+import { confirmResume, getResume, getResumePdf, type ResumeView } from '@/modules/resume'
 import { getConversation, type CopilotConversation } from '../api/copilot'
 import ConversationReview from './ConversationReview.vue'
 import { node, renderer, renderedText, type TestNode } from './vueTestRenderer'
 
 const epoch = ref(1)
-vi.mock('@/modules/account', () => ({ useAccountSession: () => ({ epoch }) }))
+const journeyState = ref({ active: true, resumeId: 'r', targetId: 'target' })
+const exported = vi.fn()
+vi.mock('@/modules/account', () => ({ useAccountSession: () => ({ epoch }), useJobJourney: () => ({ state: journeyState, exported }) }))
 vi.mock('@/modules/resume', () => ({ confirmResume: vi.fn(), getResume: vi.fn(), getResumePdf: vi.fn() }))
 vi.mock('../api/copilot', () => ({ getConversation: vi.fn() }))
 vi.mock('vue-router', () => ({ RouterLink: { props: ['to'], template: '<a :data-version="to.query.versionId"><slot /></a>' } }))
@@ -25,7 +27,7 @@ function elements(root: TestNode, type: string): TestNode[] {
   return [...(root.type === type ? [root] : []), ...root.children.flatMap(c => elements(c, type))]
 }
 let stop: (() => void) | undefined
-afterEach(() => { stop?.(); stop = undefined; vi.useRealTimers(); vi.resetAllMocks() })
+afterEach(() => { stop?.(); stop = undefined; vi.useRealTimers(); vi.unstubAllGlobals(); vi.resetAllMocks() })
 function mount(value = conversation()) {
   const current = shallowRef(value), root = node()
   const app = renderer.createApp({ setup: () => () => h(ConversationReview, {
@@ -119,4 +121,44 @@ it('历史入口总是定位到该任务的采纳版本', () => {
   view.adoption = { ...view.adoption!, status: 'ADOPTED', versionId: 'historical-v2', currentVersion: false }
   const ui = mount(view)
   expect(elements(ui.root, 'a').find(link => renderedText(link).includes('查看已保存版本'))?.props['data-version']).toBe('historical-v2')
+})
+
+function downloadFixture() {
+  const view = conversation()
+  view.adoption = { ...view.adoption!, status: 'ADOPTED', versionId: 'v2' }
+  const ui = mount(view)
+  const clicked = vi.fn()
+  vi.stubGlobal('document', { createElement: () => ({ click: clicked }) })
+  const download = elements(ui.root, 'button').find(b => renderedText(b).includes('下载'))!
+  return { ...ui, clicked, download: () => (download.props.onClick as () => Promise<void>)() }
+}
+it.each([
+  ['v2', 'target', true],
+  ['v3', 'target', false],
+  ['v2', 'other', false],
+])('当前版本 %s、下载版本绑定岗位 %s 时按实际版本登记向导', async (currentVersionId, targetId, shouldRecord) => {
+  const ui = downloadFixture()
+  vi.mocked(getResumePdf).mockResolvedValue(new Blob(['%PDF-']))
+  vi.mocked(getResume).mockResolvedValue({ currentVersionId, versions: [{ id: 'v2', snapshot: { targetId } }] } as ResumeView)
+  await ui.download()
+  expect(getResumePdf).toHaveBeenCalledWith('r', 'v2')
+  expect(ui.clicked).toHaveBeenCalledOnce()
+  expect(getResume).toHaveBeenCalledWith('r')
+  if (shouldRecord) expect(exported).toHaveBeenCalledWith('r', 'v2', 'target')
+  else expect(exported).not.toHaveBeenCalled()
+})
+
+it('PDF 请求失败保留原进度并显示错误，下载后核对失败只提示进度', async () => {
+  const ui = downloadFixture()
+  vi.mocked(getResumePdf).mockRejectedValueOnce(new Error('PDF 服务暂不可用'))
+  await ui.download()
+  expect(ui.clicked).not.toHaveBeenCalled()
+  expect(getResume).not.toHaveBeenCalled()
+  expect(renderedText(ui.root)).toContain('PDF 服务暂不可用')
+  vi.mocked(getResumePdf).mockResolvedValue(new Blob(['%PDF-']))
+  vi.mocked(getResume).mockRejectedValue(new Error('暂时无法查询'))
+  await ui.download()
+  expect(ui.clicked).toHaveBeenCalledOnce()
+  expect(renderedText(ui.root)).toContain('PDF 已下载，暂时无法核对向导进度')
+  expect(exported).not.toHaveBeenCalled()
 })
