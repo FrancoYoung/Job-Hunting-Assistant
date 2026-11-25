@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { onBeforeUnmount, ref, watch } from 'vue'
 import { ApiError } from '@/shared/api/http'
 import type { JobTarget } from '@/modules/jobs'
 import type { CopilotConversation } from '../api/copilot'
@@ -10,23 +10,27 @@ const busy = ref(false), error = ref(''), report = ref<ScoreReport | null>(null)
 const hasTarget = ref(false), targetTitle = ref(''), requirements = ref(''), consent = ref(false)
 const pending = ref<ScoreRequest | null>(null)
 let selectedTarget: JobTarget | null = null
+let contextGeneration = 0
 const transfers = new Map<string, string>()
 const labels = { FULL: '完整证据', PARTIAL: '部分证据', MISSING: '缺少证据', UNVERIFIED: '未证实' }
 const dimensionLabels: Record<string, string> = { clarity: '表达清晰度', structure: '结构与信息组织', evidence: '事实支撑', specificity: '职责与成果具体性', targeting: '核心要求证据覆盖' }
 function edited() { report.value = null; pending.value = null; selectedTarget = null; error.value = '' }
-async function run(action: () => Promise<void>) {
+async function run(action: (isCurrent: () => boolean) => Promise<void>) {
+  const generation = contextGeneration
+  const isCurrent = () => generation === contextGeneration
   busy.value = true; emit('busy', true); error.value = ''
-  try { await action() } catch (e) {
+  try { await action(isCurrent) } catch (e) {
+    if (!isCurrent()) return
     error.value = e instanceof Error ? e.message : '评分请求失败，请重试。'
     if (e instanceof ApiError && [404, 409].includes(e.status)) report.value = null
-  } finally { busy.value = false; emit('busy', false) }
+  } finally { if (isCurrent()) { busy.value = false; emit('busy', false) } }
 }
 async function refresh() {
   if (!props.conversation) return
   const id = props.conversation.id
-  await run(async () => {
+  await run(async isCurrent => {
     const reports = await listScores(id)
-    if (props.conversation?.id !== id) return
+    if (!isCurrent() || props.conversation?.id !== id) return
     const latest = reports[reports.length - 1] ?? null
     report.value = latest
     if (latest && props.conversation.source === 'LOCAL_USER_SUPPLIED') {
@@ -36,19 +40,23 @@ async function refresh() {
     }
   })
 }
-watch(() => props.conversation?.id, () => {
+watch([() => props.conversation?.id, () => props.conversation?.base.versionId,
+  () => props.conversation?.base.revision, () => props.conversation?.base.profileRevision], () => {
+  contextGeneration++
   report.value = null; pending.value = null; error.value = ''; consent.value = false
   hasTarget.value = false; targetTitle.value = ''; requirements.value = ''; transfers.clear()
   selectedTarget = props.conversation?.scoreOrigin?.target ?? null
   if (selectedTarget && props.conversation?.source === 'LOCAL_USER_SUPPLIED') {
     hasTarget.value = true; targetTitle.value = selectedTarget.title; requirements.value = selectedTarget.coreRequirements.join('\n')
   }
-  void refresh()
+  if (props.conversation) void refresh()
+  else if (busy.value) { busy.value = false; emit('busy', false) }
 }, { immediate: true })
+onBeforeUnmount(() => { contextGeneration++ })
 async function score() {
   if (!props.conversation || busy.value || props.disabled) return
   const id = props.conversation.id
-  await run(async () => {
+  await run(async isCurrent => {
     if (!consent.value) throw new Error('请先允许将当前简历、事实及可选岗位资料发送至 DeepSeek 评分。')
     if (!pending.value) {
       pending.value = { requestId: crypto.randomUUID(), externalProcessingConsent: true }
@@ -59,16 +67,16 @@ async function score() {
       }
     }
     const next = await createScore(id, pending.value)
-    if (props.conversation?.id === id) { report.value = next; selectedTarget = next.target; pending.value = null }
+    if (isCurrent()) { report.value = next; selectedTarget = next.target; pending.value = null }
   })
 }
 async function optimize(suggestionId: string) {
   if (!report.value || busy.value || props.disabled) return
   const scoreId = report.value.id, key = `${scoreId}:${suggestionId}`
   if (!transfers.has(key)) transfers.set(key, crypto.randomUUID())
-  await run(async () => {
+  await run(async isCurrent => {
     const next = await optimizeScore(scoreId, suggestionId, transfers.get(key)!)
-    emit('optimize', next)
+    if (isCurrent()) emit('optimize', next)
   })
 }
 </script>

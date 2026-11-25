@@ -230,6 +230,39 @@ class ScoringServiceTest {
         assertThatThrownBy(() -> chat.finish("alice", fork.id())).isInstanceOfSatisfying(CopilotException.class, e -> assertThat(e.code()).isEqualTo("STALE_SCORE"));
         assertThatThrownBy(() -> scoring.score("alice", id, request("q2", new JobTarget("x", "1", "覆盖", "JD", List.of(), List.of())))).isInstanceOf(CopilotException.class);
     }
+    @Test void currentScoresRemainListableAfterTheSameConversationRebindsItsFacts() {
+        var sections = CopilotWorkflowTest.base().sections();
+        var oldBase = new ResumeSnapshot("r1", "v1", "rev1", "zh-CN", "", "", "1", sections);
+        var oldFacts = new ProfileSnapshot("p", "1", CopilotWorkflowTest.facts().facts());
+        when(accounts.currentUser()).thenReturn(new CurrentUser("alice", "student", "USER"));
+        when(resumes.getCurrentSnapshot("r1")).thenReturn(oldBase);
+        when(profiles.getConfirmedSnapshot("alice")).thenReturn(oldFacts);
+        var conversation = chat.start(OWNER, new Start("r1", "v1", null, null, false, true));
+        output(List.of());
+        var oldReport = scoring.score(OWNER, conversation.id(), request("score-old", null));
+        when(ai.stream(anyList(), any())).thenReturn(mapper.readTree("""
+            {"reply":"请补充项目内容","intent":"CLARIFY","questions":[{"prompt":"补充了什么？","kind":"FACT","options":[]}]}
+            """));
+        var question = chat.streamMessage(OWNER, conversation.id(), new Message("ask", "补充事实"), (e, d) -> {}).questions().getFirst();
+        var newFacts = new ProfileSnapshot("p", "2", List.of(oldFacts.facts().getFirst(), new ProfileSnapshot.Fact("f2", "PROJECT", "负责联调", true)));
+        var newBase = new ResumeSnapshot("r1", "v2", "rev2", "zh-CN", "", "", "2", sections);
+        var empty = ProfileDocument.empty();
+        var details = new ConfirmedProfile("p", "2", empty.basics(), List.of(), empty.preferences(), null);
+        when(profiles.supplementAnswers(eq("alice"), eq("p"), eq(1L), anyList())).thenReturn(new ProfileAnswerSync.Result(newFacts, details, List.of("f2")));
+        when(resumes.refreshAnswerFacts(eq(oldBase), eq("2"), anyString())).thenReturn(newBase);
+        chat.syncAnswers(OWNER, conversation.id(), new AnswerSyncRequest(List.of(new Answer(question.id(), question.prompt(), "负责联调", null)), true, "sync"));
+        when(resumes.getCurrentSnapshot("r1")).thenReturn(newBase);
+        when(profiles.getConfirmedSnapshot("alice")).thenReturn(newFacts);
+        assertThat(scoring.list(OWNER, conversation.id())).isEmpty();
+        var current = scoring.score(OWNER, conversation.id(), request("score-new", null));
+        assertThat(scoring.list(OWNER, conversation.id())).containsExactly(current);
+        assertThat(scoring.get(OWNER, current.id())).isEqualTo(current);
+        assertThatThrownBy(() -> scoring.get(OWNER, oldReport.id())).isInstanceOfSatisfying(CopilotException.class,
+            e -> assertThat(e.code()).isEqualTo("STALE_SCORE"));
+        assertThatThrownBy(() -> scoring.optimize(OWNER, oldReport.id(), "s1", new ScoreModels.Handoff("old")))
+            .isInstanceOfSatisfying(CopilotException.class, e -> assertThat(e.code()).isEqualTo("STALE_SCORE"));
+        verify(ai, times(2)).complete(anyList());
+    }
     @Test void concurrentScoringUsesOneProviderCallAndKeepsConversationUntouched() throws Exception {
         String id = start(); var entered = new java.util.concurrent.CountDownLatch(1); var release = new java.util.concurrent.CountDownLatch(1);
         doAnswer(call -> { entered.countDown(); release.await(4, java.util.concurrent.TimeUnit.SECONDS); return mapper.valueToTree(fixture(List.of())); }).when(ai).complete(anyList());

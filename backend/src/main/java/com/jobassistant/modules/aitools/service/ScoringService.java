@@ -71,11 +71,12 @@ public class ScoringService {
         }
     }
     public List<Report> list(String owner, String conversationId) {
-        chat.scoringContext(owner, conversationId);
+        var context = chat.scoringContext(owner, conversationId);
+        var now = Instant.now();
         List<Report> reports = new ArrayList<>();
         for (var entry : store().list(SCORE, owner, conversationId).reversed()) {
             var job = decode(entry);
-            if (job.report != null) { ensureFresh(owner, job); reports.add(job.report); }
+            if (job.report != null && job.expiresAt.isAfter(now) && matchesContext(context, job)) reports.add(job.report);
         }
         return List.copyOf(reports);
     }
@@ -128,9 +129,11 @@ public class ScoringService {
     private void ensureFresh(String owner, Job job) {
         if (job.expiresAt.isBefore(Instant.now())) throw new CopilotException(404, "NOT_FOUND", "评分已过期。");
         var context = chat.scoringContext(owner, job.conversationId);
-        if (!hash(context, job.target).equals(job.hash)) throw new CopilotException(409, "STALE_SCORE", "评分基准已改变，请重新评分。");
-        if ("MODULE_SNAPSHOT".equals(context.source()) && job.target != null && !job.target.equals(jobs.getTarget(job.target.targetId())))
-            throw new CopilotException(409, "STALE_SCORE", "岗位目标已更新，请重新读取简历目标后评分。");
+        if (!matchesContext(context, job)) throw new CopilotException(409, "STALE_SCORE", "简历、经历或岗位目标已更新，请重新评分。");
+    }
+    private boolean matchesContext(ChatService.ScoringContext context, Job job) {
+        return hash(context, job.target).equals(job.hash) && (!"MODULE_SNAPSHOT".equals(context.source())
+            || job.target == null || job.target.equals(jobs.getTarget(job.target.targetId())));
     }
     private JobTarget resolveTarget(ChatService.ScoringContext context, JobTarget local) {
         if ("MODULE_SNAPSHOT".equals(context.source())) {
