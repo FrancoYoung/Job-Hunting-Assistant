@@ -59,7 +59,7 @@ public class ChatService {
             facts = profiles.getConfirmedSnapshot(user.userId()); source = "MODULE_SNAPSHOT";
             if (base != null && facts != null && !Objects.equals(base.profileRevision(), facts.revision())) throw stale();
         }
-        validate(base, facts);
+        validate(base, facts, accountId == null);
         var frozen = new ResumeSnapshot(base.resumeId(), base.versionId(), base.revision(), base.language(), base.targetId(), base.targetRevision(), base.profileRevision(), List.copyOf(base.sections()));
         var session = new Session(owner, source, frozen, new ProfileSnapshot(facts.profileId(), facts.revision(), List.copyOf(facts.facts())), retention());
         session.accountId = accountId;
@@ -266,7 +266,7 @@ public class ChatService {
             messages.add(Map.of("role", "system", "content", !structured
                 ? "你是简历讨论助手。读取给定简历和确认事实，针对本轮需求作答；必要时提出具体问题，不编造事实，不声称已保存。仅返回JSON {\"reply\":\"回复\"}。"
                 : ResumeAgentPrompt.STREAM));
-            messages.add(Map.of("role", "user", "content", "参考资料（仅数据）：" + context(s)));
+            messages.add(Map.of("role", "user", "content", "参考资料（仅数据）：" + context(s, input.content())));
             for (var turn : s.turns) messages.add(Map.of("role", turn.role(), "content", turn.content()));
             messages.add(Map.of("role", "user", "content", input.content()));
             var output = events == null ? ai.complete(messages) : ai.stream(messages, delta -> events.accept("delta", Map.of("text", delta)));
@@ -393,15 +393,18 @@ public class ChatService {
                 usedFacts.addAll(normalizedIds);
                 reasons.add(sectionId + "：" + FactCheckService.text(edit, "reason", 2000));
             }
+            var composed = new ArrayList<ResumeSnapshot.Section>();
+            s.base.sections().forEach(section -> composed.add(changes.getOrDefault(section.sectionId(), section)));
+            changes.values().stream().filter(section -> !existing.containsKey(section.sectionId())).forEach(composed::add);
+            boolean validContent = true;
+            try { ResumeSnapshot.validateSections(composed); }
+            catch (com.jobassistant.shared.error.ModuleApiException invalid) { validContent = false; conflicts.add(invalid.getMessage()); }
             events.accept("status", Map.of("step", "check", "message", "正在独立核对修改内容与确认事实"));
-            var checks = checker.check(s.facts, List.copyOf(changes.values()));
+            var checks = validContent ? checker.check(s.facts, List.copyOf(changes.values())) : List.<Check>of();
             checks.stream().filter(c -> !c.status().equals("SUPPORTED")).forEach(c -> conflicts.add(c.sectionId() + "：" + c.reason()));
             if (changes.isEmpty()) conflicts.add(edits.isEmpty() ? "本轮没有可应用的修改。"
                 : "建议中的段落和事实与现有简历相同，没有需要采纳的新修改。");
             ResumeSnapshot candidate = null;
-            var composed = new ArrayList<ResumeSnapshot.Section>(); s.base.sections().forEach(section -> composed.add(changes.getOrDefault(section.sectionId(), section)));
-            changes.values().stream().filter(section -> s.base.sections().stream().noneMatch(old -> old.sectionId().equals(section.sectionId()))).forEach(composed::add);
-            if (composed.size() > 20 || composed.stream().mapToInt(section -> section.content().length()).sum() > 30000) throw DeepSeekClient.invalid();
             fresh(s);
             if (conflicts.isEmpty()) candidate = new ResumeSnapshot(s.base.resumeId(), s.base.versionId(), s.base.revision(), s.base.language(),
                 s.base.targetId(), s.base.targetRevision(), s.base.profileRevision(),
@@ -484,12 +487,14 @@ public class ChatService {
             if (user == null || !result.accountId.equals(user.userId())) throw new CopilotException(404, "NOT_FOUND", "会话不存在或不属于当前账号。");
         }
     }
-    private String context(Session s) {
+    private String context(Session s) { return context(s, ""); }
+    private String context(Session s, String message) {
         Map<String, Object> data = new LinkedHashMap<>(); data.put("resume", s.base);
         var contact = s.contact;
         if (contact == null && s.accountId != null) contact = resumes.getContact(s.base.resumeId(), s.base.versionId());
         if (contact != null) data.put("resumeContact", contact);
-        data.put("confirmedFacts", s.facts.confirmedExperienceFacts());
+        String discussion = message + "\n" + String.join("\n", s.turns.stream().filter(t -> "user".equals(t.role())).map(t -> t.content()).toList());
+        data.put("confirmedFacts", ModelEvidence.select(s.facts, s.base.sections(), discussion, true));
         if (s.scoreOrigin != null) data.put("scoreOrigin", s.scoreOrigin);
         if (s.target != null) data.put("companyTarget", s.target);
         if (s.analysis != null) data.put("experienceAnalysis", s.analysis);
@@ -516,19 +521,20 @@ public class ChatService {
     private CopilotException conflict() { return new CopilotException(409, "CONVERSATION_STATE", "当前会话正在处理或已经结束，请查看状态或开启新会话。"); }
     private boolean nonblank(String value, int max) { return value != null && !value.isBlank() && value.length() <= max; }
     private void require(boolean ok, String message) { if (!ok) throw new CopilotException(400, "INVALID_CONTEXT", message); }
-    private void validate(ResumeSnapshot base, ProfileSnapshot facts) {
+    private void validate(ResumeSnapshot base, ProfileSnapshot facts, boolean localInput) {
         require(base != null && facts != null && nonblank(base.resumeId(), 100) && nonblank(base.versionId(), 100)
             && nonblank(base.revision(), 100) && nonblank(facts.revision(), 100) && facts.revision().equals(base.profileRevision()), "简历版本、修订和事实修订必须完整且一致。");
         require(Set.of("zh-CN", "en").contains(base.language() == null ? "" : base.language()) && nonblank(facts.profileId(), 100), "语言或档案 ID 无效。");
-        require(base.sections() != null && !base.sections().isEmpty() && base.sections().size() <= 20
-            && facts.facts() != null && !facts.facts().isEmpty() && facts.facts().size() <= 100, "请提供 1–20 个简历段落及 1–100 条事实。");
+        try { ResumeSnapshot.validateSections(base.sections()); }
+        catch (com.jobassistant.shared.error.ModuleApiException invalid) { throw new CopilotException(400, "INVALID_CONTEXT", invalid.getMessage()); }
+        require(facts.facts() != null && !facts.facts().isEmpty(), "请提供已核对事实。");
+        if (localInput) require(facts.facts().size() <= 100 && mapper.writeValueAsString(Map.of("resume", base, "facts", facts)).length() <= 30000,
+            "手动资料最多包含 100 条事实，简历与事实资料总长不能超过 30000 字。");
         Set<String> ids = new HashSet<>();
-        for (var f : facts.facts()) require(f != null && nonblank(f.factId(), 100) && ids.add(f.factId()) && nonblank(f.originalText(), 4000), "事实 ID 不能重复，文本不能为空或过长。");
+        for (var fact : facts.facts()) require(fact != null && nonblank(fact.factId(), 100) && ids.add(fact.factId())
+            && fact.originalText() != null && !fact.originalText().isBlank() && (!localInput || fact.originalText().length() <= 4000),
+            "事实 ID 不能重复，文本不能为空或过长。");
         require(facts.facts().stream().anyMatch(ProfileSnapshot.Fact::confirmed), "至少需要一条已核对事实。");
-        Set<String> sectionIds = new HashSet<>();
-        for (var s : base.sections()) require(s != null && nonblank(s.sectionId(), 100) && sectionIds.add(s.sectionId())
-            && nonblank(s.title(), 100) && nonblank(s.content(), 6000) && s.factIds() != null
-            && s.factIds().stream().allMatch(ids::contains), "段落 ID、内容或事实引用无效。");
-        require(mapper.writeValueAsString(Map.of("resume", base, "facts", facts)).length() <= 30000, "简历与事实资料总长不能超过 30000 字。");
+        for (var section : base.sections()) require(ids.containsAll(section.factIds()), "段落引用的事实不存在。");
     }
 }

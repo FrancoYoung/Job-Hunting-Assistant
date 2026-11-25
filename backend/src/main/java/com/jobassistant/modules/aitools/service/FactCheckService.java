@@ -31,7 +31,7 @@ public class FactCheckService {
             "evidence":[{"factId":"f1","quote":"事实原文中的连续片段"}]}]}。
             不通过时 status 为 UNSUPPORTED，也返回 reason 和 evidence 数组。不判断现实真实性。
             """), Map.of("role", "user", "content", mapper.writeValueAsString(Map.of(
-                "confirmedFacts", evidenceFacts, "sections", changed)))));
+                "confirmedFacts", ModelEvidence.select(facts, changed, "", false), "sections", changed)))));
         var nodes = audit.path("checks");
         if (!nodes.isArray() || nodes.size() != changed.size()) throw DeepSeekClient.invalid();
         Map<String, JsonNode> byId = new HashMap<>(); Set<String> expected = new HashSet<>();

@@ -28,12 +28,15 @@ public final class ResumeRules {
         text(c.name(), 100, false); text(c.phone(), 100, false); text(c.email(), 200, false); text(c.city(), 100, false);
     }
     public static void snapshot(ResumeSnapshot s) {
-        if (s == null || !Set.of("zh-CN", "en").contains(s.language() == null ? "" : s.language()) || s.sections() == null
-                || s.sections().isEmpty() || s.sections().size() > 20) throw ResumeException.invalid("简历需要 1–20 个经历条目。");
+        if (s == null || !Set.of("zh-CN", "en").contains(s.language() == null ? "" : s.language())) throw ResumeException.invalid("简历或简历语言无效。");
         text(s.resumeId(), 100, true); text(s.versionId(), 100, true); text(s.revision(), 100, true);
         text(s.profileRevision(), 100, true); text(s.targetId(), 100, false); text(s.targetRevision(), 100, false);
+        sections(s.sections());
+    }
+    public static void sections(List<ResumeSnapshot.Section> sections) {
+        if (sections == null || sections.isEmpty() || sections.size() > 20) throw ResumeException.invalid("简历需要 1–20 个经历条目。");
         Set<String> ids = new HashSet<>(); int length = 0;
-        for (var section : s.sections()) {
+        for (var section : sections) {
             if (section == null || !ids.add(section.sectionId()) || !KINDS.contains(section.kind()) || section.factIds() == null
                     || section.factIds().size() > 30 || section.factIds().stream().anyMatch(Objects::isNull)) throw ResumeException.invalid("经历标识、分类或事实引用无效。");
             text(section.sectionId(), 100, true); text(section.title(), 200, true); text(section.content(), 6000, true);

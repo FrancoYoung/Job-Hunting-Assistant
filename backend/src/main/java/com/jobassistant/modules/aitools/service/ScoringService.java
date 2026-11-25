@@ -60,7 +60,7 @@ public class ScoringService {
         });
         if (job.report != null) { ensureFresh(owner, job); return job.report; }
         try {
-            String reference = payload(context, target, context.facts().confirmedExperienceFacts());
+            String reference = payload(context, target, ModelEvidence.select(context.facts(), context.base().sections(), "", true));
             var output = ai.complete(List.of(Map.of("role", "system", "content", prompt()), Map.of("role", "user", "content", reference)));
             var report = parse(job, context, output);
             // Check freshness while holding A's publication guard, then commit only this reserved revision.
