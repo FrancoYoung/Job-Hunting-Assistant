@@ -138,6 +138,58 @@ class ResumeWorkflowTest {
         assertThatThrownBy(() -> versions.confirm(v.id(), new Confirm(v.revision(), "task", List.of("added")))).isInstanceOfSatisfying(ResumeException.class, e -> assertThat(e.code).isEqualTo("RESUME_FACT_CHECK_FAILED"));
         assertThat(resumes.get(v.id())).isEqualTo(v);
     }
+    @Test void concurrentManualAndAutomaticConfirmationShareOneAuditAndReceipt() throws Exception {
+        var v = resumes.create(input("parallel")); proposal(v);
+        var entered = new java.util.concurrent.CountDownLatch(1);
+        var release = new java.util.concurrent.CountDownLatch(1);
+        doAnswer(call -> {
+            entered.countDown();
+            if (!release.await(5, java.util.concurrent.TimeUnit.SECONDS)) throw new AssertionError("超时");
+            return List.of(new CopilotModels.Check("added", "SUPPORTED", List.of("f2"), "支持", List.of()));
+        }).when(ai).validateFacts(any(), anyList());
+        var input = new Confirm(v.revision(), "task", List.of("added"));
+        var first = java.util.concurrent.CompletableFuture.supplyAsync(() -> versions.confirm(v.id(), input));
+        try {
+            assertThat(entered.await(3, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+            assertThat(resumes.get(v.id()).revision()).isEqualTo(v.revision());
+            var secondTab = new ResumeVersionService(resumes, ai, profiles);
+            assertThatThrownBy(() -> secondTab.confirm(v.id(), input)).isInstanceOfSatisfying(ResumeException.class,
+                ex -> assertThat(ex.code).isEqualTo("RESUME_CONFIRMING"));
+            assertThatThrownBy(() -> secondTab.confirmAutomatic(v.id(), "task")).isInstanceOfSatisfying(ResumeException.class,
+                ex -> assertThat(ex.code).isEqualTo("RESUME_CONFIRMING"));
+            release.countDown();
+            var saved = first.get(3, java.util.concurrent.TimeUnit.SECONDS);
+            assertThat(saved.versions()).hasSize(2);
+            secondTab.confirmAutomatic(v.id(), "task");
+            assertThat(secondTab.confirm(v.id(), input)).isEqualTo(saved);
+            verify(ai, times(1)).validateFacts(any(), anyList());
+        } finally { release.countDown(); }
+    }
+    @Test void failedFactAuditReleasesReservationForDifferentManualSelection() {
+        var v = resumes.create(input("retry")); proposal(v);
+        when(ai.validateFacts(any(), anyList())).thenReturn(List.of(new CopilotModels.Check("added", "UNSUPPORTED", List.of(), "缺少依据", List.of())));
+        assertThatThrownBy(() -> versions.confirm(v.id(), new Confirm(v.revision(), "task", List.of("added"))))
+            .isInstanceOfSatisfying(ResumeException.class, ex -> assertThat(ex.status).isEqualTo(422));
+        var originalId = snapshot(v).sections().getFirst().sectionId();
+        when(ai.validateFacts(any(), anyList())).thenReturn(List.of(new CopilotModels.Check(originalId, "SUPPORTED", List.of("f1"), "支持", List.of())));
+        var saved = versions.confirm(v.id(), new Confirm(v.revision(), "task", List.of(originalId)));
+        assertThat(saved.versions()).hasSize(2);
+        assertThat(snapshot(saved).sections()).extracting(ResumeSnapshot.Section::sectionId).containsExactly(originalId);
+        verify(ai, times(2)).validateFacts(any(), anyList());
+    }
+    @Test void automaticConfirmationRequiresAuthorizedProposalAndUsesEveryActualDifference() {
+        var v = resumes.create(input("auto"));
+        var prepared = proposal(v);
+        when(ai.getAutonomousProposal("task")).thenThrow(new com.jobassistant.shared.error.ModuleApiException(403, "AUTOMATION_NOT_AUTHORIZED", "没有自动授权"));
+        assertThatThrownBy(() -> versions.confirmAutomatic(v.id(), "task")).isInstanceOf(com.jobassistant.shared.error.ModuleApiException.class);
+        verify(ai, never()).validateFacts(any(), anyList());
+        doReturn(prepared).when(ai).getAutonomousProposal("task");
+        versions.confirmAutomatic(v.id(), "task");
+        assertThat(snapshot(resumes.get(v.id())).sections()).isEqualTo(prepared.candidate().sections());
+        versions.confirmAutomatic(v.id(), "task");
+        assertThat(resumes.get(v.id()).versions()).hasSize(2);
+        verify(ai, times(1)).validateFacts(any(), anyList());
+    }
     @Test void editDuringSlowValidationCannotBeOverwritten() {
         var v = resumes.create(input("request")); proposal(v); var before = snapshot(v);
         when(ai.validateFacts(any(), anyList())).thenAnswer(call -> {

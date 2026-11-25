@@ -27,6 +27,26 @@ public class MysqlResumeStore implements ResumeStore {
         } else if (jdbc.update("UPDATE resume_document SET payload=?,revision=revision+1,updated_at=? WHERE id=? AND owner_id=? AND revision=?", payload, Timestamp.from(now), id, owner, expected) != 1) throw ResumeException.conflict();
         return new Entry(id, owner, expected + 1, payload, now);
     }
+    public boolean reserveConfirmation(String id, String taskId, String token, Instant now, Instant expiresAt) {
+        try {
+            jdbc.update("INSERT INTO resume_confirmation_lease(resume_id,task_id,claim_token,expires_at) VALUES(?,?,?,?)",
+                id, taskId, token, Timestamp.from(expiresAt));
+            return true;
+        } catch (DuplicateKeyException occupied) {
+            return jdbc.update("UPDATE resume_confirmation_lease SET claim_token=?,expires_at=? WHERE resume_id=? AND task_id=? AND expires_at<=?",
+                token, Timestamp.from(expiresAt), id, taskId, Timestamp.from(now)) == 1;
+        }
+    }
+    public void releaseConfirmation(String id, String taskId, String token) {
+        jdbc.update("DELETE FROM resume_confirmation_lease WHERE resume_id=? AND task_id=? AND claim_token=?", id, taskId, token);
+    }
+    @org.springframework.transaction.annotation.Transactional
+    public Entry saveConfirmed(String id, String owner, long revision, String payload, String taskId, String token, Instant now) {
+        int claimed = jdbc.update("DELETE FROM resume_confirmation_lease WHERE resume_id=? AND task_id=? AND claim_token=? AND expires_at>?",
+            id, taskId, token, Timestamp.from(now));
+        if (claimed != 1) throw ResumeException.confirming();
+        return save(id, owner, revision, payload);
+    }
     public void delete(String id, String owner, long revision) {
         if (jdbc.update("DELETE FROM resume_document WHERE id=? AND owner_id=? AND revision=?", id, owner, revision) != 1) throw ResumeException.conflict();
     }

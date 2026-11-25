@@ -7,12 +7,15 @@ import com.jobassistant.modules.profile.api.*;
 import com.jobassistant.modules.jobs.api.JobsApi;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.ObjectMapper;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
 
 /** D alone publishes formal resumes. E writes only through the explicit public answer-context API. */
 @Service
 public class ResumeService implements ResumeApi {
+    private static final Duration CONFIRMATION_LEASE = Duration.ofMinutes(5);
+    record ConfirmationStart(View view, boolean alreadyConfirmed) { }
     public record Receipt(String key, String fingerprint, String versionId) { }
     public record Document(String name, String currentVersionId, List<Version> versions, List<Receipt> receipts) { }
     private final ResumeStore store;
@@ -121,24 +124,34 @@ public class ResumeService implements ResumeApi {
             return persist(entry, new Document(input.name().trim(), d.currentVersionId(), d.versions().stream().map(v -> v.id().equals(old.id()) ? replacement : v).toList(), d.receipts()));
         });
     }
-    public View publishCandidate(String id, long revision, String taskId, String fingerprint, ResumeSnapshot candidate) {
+    ConfirmationStart reserveConfirmation(String id, String taskId, String fingerprint, String token) {
         String owner = owner();
         return access.write(owner, () -> {
-            var entry = owned(id); var d = decode(entry);
-            var receipt = d.receipts().stream().filter(r -> r.key().equals("proposal:" + taskId)).findFirst();
-            if (receipt.isPresent()) { if (!receipt.get().fingerprint().equals(fingerprint)) throw ResumeException.conflict(); return view(entry); }
-            var old = current(d).snapshot();
+            var entry = owned(id);
+            var receipt = decode(entry).receipts().stream().filter(r -> r.key().equals("proposal:" + taskId)).findFirst();
+            if (receipt.isPresent()) {
+                if (fingerprint != null && !receipt.get().fingerprint().equals(fingerprint)) throw ResumeException.conflict();
+                return new ConfirmationStart(view(entry), true);
+            }
+            var now = Instant.now();
+            if (!store.reserveConfirmation(id, taskId, token, now, now.plus(CONFIRMATION_LEASE))) throw ResumeException.confirming();
+            return new ConfirmationStart(view(entry), false);
+        });
+    }
+    void releaseConfirmation(String id, String taskId, String token) {
+        String owner = owner();
+        access.write(owner, () -> { store.releaseConfirmation(id, taskId, token); return null; });
+    }
+    View publishCandidate(String id, long revision, String taskId, String fingerprint, ResumeSnapshot candidate, String token) {
+        String owner = owner();
+        return access.write(owner, () -> {
+            var entry = owned(id); var d = decode(entry); var version = current(d); var old = version.snapshot();
             if (entry.revision() != revision || !old.versionId().equals(candidate.versionId()) || !old.revision().equals(candidate.revision()) || !id.equals(candidate.resumeId()) || !old.targetId().equals(candidate.targetId()) || !old.targetRevision().equals(candidate.targetRevision())) throw ResumeException.conflict();
             if (!profiles.getConfirmedSnapshot(owner).revision().equals(candidate.profileRevision())) throw ResumeException.conflict();
             if (!candidate.targetId().isBlank() && !jobs.getTarget(candidate.targetId()).revision().equals(candidate.targetRevision())) throw ResumeException.conflict();
-            return append(entry, d, candidate, current(d).contact(), current(d).design(), "AI 优化", "proposal:" + taskId, fingerprint, taskId);
+            var document = appendVersion(entry, d, candidate, version.contact(), version.design(), "AI 优化", "proposal:" + taskId, fingerprint, taskId);
+            return view(store.saveConfirmed(id, owner, revision, mapper.writeValueAsString(document), taskId, token, Instant.now()));
         });
-    }
-    public Optional<View> confirmed(String id, String taskId, String fingerprint) {
-        var entry = owned(id); var receipt = decode(entry).receipts().stream().filter(r -> r.key().equals("proposal:" + taskId)).findFirst();
-        if (receipt.isEmpty()) return Optional.empty();
-        if (!receipt.get().fingerprint().equals(fingerprint)) throw ResumeException.conflict();
-        return Optional.of(view(entry));
     }
     public View restore(String id, Restore input) {
         if (input == null) throw ResumeException.invalid("请选择版本。");
@@ -169,12 +182,15 @@ public class ResumeService implements ResumeApi {
     }
     public void delete(String id, long revision) { String owner = owner(); access.write(owner, () -> { owned(id); store.delete(id, owner, revision); return null; }); }
     private View append(ResumeStore.Entry e, Document d, ResumeSnapshot s, Contact contact, Design design, String label, String key, String fingerprint, String taskId) {
+        return persist(e, appendVersion(e, d, s, contact, design, label, key, fingerprint, taskId));
+    }
+    private Document appendVersion(ResumeStore.Entry e, Document d, ResumeSnapshot s, Contact contact, Design design, String label, String key, String fingerprint, String taskId) {
         if (d.versions().size() >= 100) throw ResumeException.invalid("此简历已达 100 个版本，请复制后继续。");
         String versionId = UUID.randomUUID().toString();
         var snapshot = new ResumeSnapshot(e.id(), versionId, UUID.randomUUID().toString(), s.language(), s.targetId(), s.targetRevision(), s.profileRevision(), s.sections()); ResumeRules.snapshot(snapshot);
         var versions = new ArrayList<>(d.versions()); versions.add(new Version(versionId, label, Instant.now(), snapshot, contact, design, taskId));
         var receipts = new ArrayList<>(d.receipts()); receipts.add(new Receipt(key, fingerprint, versionId));
-        return persist(e, new Document(d.name(), versionId, List.copyOf(versions), List.copyOf(receipts)));
+        return new Document(d.name(), versionId, List.copyOf(versions), List.copyOf(receipts));
     }
     private View persist(ResumeStore.Entry e, Document d) { return view(store.save(e.id(), e.owner(), e.revision(), mapper.writeValueAsString(d))); }
     private View view(ResumeStore.Entry e) { var d = decode(e); return new View(e.id(), d.name(), d.currentVersionId(), e.revision(), d.versions(), mode()); }
