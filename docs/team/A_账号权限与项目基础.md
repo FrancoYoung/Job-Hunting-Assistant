@@ -117,6 +117,7 @@
 | `backend/src/main/java/com/jobassistant/modules/account/api/orchestration/AccountDeletionAuthority.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/account/api/orchestration/AccountDeletionParticipant.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/account/api/orchestration/AccountWriteGuard.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/account/api/orchestration/BackgroundResumeAdoption.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/account/api/orchestration/ContinuationMetadata.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/account/api/orchestration/DeletionParticipantResult.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/account/api/orchestration/DeletionPhase.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
@@ -168,6 +169,7 @@
 | `backend/src/main/java/com/jobassistant/modules/account/service/AccountService.java` | 身份查询与登录业务，当前调用明确返回未实现错误 |
 | `backend/src/main/java/com/jobassistant/modules/account/service/AccountWriteGuardService.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/account/service/AuthenticationService.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/account/service/BackgroundResumeAdoptionService.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/account/service/GuestIdentityService.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/account/service/GuestRateLimitException.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/account/service/GuestTransferService.java` | 调用 B 的迁移接口，协调登录后资料接续，预留业务实现位置 |

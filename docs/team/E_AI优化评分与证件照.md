@@ -107,6 +107,7 @@
 | `backend/src/main/java/com/jobassistant/modules/aitools/repository/CopilotStore.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/aitools/repository/MemoryCopilotStore.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/aitools/repository/MysqlCopilotStore.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/aitools/repository/ResumeAdoptionQueue.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/aitools/service/AiToolsAccountAccess.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/aitools/service/AiToolsService.java` | 修改候选的公开查询接口，当前调用明确返回未实现错误 |
 | `backend/src/main/java/com/jobassistant/modules/aitools/service/ChatService.java` | 本轮会话与结束后的修改需求提取，预留业务实现位置 |
@@ -119,6 +120,7 @@
 | `backend/src/main/java/com/jobassistant/modules/aitools/service/PhotoException.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/aitools/service/PhotoService.java` | 照片处理任务、原件与生成结果管理，预留业务实现位置 |
 | `backend/src/main/java/com/jobassistant/modules/aitools/service/ReplyJsonStream.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/aitools/service/ResumeAdoptionWorker.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/aitools/service/ResumeAgentPrompt.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/aitools/service/ResumeFactClaims.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/aitools/service/ScoringService.java` | 绑定简历修订与岗位目标的评分，预留业务实现位置 |
@@ -132,6 +134,8 @@
 | `backend/src/main/java/com/jobassistant/modules/aitools/web/TranslationController.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/resources/db/migration/aitools/README.md` | 本模块 SQL 迁移位置及命名规则 |
 | `backend/src/main/resources/db/migration/aitools/V202610281430005__persist_copilot_documents.sql` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/resources/db/migration/aitools/V202611251130005__resume_adoption_queue.sql` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/resources/db/migration/aitools/V202611251131005__align_legacy_adoption_time.sql` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/test/java/com/jobassistant/modules/aitools/AccountTestLogin.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/test/java/com/jobassistant/modules/aitools/AgentContentLimitsTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/test/java/com/jobassistant/modules/aitools/AgentStreamHttpTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
@@ -153,6 +157,7 @@
 | `backend/src/test/java/com/jobassistant/modules/aitools/PhotoRestrictedProfileTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/test/java/com/jobassistant/modules/aitools/PhotoServiceTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/test/java/com/jobassistant/modules/aitools/ReplyJsonStreamTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/test/java/com/jobassistant/modules/aitools/ResumeAdoptionMysqlIT.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/test/java/com/jobassistant/modules/aitools/ScoringHttpTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/test/java/com/jobassistant/modules/aitools/ScoringServiceTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/test/java/com/jobassistant/modules/aitools/TranslationHttpTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
@@ -195,10 +200,14 @@
 | `frontend/src/modules/ai-tools/api/stream.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/ai-tools/api/translation.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/ai-tools/api/types.ts` | 与后端公开契约对应的类型，修改需协调调用方 |
+| `frontend/src/modules/ai-tools/components/ConversationReview.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/ai-tools/components/ConversationReview.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/ai-tools/components/PhotoEditor.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/ai-tools/components/ResumeCopilotPanel.vue` | E 维护的对话面板公开组件，D 仅接入 |
+| `frontend/src/modules/ai-tools/components/ResumeScorePanel.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/ai-tools/components/ResumeScorePanel.vue` | E 维护的评分面板公开组件，D 仅接入 |
+| `frontend/src/modules/ai-tools/components/vueTestEnvironment.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/ai-tools/components/vueTestRenderer.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/ai-tools/composables/useResumeChat.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/ai-tools/composables/useResumeChat.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/ai-tools/composables/useWorkspace.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
