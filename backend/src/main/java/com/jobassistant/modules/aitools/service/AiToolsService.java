@@ -14,6 +14,9 @@ public class AiToolsService implements AiToolsApi {
     public ChangeProposal getProposal(String taskId) {
         return chat.accountProposal(taskId);
     }
+    @Override public ChangeProposal getAutonomousProposal(String taskId) {
+        return chat.accountProposal(taskId, true);
+    }
     @Override public java.util.List<com.jobassistant.modules.aitools.api.CopilotModels.Check> validateFacts(
             com.jobassistant.modules.profile.api.ProfileSnapshot facts,
             java.util.List<com.jobassistant.modules.resume.api.ResumeSnapshot.Section> sections) {

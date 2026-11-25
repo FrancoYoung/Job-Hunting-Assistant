@@ -421,13 +421,16 @@ public class ChatService {
         if (s.result == null || !s.state.equals("ENDED")) throw notFound("候选不存在或已过期。");
         return resultForRead(s, adoption(s)).proposal();
     }
-    public ChangeProposal accountProposal(String taskId) {
+    public ChangeProposal accountProposal(String taskId) { return accountProposal(taskId, false); }
+    ChangeProposal accountProposal(String taskId, boolean automatic) {
         var user = accounts.currentUser();
         if (user == null || !nonblank(user.userId(), 100)) throw new CopilotException(401, "UNAUTHENTICATED", "请先登录。");
         String owner = "USER:" + user.userId();
         var entry = store.task(owner, taskId).orElseThrow(() -> notFound("候选不存在或不属于当前账号。"));
         var s = owned(owner, entry.id());
         if (!user.userId().equals(s.accountId) || s.result == null || !s.state.equals("ENDED")) throw notFound("候选不存在或不属于当前账号。");
+        if (automatic && !s.allowAutonomousChanges)
+            throw new CopilotException(403, "AUTO_ADOPTION_NOT_AUTHORIZED", "此会话仅允许手动采纳。");
         var receipt = adoption(s);
         if (!Set.of("ADOPTED", "NOT_ADOPTED").contains(receipt.status()))
             throw new CopilotException(503, "ADOPTION_UNAVAILABLE", "暂时无法确认候选的采纳状态，请稍后重试。");
