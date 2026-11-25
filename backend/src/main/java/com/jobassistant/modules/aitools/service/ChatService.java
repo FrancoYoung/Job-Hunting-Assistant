@@ -126,17 +126,17 @@ public class ChatService {
     }
     public Conversation get(String owner, String id) {
         var s = owned(owner, id);
-        synchronized (s) {
-            ResumeApi.ProposalAdoption adoption = null;
-            if (s.accountId != null && s.result != null && s.taskId != null) {
-                try { adoption = resumes.getProposalAdoption(s.base.resumeId(), s.taskId); }
-                catch (com.jobassistant.shared.error.ModuleApiException | ModuleNotReadyException e) {
-                    // Missing/deleted/unavailable D resources are not evidence of an unsaved candidate.
-                    adoption = new ResumeApi.ProposalAdoption("UNAVAILABLE", s.base.resumeId(), null, 0, null, null, false);
-                }
-            }
-            return view(s, adoption);
+        return view(s);
+    }
+    private ResumeApi.ProposalAdoption adoption(Session s) {
+        if (s.accountId == null || s.result == null || s.taskId == null) return null;
+        try {
+            var receipt = resumes.getProposalAdoption(s.base.resumeId(), s.taskId);
+            if (receipt != null) return receipt;
+        } catch (com.jobassistant.shared.error.ModuleApiException | ModuleNotReadyException ignored) {
+            // A missing/deleted/unavailable D resource cannot establish whether this proposal was adopted.
         }
+        return new ResumeApi.ProposalAdoption("UNAVAILABLE", s.base.resumeId(), null, 0, null, null, false);
     }
     public Conversation analyze(String owner, String id) {
         var s = owned(owner, id);
@@ -385,8 +385,7 @@ public class ChatService {
                         original = new ResumeSnapshot.Section(sectionId, f.title(), f.originalText(), factIds, f.module().name(), f.organization(), f.startDate(), f.endDate());
                     } else original = new ResumeSnapshot.Section(sectionId, FactCheckService.text(edit, "title", 100), "", factIds);
                 }
-                var references = new LinkedHashSet<>(factIds);
-                List<String> normalizedIds = references.equals(new HashSet<>(original.factIds())) ? original.factIds() : List.copyOf(references);
+                List<String> normalizedIds = PendingCandidate.references(original, factIds);
                 var changed = new ResumeSnapshot.Section(sectionId, original.title(), FactCheckService.text(edit, "content", 6000), normalizedIds,
                         original.kind(), original.organization(), original.startDate(), original.endDate());
                 if (changed.equals(existing.get(sectionId))) continue;
@@ -411,7 +410,7 @@ public class ChatService {
             final var completed = candidate;
             return publish(owner, () -> { synchronized (s) {
                 s.result = new Result(completed == null ? "BLOCKED" : "READY", s.source, requirements, checks, proposal);
-                s.state = "ENDED"; s.leaseUntil = null; save(s); return view(s);
+                s.state = "ENDED"; s.leaseUntil = null; save(s); return view(s, null);
             }});
         } catch (CopilotException e) { recordFailure(s, "END_FAILED", e); throw e; }
         catch (ModuleNotReadyException e) {
@@ -423,7 +422,7 @@ public class ChatService {
         var entry = store.task(owner, taskId).orElseThrow(() -> notFound("候选不存在或已过期。"));
         var s = owned(owner, entry.id());
         if (s.result == null || !s.state.equals("ENDED")) throw notFound("候选不存在或已过期。");
-        return s.result.proposal();
+        return resultForRead(s, adoption(s)).proposal();
     }
     public ChangeProposal accountProposal(String taskId) {
         var user = accounts.currentUser();
@@ -432,7 +431,10 @@ public class ChatService {
         var entry = store.task(owner, taskId).orElseThrow(() -> notFound("候选不存在或不属于当前账号。"));
         var s = owned(owner, entry.id());
         if (!user.userId().equals(s.accountId) || s.result == null || !s.state.equals("ENDED")) throw notFound("候选不存在或不属于当前账号。");
-        return s.result.proposal();
+        var receipt = adoption(s);
+        if (!Set.of("ADOPTED", "NOT_ADOPTED").contains(receipt.status()))
+            throw new CopilotException(503, "ADOPTION_UNAVAILABLE", "暂时无法确认候选的采纳状态，请稍后重试。");
+        return resultForRead(s, receipt).proposal();
     }
     public void delete(String owner, String id) {
         publish(owner, () -> {
@@ -494,10 +496,14 @@ public class ChatService {
         if (s.questions != null && !s.questions.isEmpty()) data.put("pendingQuestions", s.questions);
         return mapper.writeValueAsString(data);
     }
-    private Conversation view(Session s) { return view(s, null); }
+    private Result resultForRead(Session s, ResumeApi.ProposalAdoption receipt) {
+        boolean pending = s.accountId == null || (receipt != null && "NOT_ADOPTED".equals(receipt.status()));
+        return pending ? PendingCandidate.effective(s.base, s.result) : s.result;
+    }
+    private Conversation view(Session s) { return view(s, adoption(s)); }
     private Conversation view(Session s, ResumeApi.ProposalAdoption adoption) {
         return new Conversation(s.id, s.state, s.source, s.expires, s.base, List.copyOf(s.turns), s.taskId,
-            s.result, s.errorCode, s.errorMessage, s.scoreOrigin, s.target, s.analysis, adoption,
+            resultForRead(s, adoption), s.errorCode, s.errorMessage, s.scoreOrigin, s.target, s.analysis, adoption,
             s.assistantIntent, s.questions == null ? List.of() : List.copyOf(s.questions), s.allowAutonomousChanges);
     }
     private CopilotException stale() { return new CopilotException(409, "STALE_CONTEXT", "简历、经历或目标已更新。请在工作台刷新经历依据并保存，再开启新会话。"); }

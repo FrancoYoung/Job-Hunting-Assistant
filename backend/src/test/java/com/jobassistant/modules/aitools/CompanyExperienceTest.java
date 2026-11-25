@@ -2,6 +2,10 @@ package com.jobassistant.modules.aitools;
 
 import com.jobassistant.modules.aitools.api.CopilotModels.*;
 import com.jobassistant.modules.aitools.service.*;
+import com.jobassistant.modules.aitools.api.ChangeProposal;
+import com.jobassistant.modules.aitools.domain.CopilotState.Session;
+import com.jobassistant.modules.aitools.repository.CopilotStore;
+import java.time.Duration;
 import com.jobassistant.modules.account.api.*;
 import com.jobassistant.modules.profile.api.*;
 import com.jobassistant.modules.resume.api.*;
@@ -109,6 +113,62 @@ class CompanyExperienceTest {
             assertThat(section.factIds()).containsExactly("f1", "f2");
         });
         assertThat(result.checks()).extracting(Check::sectionId).containsExactly("s1");
+    }
+    private Session legacyReady(List<ResumeSnapshot.Section> edited) {
+        var session = new Session("USER:alice", "MODULE_SNAPSHOT", base, facts, Duration.ofDays(1));
+        session.accountId = "alice"; session.taskId = UUID.randomUUID().toString(); session.state = "ENDED";
+        var sections = new ArrayList<>(base.sections());
+        for (var section : edited) {
+            sections.removeIf(old -> old.sectionId().equals(section.sectionId()));
+            sections.add(section);
+        }
+        var snapshot = new ResumeSnapshot("r", "v", "rev", "zh-CN", "t", "1", "1", sections);
+        var reasons = edited.stream().map(section -> section.sectionId() + "：说明").toList();
+        var checks = edited.stream().map(section -> new Check(section.sectionId(), "SUPPORTED", section.factIds(), "依据", List.of())).toList();
+        var proposal = new ChangeProposal(session.taskId, "v", "rev", snapshot, reasons, List.of());
+        session.result = new Result("READY", session.source, List.of("调整简历"), checks, proposal);
+        chat.storage().save(new CopilotStore.Entry(CopilotStore.Kind.CONVERSATION, session.id, session.owner, null, session.taskId,
+            null, 0, mapper.writeValueAsString(session), session.createdAt, session.expires));
+        return session;
+    }
+
+    @Test void storedMixedCandidateHasTheSameSelectableEditsForHistoryAndFormalAdoption() {
+        var original = base.sections().getFirst();
+        var alreadyUsed = new ResumeSnapshot.Section("again", "已有项目", "同一内容", List.of("f1"));
+        var addition = new ResumeSnapshot.Section("added", "接口项目", "负责接口联调。", List.of("f2"));
+        var duplicated = new ResumeSnapshot.Section("copy", "重复接口项目", "再次写入", List.of("f2"));
+        var legacy = legacyReady(List.of(original, alreadyUsed, addition, duplicated));
+        when(resumes.getProposalAdoption("r", legacy.taskId)).thenReturn(new ResumeApi.ProposalAdoption("NOT_ADOPTED", "r", null, 0, null, null, false));
+
+        var viewed = chat.get(legacy.owner, legacy.id).result();
+        assertThat(viewed.proposal().candidate().sections()).containsExactly(original, addition);
+        assertThat(viewed.proposal().changes()).containsExactly("added：说明");
+        assertThat(viewed.checks()).extracting(Check::sectionId).containsExactly("added");
+        assertThat(chat.finish(legacy.owner, legacy.id).result()).isEqualTo(viewed);
+        assertThat(chat.proposal(legacy.owner, legacy.taskId)).isEqualTo(viewed.proposal());
+        assertThat(chat.accountProposal(legacy.taskId)).isEqualTo(viewed.proposal());
+
+        when(resumes.getProposalAdoption("r", legacy.taskId)).thenReturn(new ResumeApi.ProposalAdoption("ADOPTED", "r", "saved-v2", 2, "已采纳", null, true));
+        assertThat(chat.get(legacy.owner, legacy.id).result()).isEqualTo(legacy.result);
+        assertThat(chat.proposal(legacy.owner, legacy.taskId)).isEqualTo(legacy.result.proposal());
+        assertThat(chat.accountProposal(legacy.taskId)).isEqualTo(legacy.result.proposal());
+        verifyNoInteractions(ai);
+    }
+
+    @Test void storedNoOpCannotBeAdoptedAndUnavailableReceiptsKeepTheArchivedDisplay() {
+        var legacy = legacyReady(List.of(base.sections().getFirst()));
+        when(resumes.getProposalAdoption("r", legacy.taskId)).thenReturn(new ResumeApi.ProposalAdoption("NOT_ADOPTED", "r", null, 0, null, null, false));
+        var result = chat.get(legacy.owner, legacy.id).result();
+        assertThat(result.status()).isEqualTo("BLOCKED");
+        assertThat(result.proposal().candidate()).isNull();
+        assertThat(result.proposal().conflicts()).singleElement().asString().contains("没有需要采纳");
+        assertThat(chat.accountProposal(legacy.taskId)).isEqualTo(result.proposal());
+
+        when(resumes.getProposalAdoption("r", legacy.taskId)).thenReturn(new ResumeApi.ProposalAdoption("UNAVAILABLE", "r", null, 0, null, null, false));
+        assertThat(chat.get(legacy.owner, legacy.id).result()).isEqualTo(legacy.result);
+        assertThatThrownBy(() -> chat.accountProposal(legacy.taskId)).isInstanceOfSatisfying(CopilotException.class,
+            error -> assertThat(error.code()).isEqualTo("ADOPTION_UNAVAILABLE"));
+        verifyNoInteractions(ai);
     }
     @Test void changedTargetIsRejectedBeforeSendingAnyMorePrivateText() {
         var s = start(); when(jobs.getTargetDetails("t")).thenReturn(new JobTargetDetails(new JobTarget("t", "2", "更新岗位", "RECRUITMENT", List.of("不同要求"), List.of()), "虚构公司", "", "", "", null));
