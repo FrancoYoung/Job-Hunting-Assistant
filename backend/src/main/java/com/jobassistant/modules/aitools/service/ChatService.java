@@ -23,6 +23,8 @@ import java.util.*;
 public class ChatService {
     @org.springframework.beans.factory.annotation.Autowired private AiToolsAccountAccess publication;
     private <T> T publish(String owner, java.util.function.Supplier<T> action) { return publication == null ? action.get() : publication.publish(owner, action); }
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.jobassistant.modules.aitools.repository.ResumeAdoptionQueue adoptionQueue;
     private final DeepSeekClient ai;
     private final FactCheckService checker;
     private final ObjectMapper mapper;
@@ -64,7 +66,7 @@ public class ChatService {
         var frozen = new ResumeSnapshot(base.resumeId(), base.versionId(), base.revision(), base.language(), base.targetId(), base.targetRevision(), base.profileRevision(), List.copyOf(base.sections()));
         var session = new Session(owner, source, frozen, new ProfileSnapshot(facts.profileId(), facts.revision(), List.copyOf(facts.facts())), retention());
         session.accountId = accountId;
-        session.allowAutonomousChanges = accountId != null && (input.allowAutonomousChanges() == null || Boolean.TRUE.equals(input.allowAutonomousChanges()));
+        session.allowAutonomousChanges = accountId != null && Boolean.TRUE.equals(input.allowAutonomousChanges());
         if (accountId != null) session.contact = resumes.getContact(base.resumeId(), base.versionId());
         String targetId = accountId == null ? input.targetId() : base.targetId();
         if (accountId != null && input.targetId() != null && !input.targetId().equals(base.targetId()))
@@ -133,7 +135,8 @@ public class ChatService {
         try {
             var receipt = resumes.getProposalAdoption(s.base.resumeId(), s.taskId);
             if (receipt != null) return receipt;
-        } catch (com.jobassistant.shared.error.ModuleApiException | ModuleNotReadyException ignored) {
+        } catch (com.jobassistant.shared.error.ModuleApiException | ModuleNotReadyException
+                | org.springframework.dao.DataAccessException | org.springframework.transaction.TransactionException ignored) {
             // A missing/deleted/unavailable D resource cannot establish whether this proposal was adopted.
         }
         return new ResumeApi.ProposalAdoption("UNAVAILABLE", s.base.resumeId(), null, 0, null, null, false);
@@ -407,7 +410,10 @@ public class ChatService {
             return publish(owner, () -> { synchronized (s) {
                 fresh(s);
                 s.result = new Result(completed == null ? "BLOCKED" : "READY", s.source, requirements, checks, proposal);
-                s.state = "ENDED"; s.leaseUntil = null; save(s); return view(s, null);
+                s.state = "ENDED"; s.leaseUntil = null;
+                if (completed != null && s.accountId != null && s.allowAutonomousChanges && adoptionQueue != null)
+                    adoptionQueue.enqueue(s.id, s.owner, s.base.resumeId(), s.taskId);
+                save(s); return view(s);
             }});
         } catch (CopilotException e) { recordFailure(s, "END_FAILED", e); throw e; }
         catch (ModuleNotReadyException e) {
@@ -511,7 +517,9 @@ public class ChatService {
     private Conversation view(Session s, ResumeApi.ProposalAdoption adoption) {
         return new Conversation(s.id, s.state, s.source, s.expires, s.base, List.copyOf(s.turns), s.taskId,
             resultForRead(s, adoption), s.errorCode, s.errorMessage, s.scoreOrigin, s.target, s.analysis, adoption,
-            s.assistantIntent, s.questions == null ? List.of() : List.copyOf(s.questions), s.allowAutonomousChanges);
+            s.assistantIntent, s.questions == null ? List.of() : List.copyOf(s.questions), s.allowAutonomousChanges,
+            adoptionQueue != null && s.allowAutonomousChanges && s.result != null && "READY".equals(s.result.status())
+                ? adoptionQueue.status(s.id, s.owner) : null);
     }
     private CopilotException stale() { return new CopilotException(409, "STALE_CONTEXT", "简历、经历或目标已更新。请在工作台刷新经历依据并保存，再开启新会话。"); }
     private void checkResumeAndFacts(Session s) {

@@ -44,10 +44,11 @@ public final class CopilotModels {
                          List<Check> checks, ChangeProposal proposal) { }
     public record Gap(String requirement, String status, List<String> factIds, String reason, String question) { }
     public record Analysis(List<Gap> gaps, String profileRevision) { }
+    public record AutoAdoption(String state, String message) { }
     public record Conversation(String id, String state, String source, Instant expiresAt,
                                ResumeSnapshot base, List<Turn> messages, String taskId,
                                Result result, String errorCode, String errorMessage, ScoreModels.Origin scoreOrigin,
                                com.jobassistant.modules.jobs.api.JobTargetDetails target, Analysis analysis,
                                com.jobassistant.modules.resume.api.ResumeApi.ProposalAdoption adoption,
-                               String assistantIntent, List<Question> questions, boolean allowAutonomousChanges) { }
+                               String assistantIntent, List<Question> questions, boolean allowAutonomousChanges, AutoAdoption autoAdoption) { }
 }
