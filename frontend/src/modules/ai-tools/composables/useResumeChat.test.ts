@@ -3,13 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CopilotConversation, CopilotInfo } from '../api/copilot'
 import type { createWorkspace } from './useWorkspace'
 const test = vi.hoisted(() => ({ route: null as unknown, workspace: null as unknown, epoch: null as unknown,
-  get: vi.fn(), send: vi.fn(), sync: vi.fn(), finish: vi.fn(), push: vi.fn() }))
+  get: vi.fn(), start: vi.fn(), resume: vi.fn(), send: vi.fn(), sync: vi.fn(), finish: vi.fn(), push: vi.fn() }))
 vi.mock('vue-router', () => ({ useRoute: () => test.route, useRouter: () => ({ replace: test.push, push: test.push }) }))
 vi.mock('@/modules/account', () => ({ useAccountSession: () => ({ epoch: test.epoch }), useJobJourney: () => ({ conversation: vi.fn() }) }))
-vi.mock('@/modules/resume', () => ({ getResume: vi.fn() }))
+vi.mock('@/modules/resume', () => ({ getResume: test.resume }))
 vi.mock('./useWorkspace', () => ({ useWorkspace: () => test.workspace }))
 vi.mock('../api/copilot', () => ({ getConversation: test.get, sendCopilotMessage: test.send, endCopilot: test.finish,
-  startCopilot: vi.fn(), analyzeExperiences: vi.fn(), deleteConversation: vi.fn(), syncCopilotAnswers: test.sync }))
+  startCopilot: test.start, analyzeExperiences: vi.fn(), deleteConversation: vi.fn(), syncCopilotAnswers: test.sync }))
 vi.mock('../api/stream', () => ({ streamCopilotMessage: (id: string, requestId: string, content: string) => test.send(id, requestId, content) }))
 import { composeQuestionAnswer, QUESTION_UNCERTAIN, toggleQuestionOptionValues, useResumeChat } from './useResumeChat'
 
@@ -228,4 +228,18 @@ describe('澄清卡片的长度与草稿', () => {
       fullAnswers.forEach(a=>expect(message).toContain(a))
     }
   })
+})
+
+it.each([true, false])('新建会话单独提交外部处理与自动采纳选择（自动采纳 %s）', async automatic => {
+  test.route = reactive({query: {resumeId: 'r1'}})
+  test.resume.mockResolvedValue({name: '简历', currentVersionId: 'v1', versions: [{id: 'v1'}]})
+  test.start.mockResolvedValue(conversation('c1', 'r1')); test.send.mockResolvedValue(conversation('c1','r1'))
+  const model = mount()
+  await vi.waitFor(() => expect(model.version.value?.id).toBe('v1'))
+  expect(model.autoSave.value).toBe(true)
+  model.autoSave.value=automatic; model.message.value='请润色'
+  await model.send(); expect(test.start).not.toHaveBeenCalled()
+  model.consent.value=true
+  await model.send()
+  expect(test.start).toHaveBeenCalledWith(expect.objectContaining({externalProcessingConsent:true,allowAutonomousChanges:automatic}))
 })

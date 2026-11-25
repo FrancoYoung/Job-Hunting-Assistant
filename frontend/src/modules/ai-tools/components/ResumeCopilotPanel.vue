@@ -18,7 +18,7 @@ const scoringRequests = ref(0), discussion = ref<HTMLElement | null>(null)
 const source = ref<'local' | 'module'>('module')
 const resumeId = ref(props.resumeId ?? (typeof route.query.resumeId === 'string' ? route.query.resumeId : '')), versionId = ref(props.versionId ?? (typeof route.query.versionId === 'string' ? route.query.versionId : ''))
 const title = ref('项目经历'), content = ref(''), facts = ref('')
-const confirmed = ref(false), consent = ref(false)
+const confirmed = ref(false), consent = ref(false), autoSave = ref(true)
 const storageKey = 'ai-tools.copilot.conversation'
 const account = useAccountSession()
 const journey = useJobJourney()
@@ -27,7 +27,7 @@ const resumes = ref<ResumeSummary[]>([]), targetId = ref(''), savedTargetId = re
 const chosenTarget = ref<JobTargetDetails | null>(null)
 const targetNeedsSave = computed(() => source.value === 'module' && targetId.value !== savedTargetId.value)
 watch(account.epoch, () => {
-  current.value = null; message.value = ''; content.value = ''; facts.value = ''; consent.value = false; confirmed.value = false
+  current.value = null; message.value = ''; content.value = ''; facts.value = ''; consent.value = false; confirmed.value = false; autoSave.value = true
   pendingMessage = null; error.value = ''; sessionStorage.removeItem(storageKey)
   history.value = []
   resumes.value = []; targetId.value = ''; savedTargetId.value = ''; chosenTarget.value = null
@@ -81,6 +81,7 @@ async function selectConversation(id: string) {
   })
 }
 function newConversation() {
+  consent.value = false; autoSave.value = true
   current.value = null; pendingMessage = null; message.value = ''; error.value = ''
   sessionStorage.removeItem(storageKey)
 }
@@ -97,7 +98,7 @@ function chooseTarget(value: JobTargetDetails | null) { chosenTarget.value = val
 async function start() {
   await run(async () => {
     if (targetNeedsSave.value) throw new Error('请先在简历工作台保存所选公司岗位，再开启优化。')
-    const input: CopilotStart = { localConfirmed: confirmed.value, externalProcessingConsent: consent.value, allowAutonomousChanges: source.value === 'module', ...(targetId.value ? { targetId: targetId.value } : {}) }
+    const input: CopilotStart = { localConfirmed: confirmed.value, externalProcessingConsent: consent.value, allowAutonomousChanges: source.value === 'module' && autoSave.value, ...(targetId.value ? { targetId: targetId.value } : {}) }
     if (source.value === 'module') { input.resumeId = resumeId.value.trim(); input.versionId = versionId.value.trim() }
     else {
       const rows = facts.value.split('\n').map(value => value.trim()).filter(Boolean)
@@ -191,7 +192,7 @@ function download() {
         <details><summary>查看填写示例</summary><button type="button" class="secondary" :disabled="busy" @click="example">填入虚构示例（需自行替换）</button></details>
       </template>
       <template v-else>
-        <p class="muted">从账号读取已保存简历和确认经历；通过事实核对的修改会自动保存为新版本，原版本保留。</p>
+        <p class="muted">从账号读取所选简历和确认经历。</p>
         <label v-if="!props.resumeId">选择简历<select v-model="resumeId" :disabled="busy" @change="chooseResume"><option value="">请选择一份简历</option><option v-for="item in resumes" :key="item.id" :value="item.id">{{ item.name }}</option></select></label>
         <p v-if="!props.resumeId && !resumes.length" class="muted">还没有已保存简历。<RouterLink to="/resumes?new=1">从经历库创建 →</RouterLink></p>
       </template>
@@ -199,6 +200,8 @@ function download() {
       <p v-if="targetNeedsSave" class="notice">所选目标与当前简历不同。<RouterLink :to="{ path: '/resumes/editor', query: { id: resumeId, targetId } }">先在工作台保存此目标 →</RouterLink></p>
       <p v-else-if="!targetId" class="muted">未指定目标时可进行通用润色；定向经历分析需要选择具体岗位或核对后的 JD。</p>
       <label class="check"><input v-model="consent" type="checkbox" :disabled="busy">允许将本轮简历、事实资料和消息发送至 DeepSeek 处理</label>
+      <label v-if="source === 'module'" class="check"><input v-model="autoSave" type="checkbox" :disabled="busy">允许自动采纳通过核对的修改，保存为新版本</label>
+      <p v-if="source === 'module' && !autoSave" class="muted">本轮生成候选后，由你逐项选择并确认保存。</p>
       <button class="primary" :disabled="busy || !consent || targetNeedsSave || (source === 'local' ? !confirmed : !resumeId)" @click="start">{{ busy ? '正在开启…' : '开启定向优化' }}</button>
     </div>
     <template v-else>

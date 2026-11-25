@@ -20,7 +20,7 @@ export function composeQuestionAnswer(selected: string[], customAnswer: string |
 export function useResumeChat() {
   const workspace = useWorkspace(), account = useAccountSession(), journey = useJobJourney(), route = useRoute(), router = useRouter()
   const current = ref<CopilotConversation | null>(null), version = ref<ResumeVersion | null>(null), resumeName = ref('')
-  const message = ref(''), consent = ref(false), factSyncConsent = ref(true), loading = ref(false), busy = ref(false), extraBusy = ref(false), error = ref(''), details = ref(false)
+  const message = ref(''), consent = ref(false), autoSave = ref(true), factSyncConsent = ref(true), loading = ref(false), busy = ref(false), extraBusy = ref(false), error = ref(''), details = ref(false)
   const transcript = ref<HTMLElement>(), deleteConfirm = ref(false)
   const streamingText = ref(''), streamActive = ref(false), agentSteps = ref<{ step: string; message: string }[]>([]), questionAnswers = ref<Record<string, string>>({}), questionSelections = ref<Record<string, string[]>>({})
   let streamAbort: AbortController | null = null
@@ -51,7 +51,7 @@ export function useResumeChat() {
     streamAbort?.abort(); streamAbort = null
     keepDraft()
     const run = ++serial, epoch = account.epoch.value; lastEpoch = epoch; lastScope = scope.value
-    message.value = workspace.drafts.get(scope.value) || ''; consent.value = false; factSyncConsent.value = true; current.value = null; version.value = null; resumeName.value = ''
+    message.value = workspace.drafts.get(scope.value) || ''; consent.value = false; autoSave.value = true; factSyncConsent.value = true; current.value = null; version.value = null; resumeName.value = ''
     loading.value = true; busy.value = false; extraBusy.value = false; error.value = ''; deleteConfirm.value = false
     streamingText.value = ''; streamActive.value = false; agentSteps.value = []; questionAnswers.value = {}; questionSelections.value = {}
     try {
@@ -85,7 +85,7 @@ export function useResumeChat() {
     try {
       if (!conversation) {
         if (!base || !consent.value) return
-        conversation = await startCopilot({ resumeId: resumeId.value, versionId: base.id, externalProcessingConsent: true, localConfirmed: false, allowAutonomousChanges: true })
+        conversation = await startCopilot({ resumeId: resumeId.value, versionId: base.id, externalProcessingConsent: consent.value, localConfirmed: false, allowAutonomousChanges: autoSave.value })
         created = true
         workspace.drafts.set(`conversation:${conversation.id}`, text)
         if (!valid(run, epoch)) return
@@ -227,6 +227,6 @@ export function useResumeChat() {
     } finally { if (valid(run, epoch)) busy.value = false }
   }
   onUnmounted(() => { keepDraft(); alive = false; serial++; streamAbort?.abort() })
-  return { workspace, current, version, resumeId, selected, resumeName, message, consent, loading, busy, locked, canSend, error, details, extraBusy, transcript, deleteConfirm, send, act, supplement, acceptSuggestion, load,
+  return { workspace, current, version, resumeId, selected, resumeName, message, consent, autoSave, loading, busy, locked, canSend, error, details, extraBusy, transcript, deleteConfirm, send, act, supplement, acceptSuggestion, load,
     streamingText, streamActive, agentSteps, questionAnswers, questionSelections, canSyncFacts, factSyncConsent, pendingAnswers, cardAnswer, toggleQuestionOption, chooseQuestionUncertain, clearQuestionUncertain, submitAnswers, stop: () => streamAbort?.abort() }
 }
