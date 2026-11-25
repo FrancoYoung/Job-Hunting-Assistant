@@ -27,6 +27,7 @@ export interface CopilotConversation {
   scoreOrigin?: { scoreId: string; suggestionId: string; sectionId: string; dimension: string; target: import('@/modules/jobs').JobTarget | null } | null
   adoption?: { status: 'ADOPTED' | 'NOT_ADOPTED' | 'UNAVAILABLE'; resumeId: string; versionId: string | null;
     versionNumber: number; label: string | null; savedAt: string | null; currentVersion: boolean } | null
+  autoAdoption?: { state: 'PENDING' | 'RUNNING' | 'FAILED' | 'DONE'; message: string | null } | null
   assistantIntent?: 'DISCUSS' | 'CLARIFY' | 'EDIT'
   questions?: { id: string; prompt: string; options: string[]; kind?: 'FACT' | 'PREFERENCE' | null }[]
   allowAutonomousChanges?: boolean
@@ -39,7 +40,8 @@ export async function mutate<T>(path: string, body?: unknown, method = 'POST'): 
     ...(body === undefined ? {} : { body: JSON.stringify(body) }) })
 }
 export const startCopilot = (input: CopilotStart) => mutate<CopilotConversation>('/conversations', input)
-export const getConversation = (id: string) => request<CopilotConversation>(`${root}/conversations/${encodeURIComponent(id)}`)
+export const getConversation = (id: string, signal?: AbortSignal) =>
+  request<CopilotConversation>(`${root}/conversations/${encodeURIComponent(id)}`, signal ? { signal } : undefined)
 export const listConversations = () => request<ConversationSummary[]>(`${root}/conversations`)
 export const sendCopilotMessage = (id: string, requestId: string, content: string) =>
   mutate<CopilotConversation>(`/conversations/${encodeURIComponent(id)}/messages`, { requestId, content })

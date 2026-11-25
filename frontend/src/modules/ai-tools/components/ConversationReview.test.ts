@@ -1,0 +1,101 @@
+// @vitest-environment vue-renderer
+import { h, nextTick, ref, shallowRef } from 'vue'
+import { afterEach, expect, it, vi } from 'vitest'
+import { ApiError } from '@/shared/api/http'
+import { confirmResume, getResume, type ResumeView } from '@/modules/resume'
+import { getConversation, type CopilotConversation } from '../api/copilot'
+import ConversationReview from './ConversationReview.vue'
+import { node, renderer, renderedText, type TestNode } from './vueTestRenderer'
+
+const epoch = ref(1)
+vi.mock('@/modules/account', () => ({ useAccountSession: () => ({ epoch }) }))
+vi.mock('@/modules/resume', () => ({ confirmResume: vi.fn(), getResume: vi.fn(), getResumePdf: vi.fn() }))
+vi.mock('../api/copilot', () => ({ getConversation: vi.fn() }))
+vi.mock('vue-router', () => ({ RouterLink: { props: ['to'], template: '<a><slot /></a>' } }))
+
+function conversation(): CopilotConversation {
+  const base = { resumeId: 'r', versionId: 'v1', revision: 'rev', language: 'zh-CN' as const, targetId: '', targetRevision: '', profileRevision: 'p',
+    sections: ['a', 'b'].map(id => ({ sectionId: id, title: id, content: '之前', factIds: ['f'] })) }
+  return { id: 'c', source: 'MODULE_SNAPSHOT', state: 'ENDED', expiresAt: '', base, messages: [], taskId: 't', errorCode: null, errorMessage: null,
+    adoption: { status: 'NOT_ADOPTED', resumeId: 'r', versionId: null, versionNumber: 0, label: null, savedAt: null, currentVersion: false },
+    result: { status: 'READY', requirements: [], source: 'MODULE_SNAPSHOT', checks: [], proposal: { taskId: 't', baseRevision: 'rev', baseVersionId: 'v1',
+      candidate: { ...base, sections: base.sections.map(s => ({...s, content: '修改后'})) }, changes: [], conflicts: [] } } }
+}
+function elements(root: TestNode, type: string): TestNode[] {
+  return [...(root.type === type ? [root] : []), ...root.children.flatMap(c => elements(c, type))]
+}
+let stop: (() => void) | undefined
+afterEach(() => { stop?.(); stop = undefined; vi.useRealTimers(); vi.resetAllMocks() })
+function mount(value = conversation()) {
+  const current = shallowRef(value), root = node()
+  const app = renderer.createApp({ setup: () => () => h(ConversationReview, {
+    conversation: current.value, onUpdate: (v: CopilotConversation) => { current.value = v },
+  }) })
+  app.mount(root); stop = () => app.unmount()
+  const boxes = () => elements(root, 'input')
+  const submit = () => elements(root, 'button').find(b => /采纳|保存/.test(renderedText(b)))
+  return { current, root, boxes, submit }
+}
+function click(button: TestNode | undefined) { expect(button).toBeDefined(); (button!.props.onClick as () => void)() }
+function uncheck(box: TestNode) { box.checked = false; box.listeners.change!() }
+
+it('同一候选刷新保留用户选择，有未完成请求时不会重复确认', async () => {
+  const view = conversation()
+  vi.mocked(getConversation).mockResolvedValue(view)
+  vi.mocked(getResume).mockResolvedValue({revision: 7} as ResumeView)
+  let reject!: (e: Error) => void
+  vi.mocked(confirmResume).mockImplementation(() => new Promise((_, fail) => { reject = fail }))
+  const ui = mount(view)
+  uncheck(ui.boxes()[1]!); await nextTick()
+  ui.current.value = structuredClone(view); await nextTick()
+  expect(ui.boxes().map(x=>x.checked)).toEqual([true, false])
+  click(ui.submit()); await vi.waitFor(() => expect(confirmResume).toHaveBeenCalledTimes(1))
+  ui.current.value = structuredClone(view); await nextTick()
+  expect(ui.boxes().every(x=>x.props.disabled)).toBe(true)
+  click(ui.submit()); expect(confirmResume).toHaveBeenCalledTimes(1)
+  reject(new ApiError(422,'RESUME_FACT_CHECK_FAILED','复核未通过'))
+  await vi.waitFor(() => expect(ui.boxes().every(x=>!x.props.disabled)).toBe(true))
+  expect(ui.boxes().map(x=>x.checked)).toEqual([true, false])
+})
+
+it.each([new ApiError(409,'RESUME_CONFIRMING','处理中'),new ApiError(0,'NETWORK_ERROR','断网')])('结果未确认时重试沿用冻结的修订和选择', async error => {
+  const view = conversation(), ui=mount(view)
+  vi.mocked(getConversation).mockResolvedValue(view)
+  vi.mocked(getResume).mockResolvedValueOnce({revision: 7} as ResumeView)
+  vi.mocked(confirmResume).mockRejectedValue(error)
+  click(ui.submit()); await vi.waitFor(() => expect(renderedText(ui.root)).toContain('重试本次确认保存'))
+  expect(ui.boxes().every(x=>x.props.disabled)).toBe(true)
+  click(ui.submit()); await vi.waitFor(() => expect(confirmResume).toHaveBeenCalledTimes(2))
+  expect(vi.mocked(confirmResume).mock.calls[0]).toEqual(['r',7,'t',['a','b']])
+  expect(vi.mocked(confirmResume).mock.calls[1]).toEqual(vi.mocked(confirmResume).mock.calls[0])
+  expect(getResume).toHaveBeenCalledTimes(1)
+})
+
+it('服务端采纳运行时仅轮询，卸载后结束轮询，旧会话不会触发自动确认', async () => {
+  vi.useFakeTimers()
+  const view = {...conversation(), allowAutonomousChanges: true}
+  const ui=mount(view)
+  expect(confirmResume).not.toHaveBeenCalled()
+  ui.current.value = {...view,autoAdoption:{state:'RUNNING',message:null}}
+  vi.mocked(getConversation).mockResolvedValue(ui.current.value)
+  await nextTick()
+  expect(ui.submit()).toBeUndefined()
+  await vi.advanceTimersByTimeAsync(1200)
+  expect(getConversation).toHaveBeenCalledTimes(1)
+  const signal=vi.mocked(getConversation).mock.calls[0]![1]!
+  epoch.value += 1;await nextTick()
+  expect(signal.aborted).toBe(true)
+  await vi.advanceTimersByTimeAsync(2500)
+  stop?.();stop=undefined
+  await vi.advanceTimersByTimeAsync(6000)
+  expect(getConversation).toHaveBeenCalledTimes(1); expect(confirmResume).not.toHaveBeenCalled()
+})
+
+it('采纳结果不可查询时只读；明确自动失败后能手动选择', async () => {
+  const base=conversation()
+  const ui=mount({...base,adoption:{...base.adoption!,status:'UNAVAILABLE'},autoAdoption:{state:'FAILED',message:'无法发布'}})
+  expect(renderedText(ui.root)).toContain('暂时无法确认采纳状态');expect(ui.submit()).toBeUndefined()
+  expect(ui.boxes().every(x=>x.props.disabled)).toBe(true)
+  ui.current.value={...base,autoAdoption:{state:'FAILED',message:'复核未通过'}};await nextTick()
+  expect(renderedText(ui.root)).toContain('复核未通过');expect(ui.submit()).toBeDefined();expect(confirmResume).not.toHaveBeenCalled()
+})
