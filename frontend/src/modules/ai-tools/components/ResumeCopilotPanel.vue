@@ -37,6 +37,9 @@ const processing = computed(() => busy.value || scoringRequests.value > 0 || ['C
 const canSend = computed(() => current.value?.state === 'OPEN' && !processing.value)
 const result = computed(() => current.value?.result)
 const adopted = computed(() => current.value?.adoption?.status === 'ADOPTED')
+const autoProcessing = computed(() => current.value?.adoption?.status === 'NOT_ADOPTED' &&
+  ['PENDING', 'RUNNING', 'DONE'].includes(current.value.autoAdoption?.state || ''))
+const manualReview = computed(() => current.value?.adoption?.status === 'NOT_ADOPTED' && !autoProcessing.value)
 const statusLabel = computed(() => ({ OPEN: '讨论中', CHATTING: '正在回复', ENDING: '正在提取需求与校验', END_FAILED: '生成失败，可重试', ENDED: '建议已生成' })[current.value?.state ?? 'OPEN'])
 async function run(action: () => Promise<void>) {
   busy.value = true; error.value = ''
@@ -130,7 +133,6 @@ async function end() {
   await run(async () => {
     current.value = await endCopilot(current.value!.id)
     if (current.value.source === 'MODULE_SNAPSHOT') current.value = await getConversation(current.value.id)
-    if (current.value.result) emit('proposal', current.value.result)
     history.value = await listConversations()
   })
 }
@@ -139,7 +141,10 @@ function supplement(requirement: string, factIds: string[]) {
   message.value = `针对岗位要求“${requirement}”，请从已确认经历 ${factIds.join('、')} 中补入当前简历遗漏的真实经历，保留单位和日期，不添加未经证实的技能或成果。`
   void nextTick(() => discussion.value?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
 }
-watch(() => current.value, value => { if (value?.result && value.adoption?.status !== 'ADOPTED') emit('proposal', value.result) })
+watch(() => (manualReview.value || current.value?.source === 'LOCAL_USER_SUPPLIED')
+  ? current.value?.result?.proposal.taskId : null, taskId => {
+  if (taskId && current.value?.result) emit('proposal', current.value.result)
+})
 async function clear() {
   if (!current.value) return
   await run(async () => {
@@ -227,9 +232,9 @@ function download() {
         <ul v-if="result.proposal.conflicts.length" class="error"><li v-for="item in result.proposal.conflicts" :key="item">{{ item }}</li></ul>
         <div v-if="result.proposal.candidate" class="comparisons"><article v-for="section in result.proposal.candidate.sections" :key="section.sectionId"><h4>{{ section.title }}</h4><div class="comparison"><div><strong>修改前</strong><p class="text">{{ current.base.sections.find(item => item.sectionId === section.sectionId)?.content }}</p></div><div><strong>候选内容</strong><p class="text">{{ section.content }}</p></div></div></article></div>
         <p v-if="adopted" class="notice" role="status">已采纳所选修改并保存为正式简历 · 版本 {{ current.adoption!.versionNumber }}（{{ current.adoption!.label }}）。{{ current.adoption!.currentVersion ? '这是当前版本。' : '此采纳记录已保留在历史版本中。' }}<RouterLink :to="{ path: '/resumes/versions', query: { id: current.base.resumeId } }">查看已保存版本 →</RouterLink></p>
-        <RouterLink v-else-if="result.status === 'READY' && current.source === 'MODULE_SNAPSHOT' && current.adoption?.status === 'NOT_ADOPTED' && !props.resumeId" :to="{ path: '/resumes/editor', query: { id: current.base.resumeId, conversationId: current.id } }">前往工作台审核并保存 →</RouterLink>
+        <RouterLink v-else-if="result.status === 'READY' && current.source === 'MODULE_SNAPSHOT' && manualReview && !props.resumeId" :to="{ path: '/resumes/editor', query: { id: current.base.resumeId, conversationId: current.id } }">前往工作台审核并保存 →</RouterLink>
         <button v-if="result.status === 'READY' && current.source === 'LOCAL_USER_SUPPLIED'" class="secondary" @click="download">下载手动资料候选 JSON</button>
-        <p class="muted">任务 {{ result.proposal.taskId }} · 基准版本 {{ result.proposal.baseVersionId }}。<template v-if="current.source === 'LOCAL_USER_SUPPLIED' || current.adoption?.status === 'NOT_ADOPTED'">尚未保存为正式简历。</template><template v-else-if="!adopted">暂时无法确认采纳状态，请刷新状态或前往工作台查看。</template>一致性校验不能证明现实经历真实发生。</p>
+        <p class="muted">任务 {{ result.proposal.taskId }} · 基准版本 {{ result.proposal.baseVersionId }}。<template v-if="autoProcessing">正在确认服务器上的采纳结果。</template><template v-else-if="current.source === 'LOCAL_USER_SUPPLIED' || manualReview">尚未保存为正式简历。</template><template v-else-if="!adopted">暂时无法确认采纳状态，请刷新状态或前往工作台查看。</template>一致性校验不能证明现实经历真实发生。</p>
         <button v-if="current.source === 'MODULE_SNAPSHOT'" class="secondary" :disabled="processing" @click="refreshAdoption">刷新采纳状态</button>
       </section>
     </template>
