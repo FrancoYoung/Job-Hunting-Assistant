@@ -19,6 +19,10 @@ import java.util.function.Consumer;
 @Component
 public class DeepSeekClient {
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(DeepSeekClient.class);
+    // Thousands of token-sized SSE frames may repeat provider metadata for a short JSON response.
+    private static final int MAX_STREAM_CHARS = 8 * 1024 * 1024;
+    private static final int MAX_LINE_CHARS = 65_536 + 2; // Includes a possible CRLF.
+    private static final int MAX_JSON_CHARS = 64_000;
     private static final ScheduledExecutorService DEADLINES = Executors.newSingleThreadScheduledExecutor(r -> { var t = new Thread(r, "deepseek-deadlines"); t.setDaemon(true); return t; });
     private final ObjectMapper mapper;
     private final String key;
@@ -80,9 +84,9 @@ public class DeepSeekClient {
                 if (!response.headers().firstValue("content-type").orElse("").contains("text/event-stream")) throw invalid();
                 deadline = DEADLINES.schedule(() -> { timedOut.set(true); try { body.close(); } catch (IOException ignored) { } }, expiresAt - System.nanoTime(), TimeUnit.NANOSECONDS);
                 var reader = new BufferedReader(new InputStreamReader(body, StandardCharsets.UTF_8));
-                boolean stopped = false, done = false; int total = 0;
-                for (String line; (line = boundedLine(reader)) != null;) {
-                    total += line.length(); if (total > 512_000) throw invalid();
+                boolean stopped = false, done = false; int streamChars = 0;
+                for (String line; (line = boundedLine(reader, MAX_STREAM_CHARS - streamChars)) != null;) {
+                    streamChars += line.length();
                     if (!line.startsWith("data:")) continue;
                     String data = line.substring(5).strip(); if (data.isEmpty()) continue;
                     if (data.equals("[DONE]")) { done = true; break; }
@@ -90,10 +94,12 @@ public class DeepSeekClient {
                     var choice = chunk.path("choices").path(0);
                     var content = choice.path("delta").path("content");
                     if (content.isString()) {
-                        json.append(content.asText()); if (json.length() > 64000) throw invalid();
+                        String part = content.asText();
+                        if (json.length() + part.length() > MAX_JSON_CHARS) throw invalid();
+                        json.append(part);
                         String delta = "";
                         if (!decoderFailed) {
-                            try { delta = decoder.append(content.asText()); }
+                            try { delta = decoder.append(part); }
                             catch (CopilotException ignored) { decoderFailed = true; }
                         }
                         if (!delta.isEmpty()) replyDelta.accept(delta);
@@ -127,10 +133,15 @@ public class DeepSeekClient {
         } catch (RuntimeException e) { throw invalid(); }
         finally { if (deadline != null) deadline.cancel(false); }
     }
-    private static String boundedLine(Reader reader) throws IOException {
-        var line = new StringBuilder(); int c;
-        while ((c = reader.read()) != -1) { if (c == '\n') break; if (c != '\r') line.append((char)c); if (line.length() > 65536) throw invalid(); }
-        return c == -1 && line.isEmpty() ? null : line.toString();
+    private static String boundedLine(Reader reader, int remainingChars) throws IOException {
+        var line = new StringBuilder();
+        int limit = Math.min(MAX_LINE_CHARS, remainingChars);
+        for (int c; (c = reader.read()) != -1;) {
+            if (line.length() >= limit) throw invalid();
+            line.append((char)c);
+            if (c == '\n') break;
+        }
+        return line.isEmpty() ? null : line.toString();
     }
     public JsonNode complete(List<Map<String, String>> messages) {
         if (!configured()) throw new CopilotException(503, "AI_NOT_CONFIGURED", "尚未配置 DeepSeek API 密钥，请在服务端配置后重试。");

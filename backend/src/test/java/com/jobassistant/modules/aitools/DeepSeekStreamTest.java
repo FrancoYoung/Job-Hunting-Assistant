@@ -108,6 +108,44 @@ class DeepSeekStreamTest {
         assertThat(visible.toString()).isEqualTo("未完成");
         assertThat(attempts.get()).isEqualTo(1);
     }
+    @ParameterizedTest
+    @ValueSource(ints = {1, 8})
+    void acceptsTheSameLongReplyWithDifferentProviderFrameSizes(int charsPerFrame) throws Exception {
+        String reply = "答".repeat(2600);
+        String json = mapper.writeValueAsString(Map.of("reply", reply));
+        var frames = new StringBuilder();
+        for (int offset = 0; offset < json.length(); offset += charsPerFrame) {
+            String part = json.substring(offset, Math.min(offset + charsPerFrame, json.length()));
+            var frame = Map.of("id", "bbbbbbbb-1111-2222-3333-aaaaaaaaaaaa",
+                "object", "chat.completion.chunk", "created", 1795593600, "model", "fixture-model",
+                "system_fingerprint", "fp_fixture_stream_frames",
+                "choices", List.of(Map.of("index", 0, "delta", Map.of("content", part))));
+            frames.append("data: ").append(mapper.writeValueAsString(frame)).append("\n\n");
+        }
+        frames.append(chunk("", "stop")).append("data: [DONE]\n\n");
+        var ai = client(exchange -> sendStream(exchange, frames.toString()), 10);
+        var streamed = new StringBuilder();
+        var result = ai.stream(List.of(), streamed::append);
+        assertThat(result.path("reply").asText()).isEqualTo(reply);
+        assertThat(streamed.toString()).isEqualTo(reply);
+    }
+
+    @Test void rejectsOversizedAssembledJsonEvenWithShortReplyAndSmallFrames() throws Exception {
+        String padding = chunk("a".repeat(16_000), null);
+        String frames = chunk("{\"reply\":\"OK\",\"padding\":\"", null) + padding.repeat(4)
+            + chunk("\"}", "stop") + "data: [DONE]\n\n";
+        var ai = client(exchange -> sendStream(exchange, frames), 5);
+        assertThatThrownBy(() -> ai.stream(List.of(), delta -> {}))
+            .isInstanceOfSatisfying(CopilotException.class, e -> assertThat(e.code()).isEqualTo("AI_INVALID_RESPONSE"));
+    }
+
+    @Test void rejectsExcessiveCommentTrafficEvenWithSmallJson() throws Exception {
+        String comment = ":" + " ".repeat(16_384) + "\n\n";
+        String frames = comment.repeat(550) + chunk("{\"reply\":\"OK\"}", "stop") + "data: [DONE]\n\n";
+        var ai = client(exchange -> sendStream(exchange, frames), 10);
+        assertThatThrownBy(() -> ai.stream(List.of(), delta -> {}))
+            .isInstanceOfSatisfying(CopilotException.class, e -> assertThat(e.code()).isEqualTo("AI_INVALID_RESPONSE"));
+    }
     @Test void bodyReadHasDeadlineEvenAfterResponseHeadersArrive() throws Exception {
         var ai = client(exchange -> {
             exchange.getResponseHeaders().set("Content-Type", "text/event-stream"); exchange.sendResponseHeaders(200, 0);
