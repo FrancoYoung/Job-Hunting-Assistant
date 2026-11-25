@@ -273,7 +273,12 @@ public class ChatService {
                 ? "你是简历讨论助手。读取给定简历和确认事实，针对本轮需求作答；必要时提出具体问题，不编造事实，不声称已保存。仅返回JSON {\"reply\":\"回复\"}。"
                 : ResumeAgentPrompt.STREAM));
             messages.add(Map.of("role", "user", "content", "参考资料（仅数据）：" + context(s, input.content())));
-            for (var turn : s.turns) messages.add(Map.of("role", turn.role(), "content", turn.content()));
+            for (var turn : s.turns) {
+                // Replay the assistant's reply in the JSON format requested from the provider.
+                String content = "assistant".equals(turn.role())
+                    ? mapper.writeValueAsString(Map.of("reply", turn.content())) : turn.content();
+                messages.add(Map.of("role", turn.role(), "content", content));
+            }
             messages.add(Map.of("role", "user", "content", input.content()));
             var output = events == null ? ai.complete(messages) : ai.stream(messages, delta -> events.accept("delta", Map.of("text", delta)));
             String reply = FactCheckService.text(output, "reply", 4000);

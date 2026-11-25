@@ -18,6 +18,7 @@ import java.util.function.Consumer;
 /** No SDK or public dependency changes. Never expose provider response bodies or API keys. */
 @Component
 public class DeepSeekClient {
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(DeepSeekClient.class);
     private static final ScheduledExecutorService DEADLINES = Executors.newSingleThreadScheduledExecutor(r -> { var t = new Thread(r, "deepseek-deadlines"); t.setDaemon(true); return t; });
     private final ObjectMapper mapper;
     private final String key;
@@ -45,18 +46,31 @@ public class DeepSeekClient {
     /** Real provider SSE, with a total deadline including body reads; no artificial typewriter effect. */
     public JsonNode stream(List<Map<String, String>> messages, Consumer<String> replyDelta) {
         if (!configured()) throw new CopilotException(503, "AI_NOT_CONFIGURED", "尚未配置 DeepSeek API 密钥，请在项目本地 .env 中设置 DEEPSEEK_API_KEY 并重启后端。");
+        long expiresAt = System.nanoTime() + timeout.toNanos();
+        for (int attempt = 1; attempt <= 2; attempt++) {
+            var output = streamOnce(messages, replyDelta, expiresAt, attempt);
+            if (output != null) return output;
+        }
+        throw new CopilotException(502, "AI_EMPTY_RESPONSE", "DeepSeek 连续两次返回空白回复，本轮对话未保存，请重新发送。");
+    }
+
+    // Only a normally terminated stream with a wholly blank payload returns null.
+    // Such a stream never emits a reply delta, so it can be safely retried.
+    private JsonNode streamOnce(List<Map<String, String>> messages, Consumer<String> replyDelta, long expiresAt, int attempt) {
         var timedOut = new AtomicBoolean();
         var decoder = new ReplyJsonStream(); var json = new StringBuilder(); boolean decoderFailed = false;
-        long started = System.nanoTime(); ScheduledFuture<?> deadline = null;
+        ScheduledFuture<?> deadline = null;
         try {
-            var request = HttpRequest.newBuilder(endpoint).timeout(timeout).header("Authorization", "Bearer " + key)
+            long remaining = expiresAt - System.nanoTime();
+            if (remaining <= 0) throw new HttpTimeoutException("Provider timeout");
+            var request = HttpRequest.newBuilder(endpoint).timeout(Duration.ofNanos(remaining)).header("Authorization", "Bearer " + key)
                 .header("Content-Type", "application/json").header("Accept", "text/event-stream")
                 .POST(HttpRequest.BodyPublishers.ofString(mapper.writeValueAsString(Map.of("model", model, "messages", messages,
                     "stream", true, "thinking", Map.of("type", "disabled"), "max_tokens", 6000,
                     "response_format", Map.of("type", "json_object"))))).build();
             var pending = http.sendAsync(request, HttpResponse.BodyHandlers.ofInputStream());
             HttpResponse<InputStream> response;
-            try { response = pending.get(timeout.toMillis(), TimeUnit.MILLISECONDS); }
+            try { response = pending.get(expiresAt - System.nanoTime(), TimeUnit.NANOSECONDS); }
             catch (TimeoutException e) { pending.cancel(true); throw new HttpTimeoutException("Provider timeout"); }
             try (var body = response.body()) {
                 int status = response.statusCode();
@@ -64,8 +78,7 @@ public class DeepSeekClient {
                 if (status == 429) throw new CopilotException(503, "AI_RATE_LIMITED", "DeepSeek 请求受限，请稍后重试。");
                 if (status != 200) throw new CopilotException(502, "AI_UPSTREAM_FAILED", "DeepSeek 暂时无法完成请求，请稍后重试。");
                 if (!response.headers().firstValue("content-type").orElse("").contains("text/event-stream")) throw invalid();
-                long remaining = Math.max(1, timeout.toMillis() - TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started));
-                deadline = DEADLINES.schedule(() -> { timedOut.set(true); try { body.close(); } catch (IOException ignored) { } }, remaining, TimeUnit.MILLISECONDS);
+                deadline = DEADLINES.schedule(() -> { timedOut.set(true); try { body.close(); } catch (IOException ignored) { } }, expiresAt - System.nanoTime(), TimeUnit.NANOSECONDS);
                 var reader = new BufferedReader(new InputStreamReader(body, StandardCharsets.UTF_8));
                 boolean stopped = false, done = false; int total = 0;
                 for (String line; (line = boundedLine(reader)) != null;) {
@@ -90,9 +103,15 @@ public class DeepSeekClient {
                     }
                 }
                 if (timedOut.get()) throw new HttpTimeoutException("Body timeout");
-                var output = mapper.readTree(json.toString());
+                if (!stopped || !done) throw invalid();
+                String payload = json.toString();
+                if (payload.isBlank()) {
+                    log.warn("DeepSeek returned blank stream content: attempt={}, finish=stop, done=true, contentChars={}", attempt, payload.length());
+                    return null;
+                }
+                var output = mapper.readTree(payload);
                 String reply = output == null ? "" : output.path("reply").asText("");
-                if (!stopped || !done || output == null || !output.isObject() || !output.path("reply").isString()
+                if (output == null || !output.isObject() || !output.path("reply").isString()
                     || reply.isBlank() || reply.length() > 4000) throw invalid();
                 // The complete JSON is authoritative. The incremental extractor is only for live display;
                 // a provider may split a valid escape or field sequence across chunks in ways it cannot decode.
@@ -148,5 +167,5 @@ public class DeepSeekClient {
         catch (CopilotException e) { throw e; }
         catch (RuntimeException e) { throw invalid(); }
     }
-    public static CopilotException invalid() { return new CopilotException(502, "AI_INVALID_RESPONSE", "AI 返回的结构无效或不完整，未生成通过候选，请重试。"); }
+    public static CopilotException invalid() { return new CopilotException(502, "AI_INVALID_RESPONSE", "AI 返回的内容格式无效或不完整，请重试。"); }
 }

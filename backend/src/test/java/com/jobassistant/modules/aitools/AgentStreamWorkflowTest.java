@@ -61,6 +61,25 @@ class AgentStreamWorkflowTest {
         assertThat(clarified.result()).isNull();
         assertThat(chat.finish("alice", session.id()).result().status()).isEqualTo("READY");
     }
+    @Test void replaysAssistantHistoryAsJsonAndKeepsTheSavedConversationReadable() {
+        var session = chat.start("alice", input());
+        String reply = "请说明\n你在“验收”中的职责。";
+        stream(mapper.writeValueAsString(Map.of("reply", reply)));
+        var first = chat.streamMessage("alice", session.id(), new Message("first", "补充课程项目"), (event, data) -> {});
+        assertThat(first.messages().getLast().content()).isEqualTo(reply);
+
+        doAnswer(call -> {
+            List<Map<String, String>> messages = call.getArgument(0);
+            assertThat(messages.get(messages.size() - 3)).isEqualTo(Map.of("role", "user", "content", "补充课程项目"));
+            var history = messages.get(messages.size() - 2);
+            assertThat(history.get("role")).isEqualTo("assistant");
+            assertThat(mapper.readTree(history.get("content")).path("reply").asText()).isEqualTo(reply);
+            assertThat(messages.getLast()).isEqualTo(Map.of("role", "user", "content", "编写接口验收清单"));
+            return mapper.readTree("{\"reply\":\"收到。\"}");
+        }).when(ai).stream(anyList(), any());
+        var next = chat.streamMessage("alice", session.id(), new Message("next", "编写接口验收清单"), (event, data) -> {});
+        assertThat(next.messages()).hasSize(4);
+    }
     @Test void malformedOptionalEnvelopeKeepsSafeReplyInsteadOfDiscardingTheTurn() {
         stream("{\"reply\":\"我先基于现有资料说明。\",\"intent\":\"UNKNOWN\",\"questions\":\"not-an-array\"}");
         var session = chat.start("alice", input());
