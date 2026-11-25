@@ -173,7 +173,7 @@ class CompanyExperienceTest {
     }
     private Session legacyReady(List<ResumeSnapshot.Section> edited) {
         var session = new Session("USER:alice", "MODULE_SNAPSHOT", base, facts, Duration.ofDays(1));
-        session.accountId = "alice"; session.taskId = UUID.randomUUID().toString(); session.state = "ENDED";
+        session.allowAutonomousChanges = true; session.accountId = "alice"; session.taskId = UUID.randomUUID().toString(); session.state = "ENDED";
         var sections = new ArrayList<>(base.sections());
         for (var section : edited) {
             sections.removeIf(old -> old.sectionId().equals(section.sectionId()));
@@ -215,7 +215,12 @@ class CompanyExperienceTest {
     @Test void storedNoOpCannotBeAdoptedAndUnavailableReceiptsKeepTheArchivedDisplay() {
         var legacy = legacyReady(List.of(base.sections().getFirst()));
         when(resumes.getProposalAdoption("r", legacy.taskId)).thenReturn(new ResumeApi.ProposalAdoption("NOT_ADOPTED", "r", null, 0, null, null, false));
-        var result = chat.get(legacy.owner, legacy.id).result();
+        var queue = mock(com.jobassistant.modules.aitools.repository.ResumeAdoptionQueue.class);
+        org.springframework.test.util.ReflectionTestUtils.setField(chat, "adoptionQueue", queue);
+        var history = chat.get(legacy.owner, legacy.id);
+        assertThat(history.autoAdoption()).isNull();
+        verifyNoInteractions(queue);
+        var result = history.result();
         assertThat(result.status()).isEqualTo("BLOCKED");
         assertThat(result.proposal().candidate()).isNull();
         assertThat(result.proposal().conflicts()).singleElement().asString().contains("没有需要采纳");

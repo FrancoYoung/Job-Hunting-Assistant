@@ -515,10 +515,11 @@ public class ChatService {
     }
     private Conversation view(Session s) { return view(s, adoption(s)); }
     private Conversation view(Session s, ResumeApi.ProposalAdoption adoption) {
+        var result = resultForRead(s, adoption);
         return new Conversation(s.id, s.state, s.source, s.expires, s.base, List.copyOf(s.turns), s.taskId,
-            resultForRead(s, adoption), s.errorCode, s.errorMessage, s.scoreOrigin, s.target, s.analysis, adoption,
+            result, s.errorCode, s.errorMessage, s.scoreOrigin, s.target, s.analysis, adoption,
             s.assistantIntent, s.questions == null ? List.of() : List.copyOf(s.questions), s.allowAutonomousChanges,
-            adoptionQueue != null && s.allowAutonomousChanges && s.result != null && "READY".equals(s.result.status())
+            adoptionQueue != null && s.allowAutonomousChanges && result != null && "READY".equals(result.status())
                 ? adoptionQueue.status(s.id, s.owner) : null);
     }
     private CopilotException stale() { return new CopilotException(409, "STALE_CONTEXT", "简历、经历或目标已更新。请在工作台刷新经历依据并保存，再开启新会话。"); }
