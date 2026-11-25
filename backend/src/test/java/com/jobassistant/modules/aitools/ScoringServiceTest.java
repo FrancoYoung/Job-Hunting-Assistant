@@ -274,4 +274,38 @@ class ScoringServiceTest {
             assertThat(chat.get("alice", id).messages()).isEmpty(); verify(ai, times(1)).complete(anyList());
         } finally { release.countDown(); }
     }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"waiting-for-lock", "after-reservation", "retry-after-reservation"})
+    void reboundConversationNeverSendsTheOldScoringPayload(String whenRebound) {
+        String id = start();
+        var old = chat.scoringContext("alice", id);
+        var base = old.base();
+        var updated = new ResumeSnapshot(base.resumeId(), "new-version", "new-revision", base.language(),
+            base.targetId(), base.targetRevision(), "new-facts", base.sections());
+        var fresh = new ChatService.ScoringContext(updated, new ProfileSnapshot("p", "new-facts", old.facts().facts()), old.source(), old.expiresAt());
+        var current = new java.util.concurrent.atomic.AtomicReference<>(old);
+        var conversations = spy(chat);
+        doAnswer(call -> current.get()).when(conversations).scoringContext("alice", id);
+        var service = new ScoringService(conversations, ai, jobs, mapper);
+        if (whenRebound.startsWith("retry")) {
+            doThrow(DeepSeekClient.invalid()).when(ai).complete(anyList());
+            assertThatThrownBy(() -> service.score("alice", id, request("req", null))).isInstanceOf(CopilotException.class);
+            clearInvocations(ai);
+        }
+        output(List.of());
+        var guard = mock(AiToolsAccountAccess.class);
+        org.springframework.test.util.ReflectionTestUtils.setField(service, "publication", guard);
+        when(guard.publish(eq("alice"), any())).thenAnswer(invocation -> {
+            var work = invocation.getArgument(1, java.util.function.Supplier.class);
+            if ("waiting-for-lock".equals(whenRebound)) current.set(fresh);
+            Object result = work.get();
+            current.set(fresh);
+            return result;
+        });
+        assertThatThrownBy(() -> service.score("alice", id, request("req", null))).isInstanceOfSatisfying(CopilotException.class,
+            failure -> assertThat(failure.code()).isEqualTo("STALE_SCORE"));
+        verify(ai, never()).complete(anyList());
+        if ("waiting-for-lock".equals(whenRebound)) assertThat(chat.storage().list(CopilotStore.Kind.SCORE, "alice", id)).isEmpty();
+    }
 }

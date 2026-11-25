@@ -38,7 +38,10 @@ public class ScoringService {
         var context = chat.scoringContext(owner, conversationId);
         var target = resolveTarget(context, input.localTarget());
         String hash = hash(context, target);
+        var proposed = new Job(owner, conversationId, input.requestId(), hash, target, context.expiresAt());
         Job job = publish(owner, () -> {
+            // A successful answer sync may rebind this same conversation while the account lock is pending.
+            ensureFresh(owner, proposed);
             var existing = store().list(SCORE, owner, conversationId).stream().map(this::decode)
                 .filter(j -> j.requestId.equals(input.requestId())).findFirst();
             if (existing.isPresent()) {
@@ -51,14 +54,12 @@ public class ScoringService {
             }
             if (store().list(SCORE, owner, conversationId).size() >= 5)
                 throw new CopilotException(429, "SCORE_LIMIT", "本轮评分次数达到限制，请新开会话或复用已有请求重试。");
-            // Recheck after the publication guard is held; deletion may have occurred since the first read.
-            chat.scoringContext(owner, conversationId);
-            var created = new Job(owner, conversationId, input.requestId(), hash, target, context.expiresAt());
-            save(created); return created;
+            save(proposed); return proposed;
         });
         if (job.report != null) { ensureFresh(owner, job); return job.report; }
         try {
             String reference = payload(context, target, ModelEvidence.select(context.facts(), context.base().sections(), "", true));
+            ensureFresh(owner, job);
             var output = ai.complete(List.of(Map.of("role", "system", "content", prompt()), Map.of("role", "user", "content", reference)));
             var report = parse(job, context, output);
             // Check freshness while holding A's publication guard, then commit only this reserved revision.
