@@ -32,7 +32,7 @@ public class ResumeVersionService implements ResumePublicationApi {
     private View confirmReserved(String id, String taskId, Confirm manual) {
         ResumeRules.text(taskId, 100, true);
         String token = UUID.randomUUID().toString();
-        String expected = manual == null ? null : fingerprint(manual.selectedSectionIds());
+        String expected = manual == null ? null : ResumeService.Receipt.sectionFingerprint(manual.selectedSectionIds());
         var start = resumes.reserveConfirmation(id, taskId, expected, token);
         if (start.alreadyConfirmed()) return start.view();
         try {
@@ -74,10 +74,7 @@ public class ResumeVersionService implements ResumePublicationApi {
         if (checks == null || checks.size() != selected.size() || !checks.stream().map(c -> c.sectionId()).collect(Collectors.toSet()).equals(selected)
                 || checks.stream().anyMatch(c -> !"SUPPORTED".equals(c.status())))
             throw new ResumeException(422, "RESUME_FACT_CHECK_FAILED", "所选内容未通过事实校验，原简历已保留。");
-        return resumes.publishCandidate(id, view.revision(), taskId, fingerprint(selected), composed, token);
+        return resumes.publishCandidate(id, view.revision(), taskId, ResumeService.Receipt.sectionFingerprint(selected), composed, token);
     }
 
-    private String fingerprint(Collection<String> selected) {
-        return selected.stream().sorted().map(s -> s.length() + ":" + s).collect(Collectors.joining());
-    }
 }

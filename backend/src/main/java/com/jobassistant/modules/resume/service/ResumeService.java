@@ -16,7 +16,34 @@ import java.util.*;
 public class ResumeService implements ResumeApi {
     private static final Duration CONFIRMATION_LEASE = Duration.ofMinutes(5);
     record ConfirmationStart(View view, boolean alreadyConfirmed) { }
-    public record Receipt(String key, String fingerprint, String versionId) { }
+    public record Receipt(String key, String fingerprint, String versionId) {
+        private static final java.util.regex.Pattern SELECTION_LENGTH = java.util.regex.Pattern.compile("[1-9][0-9]{0,2}:");
+
+        static String sectionFingerprint(Collection<String> selected) {
+            return selected.stream().sorted().map(id -> id.length() + ":" + id).collect(java.util.stream.Collectors.joining());
+        }
+
+        /** Decode the original selection even if the published version has since been edited. */
+        List<String> selectedSectionIds() {
+            if (fingerprint == null || fingerprint.isEmpty()) return null;
+            var ids = new ArrayList<String>();
+            var lengthPrefix = SELECTION_LENGTH.matcher(fingerprint);
+            int offset = 0;
+            while (offset < fingerprint.length()) {
+                if (ids.size() == 20 || !lengthPrefix.region(offset, fingerprint.length()).lookingAt()) return null;
+                int start = lengthPrefix.end();
+                int length = Integer.parseInt(fingerprint, offset, start - 1, 10);
+                if (length > 100 || length > fingerprint.length() - start) return null;
+                String id = fingerprint.substring(start, start + length);
+                try { ResumeRules.text(id, 100, true); }
+                catch (ResumeException invalidId) { return null; }
+                if (!ids.isEmpty() && ids.getLast().compareTo(id) >= 0) return null;
+                ids.add(id);
+                offset = start + length;
+            }
+            return List.copyOf(ids);
+        }
+    }
     public record Document(String name, String currentVersionId, List<Version> versions, List<Receipt> receipts) { }
     private final ResumeStore store;
     private final ResumeAccess access;
@@ -70,10 +97,15 @@ public class ResumeService implements ResumeApi {
         var d = decode(owned(resumeId));
         var receipt = d.receipts().stream().filter(r -> r.key().equals("proposal:" + taskId)).findFirst();
         if (receipt.isEmpty()) return new ProposalAdoption("NOT_ADOPTED", resumeId, null, 0, null, null, false);
+        int index = proposalVersionIndex(d, receipt.get(), taskId);
+        var version = d.versions().get(index);
+        return new ProposalAdoption("ADOPTED", resumeId, version.id(), index + 1, version.label(), version.createdAt(),
+            version.id().equals(d.currentVersionId()), receipt.get().selectedSectionIds());
+    }
+    private int proposalVersionIndex(Document d, Receipt receipt, String taskId) {
         for (int i = 0; i < d.versions().size(); i++) {
-            var v = d.versions().get(i);
-            if (v.id().equals(receipt.get().versionId()))
-                return new ProposalAdoption("ADOPTED", resumeId, v.id(), i + 1, v.label(), v.createdAt(), v.id().equals(d.currentVersionId()));
+            var version = d.versions().get(i);
+            if (version.id().equals(receipt.versionId()) && taskId.equals(version.taskId())) return i;
         }
         throw ResumeException.missing();
     }
@@ -128,9 +160,11 @@ public class ResumeService implements ResumeApi {
         String owner = owner();
         return access.write(owner, () -> {
             var entry = owned(id);
-            var receipt = decode(entry).receipts().stream().filter(r -> r.key().equals("proposal:" + taskId)).findFirst();
+            var document = decode(entry);
+            var receipt = document.receipts().stream().filter(r -> r.key().equals("proposal:" + taskId)).findFirst();
             if (receipt.isPresent()) {
-                if (fingerprint != null && !receipt.get().fingerprint().equals(fingerprint)) throw ResumeException.conflict();
+                proposalVersionIndex(document, receipt.get(), taskId);
+                if (fingerprint != null && !fingerprint.equals(receipt.get().fingerprint())) throw ResumeException.conflict();
                 return new ConfirmationStart(view(entry), true);
             }
             var now = Instant.now();

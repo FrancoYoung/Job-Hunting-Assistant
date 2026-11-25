@@ -16,5 +16,11 @@ public interface ResumeApi {
         throw new com.jobassistant.shared.error.ModuleNotReadyException("resume adoption");
     }
     record ProposalAdoption(String status, String resumeId, String versionId, int versionNumber,
-                            String label, java.time.Instant savedAt, boolean currentVersion) { }
+                            String label, java.time.Instant savedAt, boolean currentVersion,
+                            java.util.List<String> selectedSectionIds) {
+        public ProposalAdoption(String status, String resumeId, String versionId, int versionNumber,
+                                String label, java.time.Instant savedAt, boolean currentVersion) {
+            this(status, resumeId, versionId, versionNumber, label, savedAt, currentVersion, null);
+        }
+    }
 }

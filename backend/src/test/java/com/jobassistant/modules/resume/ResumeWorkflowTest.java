@@ -132,6 +132,61 @@ class ResumeWorkflowTest {
         when(access.owner()).thenReturn("bob");
         assertThatThrownBy(() -> restarted.getProposalAdoption(v.id(), "task")).isInstanceOf(ResumeException.class);
     }
+    @Test void selectedUnicodeIdIsReadFromTheReceiptAfterEditsAndRestore() {
+        var initial = resumes.create(input("partial-history"));
+        var prepared = proposal(initial);
+        var candidate = prepared.candidate();
+        var added = candidate.sections().getLast();
+        String id = "项目:🚀:记录";
+        var unicode = new ResumeSnapshot.Section(id, added.title(), added.content(), added.factIds(), added.kind(),
+            added.organization(), added.startDate(), added.endDate());
+        var sections = List.of(candidate.sections().getFirst(), unicode);
+        var updated = new ResumeSnapshot(candidate.resumeId(), candidate.versionId(), candidate.revision(), candidate.language(),
+            candidate.targetId(), candidate.targetRevision(), candidate.profileRevision(), sections);
+        when(ai.getProposal("task")).thenReturn(new ChangeProposal("task", prepared.baseVersionId(), prepared.baseRevision(),
+            updated, prepared.changes(), prepared.conflicts()));
+        var accepted = versions.confirm(initial.id(), new Confirm(initial.revision(), "task", List.of(id)));
+        assertThat(snapshot(accepted).sections().getFirst()).isEqualTo(snapshot(initial).sections().getFirst());
+        var saved = snapshot(accepted);
+        var withoutAdded = new ResumeSnapshot(saved.resumeId(), saved.versionId(), saved.revision(), saved.language(),
+            saved.targetId(), saved.targetRevision(), saved.profileRevision(), snapshot(initial).sections());
+        var edited = resumes.save(initial.id(), save(accepted, withoutAdded));
+        resumes.restore(initial.id(), new Restore(edited.revision(), initial.currentVersionId(), "after-partial"));
+        var receipt = resumes.getProposalAdoption(initial.id(), "task");
+        assertThat(receipt.selectedSectionIds()).containsExactly(id);
+        assertThat(receipt.versionId()).isEqualTo(accepted.currentVersionId());
+        assertThat(receipt.versionNumber()).isEqualTo(2);
+        assertThat(receipt.currentVersion()).isFalse();
+    }
+
+    @Test void unknownFingerprintsKeepTheVersionButNeverInferSelectedSections() {
+        var initial = resumes.create(input("old-format")); proposal(initial);
+        assertThat(resumes.getProposalAdoption(initial.id(), "task").selectedSectionIds()).isNull();
+        var accepted = versions.confirm(initial.id(), new Confirm(initial.revision(), "task", List.of("added")));
+        for (String bad : java.util.Arrays.asList(null, "", "added,other", "1:a?", "1:🚀", "01:a", "1:b1:a", "1:a1:a", "1: ")) {
+            replaceReceipt(initial.id(), bad, accepted.currentVersionId());
+            var receipt = resumes.getProposalAdoption(initial.id(), "task");
+            assertThat(receipt.status()).isEqualTo("ADOPTED");
+            assertThat(receipt.versionId()).isEqualTo(accepted.currentVersionId());
+            assertThat(receipt.selectedSectionIds()).as("fingerprint %s", bad).isNull();
+        }
+        for (String wrongVersion : List.of("missing-version", initial.currentVersionId())) {
+            replaceReceipt(initial.id(), "5:added", wrongVersion);
+            assertThatThrownBy(() -> resumes.getProposalAdoption(initial.id(), "task")).isInstanceOf(ResumeException.class);
+            assertThatThrownBy(() -> versions.confirmAutomatic(initial.id(), "task")).isInstanceOf(ResumeException.class);
+        }
+        verify(ai, times(1)).validateFacts(any(), anyList());
+        assertThat(resumes.get(initial.id()).versions()).hasSize(2);
+    }
+
+    private void replaceReceipt(String resumeId, String fingerprint, String recordedVersion) {
+        var entry = resumes.owned(resumeId);
+        var doc = resumes.decode(entry);
+        var receipts = doc.receipts().stream().map(r -> "proposal:task".equals(r.key())
+            ? new ResumeService.Receipt(r.key(), fingerprint, recordedVersion) : r).toList();
+        var updated = new ResumeService.Document(doc.name(), doc.currentVersionId(), doc.versions(), receipts);
+        store.save(resumeId, entry.owner(), entry.revision(), new ObjectMapper().writeValueAsString(updated));
+    }
     @Test void unsupportedPartialResultNeverWritesAFormalVersion() {
         var v = resumes.create(input("request")); proposal(v);
         when(ai.validateFacts(any(), anyList())).thenReturn(List.of(new CopilotModels.Check("added", "UNSUPPORTED", List.of(), "证据不足", List.of())));
@@ -186,6 +241,8 @@ class ResumeWorkflowTest {
         doReturn(prepared).when(ai).getAutonomousProposal("task");
         versions.confirmAutomatic(v.id(), "task");
         assertThat(snapshot(resumes.get(v.id())).sections()).isEqualTo(prepared.candidate().sections());
+        assertThat(resumes.getProposalAdoption(v.id(), "task").selectedSectionIds()).containsExactlyElementsOf(
+            prepared.candidate().sections().stream().map(ResumeSnapshot.Section::sectionId).sorted().toList());
         versions.confirmAutomatic(v.id(), "task");
         assertThat(resumes.get(v.id()).versions()).hasSize(2);
         verify(ai, times(1)).validateFacts(any(), anyList());
