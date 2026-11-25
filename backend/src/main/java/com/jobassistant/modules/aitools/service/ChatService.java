@@ -177,7 +177,7 @@ public class ChatService {
             }
             return publish(owner, () -> {
                 fresh(s);
-                s.analysis = new Analysis(List.copyOf(gaps)); s.state = "OPEN"; s.leaseUntil = null; save(s); return view(s);
+                s.analysis = new Analysis(List.copyOf(gaps), s.facts.revision()); s.state = "OPEN"; s.leaseUntil = null; save(s); return view(s);
             });
         } catch (RuntimeException e) { var error = e instanceof CopilotException c ? c : DeepSeekClient.invalid(); recordFailure(s, "OPEN", error); throw e; }
     }
@@ -458,7 +458,12 @@ public class ChatService {
         return s;
     }
     private Session decode(CopilotStore.Entry entry) {
-        try { var s = mapper.readValue(entry.payload(), Session.class); s.revision = entry.revision(); return s; }
+        try {
+            var s = mapper.readValue(entry.payload(), Session.class);
+            s.revision = entry.revision();
+            if (s.analysis != null && !s.facts.revision().equals(s.analysis.profileRevision())) s.analysis = null;
+            return s;
+        }
         catch (RuntimeException e) { throw CopilotStore.unavailable(); }
     }
     private void save(Session s) {

@@ -55,6 +55,63 @@ class CompanyExperienceTest {
         replies("{\"gaps\":[{\"requirement\":\"接口联调\",\"status\":\"AVAILABLE\",\"factIds\":[\"f1\"],\"reason\":\"错误\",\"question\":\"\"}]}");
         assertThatThrownBy(() -> chat.analyze("USER:alice", s.id())).isInstanceOf(CopilotException.class);
     }
+    @Test void confirmedAnswerRecomputesTheGapAndReadsTheNewEvidence() {
+        String owner = "USER:alice";
+        var initial = new ProfileSnapshot("p", "1", List.of(facts.facts().getFirst()));
+        when(profiles.getConfirmedSnapshot("alice")).thenReturn(initial);
+        var s = start();
+        replies("""
+            {"gaps":[{"requirement":"接口联调","status":"MISSING","factIds":[],"reason":"旧资料没有接口经历","question":"是否参与过？"}]}
+            """, """
+            {"gaps":[{"requirement":"接口联调","status":"AVAILABLE","factIds":["f2"],"reason":"补充回答有接口经历","question":""}]}
+            """);
+        assertThat(chat.analyze(owner, s.id()).analysis().gaps().getFirst().status()).isEqualTo("MISSING");
+        when(ai.stream(anyList(), any())).thenReturn(mapper.readTree("""
+            {"reply":"请确认经历","intent":"CLARIFY","questions":[{"kind":"FACT","prompt":"参与过接口联调吗？","options":[]}]}
+            """));
+        var asked = chat.streamMessage(owner, s.id(), new Message("ask", "补充项目"), (type, data) -> {});
+        var question = asked.questions().getFirst();
+        var revisedFacts = new ProfileSnapshot("p", "2", facts.facts());
+        var revisedBase = new ResumeSnapshot("r", "v2", "rev2", "zh-CN", "t", "1", "2", base.sections());
+        var details = profiles.getConfirmedDetails("alice");
+        var revisedDetails = new ConfirmedProfile("p", "2", details.basics(), details.experiences(), details.preferences(), details.completeness());
+        when(profiles.supplementAnswers(eq("alice"), eq("p"), eq(1L), anyList()))
+            .thenReturn(new ProfileAnswerSync.Result(revisedFacts, revisedDetails, List.of("f2")));
+        when(resumes.refreshAnswerFacts(eq(base), eq("2"), anyString())).thenReturn(revisedBase);
+        var sync = new AnswerSyncRequest(List.of(new Answer(question.id(), question.prompt(), "负责接口联调。", null)), true, "submit");
+        assertThat(chat.syncAnswers(owner, s.id(), sync).analysis()).isNull();
+        when(profiles.getConfirmedSnapshot("alice")).thenReturn(revisedFacts);
+        when(resumes.getCurrentSnapshot("r")).thenReturn(revisedBase);
+        var updated = chat.analyze(owner, s.id()).analysis();
+        assertThat(updated.profileRevision()).isEqualTo("2");
+        assertThat(updated.gaps().getFirst().status()).isEqualTo("AVAILABLE");
+        assertThat(chat.get(owner, s.id()).analysis()).isEqualTo(updated);
+        org.mockito.ArgumentCaptor<List<Map<String, String>>> prompts = org.mockito.ArgumentCaptor.captor();
+        verify(ai, times(2)).complete(prompts.capture());
+        assertThat(prompts.getAllValues().getLast().get(1).get("content")).contains("f2", "负责接口联调").doesNotContain("旧资料没有接口经历");
+    }
+
+    @Test void historicalAnalysisWithUnknownOrDifferentRevisionIsNotReturnedOrSentToTheModel() {
+        String owner = "USER:alice";
+        for (String revision : List.of("", "prior-revision")) {
+            var s = start();
+            var stored = chat.storage().find(CopilotStore.Kind.CONVERSATION, owner, s.id()).orElseThrow();
+            var payload = mapper.readValue(stored.payload(), tools.jackson.databind.node.ObjectNode.class);
+            var previous = payload.putObject("analysis");
+            previous.putArray("gaps").addObject().put("requirement", "过期分析内容").put("status", "MISSING");
+            if (!revision.isEmpty()) previous.put("profileRevision", revision);
+            chat.storage().save(new CopilotStore.Entry(stored.kind(), s.id(), owner, null, null, null, stored.revision(),
+                mapper.writeValueAsString(payload), stored.createdAt(), stored.expiresAt()));
+            assertThat(chat.get(owner, s.id()).analysis()).isNull();
+            when(ai.complete(anyList())).thenAnswer(call -> {
+                assertThat(call.getArgument(0).toString()).doesNotContain("过期分析内容", "experienceAnalysis");
+                return mapper.readTree("""
+                    {"gaps":[{"requirement":"接口联调","status":"AVAILABLE","factIds":["f2"],"reason":"确认经历有接口协作","question":""}]}
+                    """);
+            });
+            assertThat(chat.analyze(owner, s.id()).analysis().gaps().getFirst().status()).isEqualTo("AVAILABLE");
+        }
+    }
     @Test void newExperienceRetainsConfirmedMetadataAndNeverWritesResume() {
         String audit = mapper.writeValueAsString(Map.of("checks", List.of(Map.of("sectionId", "new", "status", "SUPPORTED", "reason", "事实支持", "evidence", List.of(Map.of("factId", "f2", "quote", evidence))))));
         replies("{\"reply\":\"可以补入已确认经历。\"}", "{\"requirements\":[\"补入接口经历\"],\"conflicts\":[],\"edits\":[{\"operation\":\"ADD\",\"sectionId\":\"new\",\"title\":\"不可信模型标题\",\"content\":\"承担接口联调工作。\",\"factIds\":[\"f2\"],\"reason\":\"对应岗位接口要求\"}]}", audit);

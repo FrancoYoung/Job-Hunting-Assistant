@@ -43,7 +43,7 @@ public final class CopilotModels {
     public record Result(String status, String source, List<String> requirements,
                          List<Check> checks, ChangeProposal proposal) { }
     public record Gap(String requirement, String status, List<String> factIds, String reason, String question) { }
-    public record Analysis(List<Gap> gaps) { }
+    public record Analysis(List<Gap> gaps, String profileRevision) { }
     public record Conversation(String id, String state, String source, Instant expiresAt,
                                ResumeSnapshot base, List<Turn> messages, String taskId,
                                Result result, String errorCode, String errorMessage, ScoreModels.Origin scoreOrigin,
