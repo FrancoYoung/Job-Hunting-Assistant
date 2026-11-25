@@ -35,6 +35,21 @@ describe('岗位页面的功能门槛与下一步', () => {
     expect(html).not.toContain('aria-label="岗位模块导航"')
     expect(html).not.toContain('登录已过期')
   })
+  it('预览按链接筛选示例公司，保留返回真实职位的入口', async () => {
+    const html = await render(JobsPage, '/jobs?preview=1&keyword=山序&city=杭州')
+    expect(html).toContain('1 个示例职位')
+    expect(html).toContain('产品设计实习生')
+    expect(html).not.toContain('前端开发实习生')
+    expect(html).toContain('查看真实职位')
+    expect(html).not.toContain('/jobs/positions/preview-')
+    expect(html).not.toContain('查看职位详情')
+  })
+  it('带筛选条件的页码超出范围时，可以返回筛选结果第一页', async () => {
+    const html = await render(JobsPage, '/jobs?preview=1&city=杭州&page=9')
+    expect(html).toContain('本页没有职位')
+    expect(html).toContain('返回第一页')
+    expect(html).not.toContain('没有符合条件的职位')
+  })
   it('未配置 AI 的 JD 页面保留人工核对路径且不重复公共子导航', async () => {
     signedIn.value = true
     const html = await render(JdAnalysisPage, '/jobs/jd')

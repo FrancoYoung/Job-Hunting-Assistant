@@ -1,5 +1,6 @@
 import type { RouteRecordRaw } from 'vue-router'
 export const accountRoutes: RouteRecordRaw[] = [
+  { path: '/journey', name: 'JourneyPage', component: () => import('./pages/JourneyPage.vue'), meta: { owner: 'A', title: '求职向导' } },
   { path: '/account', name: 'AccountPage', component: () => import('./pages/AccountPage.vue'), meta: { owner: 'A', title: '账号与登录' } },
   { path: '/account/continuation', name: 'AccountContinuationPage', component: () => import('./pages/ContinuationPage.vue'), meta: { owner: 'A', title: '登录后资料接续' } },
   { path: '/admin/users', name: 'UserAdminPage', component: () => import('./pages/UserAdminPage.vue'), meta: { owner: 'A', title: '用户管理' } },

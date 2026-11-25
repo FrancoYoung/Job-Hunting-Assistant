@@ -1,17 +1,17 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { ApiError } from '@/shared/api/http'
 import { useAccountSession } from '../session'
 import { validateCredentials, type CredentialErrors } from '../validation'
 import { resolveAccountRedirect } from '../routeAccessPolicy'
 import { isWorkflowId } from '../workflowReferences'
-import { getContinuationCapabilities } from '../api/client'
-import type { ContinuationCapabilities } from '../api/types'
 import { resumePendingContinuation } from '../continuation'
 import { readPendingContinuation, usePendingContinuation } from '../pendingContinuation'
 import PasswordChangeForm from '../components/PasswordChangeForm.vue'
 import AvatarSettings from '../components/AvatarSettings.vue'
+import JobMatchAnimation from '../components/JobMatchAnimation.vue'
+import '@/styles/hero-scenery.css'
 
 const session = useAccountSession()
 const { status, user, error, notice, busy, isAuthenticated, guestAvailable } = session
@@ -26,13 +26,12 @@ const fieldErrors = ref<CredentialErrors>({})
 const formError = ref('')
 const formNotice = ref('')
 const formElement = ref<HTMLFormElement | null>(null)
-const continuationCapabilities = ref<ContinuationCapabilities | null>(null)
-const capabilityError = ref('')
 const pendingContinuation = usePendingContinuation()
 const { pending } = pendingContinuation
 const resuming = ref(false)
 const pendingError = ref('')
 let pendingTimer: ReturnType<typeof setInterval> | undefined
+const showEntryForm = computed(() => !isAuthenticated.value && status.value !== 'LOADING' && status.value !== 'ERROR')
 const isRegister = computed(() => mode.value === 'register')
 const validIntentId = computed(() => isWorkflowId(route.query.intentId) ? route.query.intentId : null)
 const formDisabled = computed(() => Boolean(busy.value) || status.value === 'LOADING' || status.value === 'ERROR')
@@ -43,8 +42,7 @@ const submitLabel = computed(() => {
   return isRegister.value ? '注册并登录' : '登录'
 })
 
-function switchMode(next: 'login' | 'register'): void {
-  if (busy.value) return
+function resetEntry(next: 'login' | 'register'): void {
   mode.value = next
   password.value = ''
   confirmPassword.value = ''
@@ -52,6 +50,10 @@ function switchMode(next: 'login' | 'register'): void {
   fieldErrors.value = {}
   formError.value = ''
   formNotice.value = ''
+}
+
+function switchMode(next: 'login' | 'register'): void {
+  if (!busy.value) resetEntry(next)
 }
 
 async function focusFirstError(): Promise<void> {
@@ -138,29 +140,43 @@ async function signOut(): Promise<void> {
   formError.value = ''
   formNotice.value = ''
   try { await session.logout(); formNotice.value = '已退出登录。' }
-  catch (cause) { formError.value = readableError(cause) }
+  catch (cause) { if (status.value !== 'ERROR') formError.value = readableError(cause) }
 }
+
+watch(isAuthenticated, (authenticated, wasAuthenticated) => {
+  if (!authenticated && wasAuthenticated) {
+    resetEntry('login')
+    pendingError.value = ''
+  }
+}, { flush: 'sync' })
 
 onMounted(() => {
   pendingContinuation.refresh()
   pendingTimer = setInterval(() => pendingContinuation.refresh(), 15_000)
   void session.initialize()
-  void getContinuationCapabilities().then((value) => {
-    if (!value || [value.ready, value.profileReady, value.targetReady].some((item) => typeof item !== 'boolean')) throw new Error('Invalid capabilities')
-    continuationCapabilities.value = value
-  }).catch(() => { capabilityError.value = '暂时无法查询资料接续能力，请稍后重试。' })
 })
 onBeforeUnmount(() => { password.value = ''; confirmPassword.value = ''; clearInterval(pendingTimer) })
 </script>
 
 <template>
-  <section class="account-page">
-    <span class="eyebrow">{{ isAuthenticated ? '账号与安全' : '账号与登录' }}</span>
-    <h1>{{ isAuthenticated ? '账号设置' : '让你的经历走向合适的岗位' }}</h1>
-    <p class="muted">{{ isAuthenticated ? '管理登录密码和账号会话。' : '整理经历、选择目标岗位，登录后继续生成与优化简历。' }}</p>
+  <section class="account-page" :class="{ 'settings-page': isAuthenticated }" aria-labelledby="account-title">
+    <header v-if="isAuthenticated" class="settings-cover">
+      <div class="hero-scenery" aria-hidden="true"></div>
+      <div class="settings-frame settings-intro">
+        <div class="settings-heading">
+          <h1 id="account-title">账号设置</h1>
+          <p>更换头像、修改密码，管理当前登录的账号。</p>
+        </div>
+        <AvatarSettings />
+      </div>
+    </header>
+    <header v-else class="account-heading">
+      <h1 id="account-title">{{ isRegister ? '注册账号' : '账号登录' }}<span aria-hidden="true">。</span></h1>
+      <p class="muted">{{ isRegister ? '创建见机账号，保存你的经历和简历。' : '登录见机，继续整理经历、准备简历。' }}</p>
+    </header>
 
-    <div class="account-grid">
-      <div class="module-card account-card" :aria-busy="Boolean(busy) || status === 'LOADING'">
+    <div :class="isAuthenticated ? 'settings-frame settings-body' : 'account-grid'">
+      <div :class="{ 'module-card account-card': !isAuthenticated }" :aria-busy="Boolean(busy) || status === 'LOADING'">
         <div v-if="pending && status !== 'LOADING' && status !== 'ERROR'" class="pending-continuation" aria-labelledby="pending-heading">
           <h2 id="pending-heading">恢复上次的经历与岗位选择</h2>
           <p class="muted">登录失效时已在当前标签页暂存必要引用，有效期为 30 分钟。登录原账号后，需要再次核对资料归属与版本。</p>
@@ -180,23 +196,35 @@ onBeforeUnmount(() => { password.value = ''; confirmPassword.value = ''; clearIn
           <p class="error-message" role="alert">{{ error?.message || '请求未完成，请重试。' }}</p>
           <div class="state-actions"><button class="primary-button" type="button" @click="session.retry()">重新连接</button><RouterLink class="secondary-link" to="/jobs">继续浏览岗位</RouterLink></div>
         </div>
-        <div v-else-if="isAuthenticated && user" class="state-panel">
-          <span class="signed-in-badge">已登录</span><h2 class="user-name">{{ user.username }}</h2>
-          <p class="muted">{{ user.role === 'ADMIN' ? '管理员账号' : '学生账号' }}</p>
+        <template v-else-if="isAuthenticated && user">
           <p v-if="route.query.reason === 'forbidden'" class="error-message" role="alert">当前账号无权访问管理页面。</p>
           <p v-if="guestAvailable" class="warning-message">登录前检测到游客空间。登录成功不代表资料已迁入，请通过接续入口核对。</p>
-          <p v-if="route.query.intentId !== undefined && !validIntentId || route.query.reason === 'invalid-intent'" class="error-message" role="alert">接续入口标识无效，请从岗位选择重新开始。</p>
-          <div class="account-actions">
-            <RouterLink v-if="validIntentId" class="primary-link" :to="{ name: 'AccountContinuationPage', query: { intentId: validIntentId } }">继续核对接续资料</RouterLink>
-            <RouterLink class="primary-link" to="/profile">继续填写经历</RouterLink>
-            <RouterLink to="/jobs">查看岗位匹配</RouterLink>
-            <RouterLink v-if="user.role === 'ADMIN'" to="/admin/users">用户管理</RouterLink>
+          <p v-if="formError || (route.query.intentId !== undefined && !validIntentId) || route.query.reason === 'invalid-intent'" class="error-message" role="alert">{{ formError || '接续入口标识无效，请从岗位选择重新开始。' }}</p>
+          <RouterLink v-if="validIntentId" class="intent-link" :to="{ name: 'AccountContinuationPage', query: { intentId: validIntentId } }">继续核对接续资料 <span aria-hidden="true">→</span></RouterLink>
+          <p v-if="notice" class="warning-message" role="status">{{ notice }}</p>
+          <p v-if="formNotice" class="success-message" role="status">{{ formNotice }}</p>
+
+          <div class="settings-columns">
+            <PasswordChangeForm />
+            <div class="settings-secondary">
+              <section class="settings-panel session-panel" aria-labelledby="session-heading">
+                <header class="panel-heading">
+                  <h2 id="session-heading">当前会话</h2>
+                  <span class="session-status"><i aria-hidden="true"></i>已登录</span>
+                </header>
+                <p>退出后，可以在此浏览器登录其他账号。</p>
+                <button class="sign-out" type="button" :disabled="Boolean(busy)" @click="signOut">{{ busy === 'LOGOUT' ? '正在退出…' : '退出登录' }}</button>
+              </section>
+              <nav class="settings-panel settings-links" aria-labelledby="links-heading">
+                <h2 id="links-heading">求职工作区</h2>
+                <RouterLink to="/profile">继续填写经历 <span aria-hidden="true">→</span></RouterLink>
+                <RouterLink to="/jobs">查看岗位匹配 <span aria-hidden="true">→</span></RouterLink>
+                <RouterLink v-if="user.role === 'ADMIN'" to="/admin/users">用户管理 <span aria-hidden="true">→</span></RouterLink>
+              </nav>
+            </div>
           </div>
-          <AvatarSettings />
-          <PasswordChangeForm />
-          <button class="secondary-button sign-out" type="button" :disabled="Boolean(busy)" @click="signOut">{{ busy === 'LOGOUT' ? '正在退出…' : '退出登录' }}</button>
-        </div>
-        <template v-else>
+        </template>
+        <template v-else-if="showEntryForm">
           <p v-if="status === 'EXPIRED'" class="warning-message" role="alert">登录已过期，请重新登录。之前的操作需要由你重新确认。</p>
           <p v-if="status === 'DISABLED'" class="error-message" role="alert">{{ error?.message || '账号暂不可用，请联系管理员。' }}</p>
           <p v-if="status === 'GUEST'" class="purpose-message">当前以游客身份浏览。个人经历、简历和 AI 工具需登录后使用。</p>
@@ -228,49 +256,53 @@ onBeforeUnmount(() => { password.value = ''; confirmPassword.value = ''; clearIn
             <p v-if="formNotice" class="success-message" role="status">{{ formNotice }}</p>
             <button class="primary-button submit-button" type="submit" :disabled="formDisabled">{{ submitLabel }}</button>
           </form>
-          <p class="guest-link"><RouterLink to="/jobs">先浏览岗位</RouterLink><span> · </span><RouterLink to="/jobs/recruitment">查看公司职位</RouterLink></p>
-          <button v-if="status === 'GUEST'" class="secondary-button guest-sign-out" type="button" :disabled="Boolean(busy)" @click="signOut">{{ busy === 'LOGOUT' ? '正在退出…' : '退出游客' }}</button>
         </template>
-        <p v-if="notice" class="warning-message" role="status">{{ notice }}</p>
-        <p v-if="isAuthenticated && formNotice" class="success-message" role="status">{{ formNotice }}</p>
+        <p v-if="notice && !isAuthenticated && !showEntryForm" class="warning-message" role="status">{{ notice }}</p>
       </div>
 
-      <aside class="module-card journey-card" aria-label="求职准备流程">
-        <h2>从经历到一份新简历</h2>
-        <ol><li>填写经历并自检</li><li>查看匹配岗位</li><li>为目标岗位生成简历</li><li>通过问答进一步优化</li><li>确认修改并导出</li></ol>
-        <p class="muted">可以先浏览岗位方向和公司职位；登录后填写经历、创建简历并使用 AI 优化工具。</p>
-        <p v-if="continuationCapabilities && !continuationCapabilities.ready" class="warning-message">游客资料自动接续暂不可用。你仍可正常登录；登录不会自动迁移游客资料。</p>
-        <p v-if="capabilityError" class="warning-message">{{ capabilityError }}</p>
-      </aside>
+      <JobMatchAnimation v-if="!isAuthenticated" :class="{ 'align-with-form': showEntryForm }" />
+      <div v-if="showEntryForm" class="account-footer">
+        <p class="guest-link"><RouterLink to="/jobs">先浏览岗位</RouterLink><span> · </span><RouterLink to="/jobs/recruitment">查看公司职位</RouterLink></p>
+        <button v-if="status === 'GUEST'" class="secondary-button guest-sign-out" type="button" :disabled="Boolean(busy)" @click="signOut">{{ busy === 'LOGOUT' ? '正在退出…' : '退出游客' }}</button>
+        <p v-if="notice" class="warning-message" role="status">{{ notice }}</p>
+      </div>
     </div>
   </section>
 </template>
 
 <style scoped>
-.account-grid { display: grid; grid-template-columns: minmax(0, 520px) minmax(220px, 1fr); gap: 24px; align-items: start; }
-.account-card { padding: 32px; } .journey-card { background: #eef6f3; border-color: #dceae4; }
-.pending-continuation { border-bottom: 1px solid #dceae4; padding-bottom: 22px; margin-bottom: 24px; }
-.journey-card ol { padding-left: 24px; margin: 24px 0; } .journey-card li { padding: 0 0 20px 8px; line-height: 1.6; }
-.mode-switch { display: flex; gap: 8px; padding: 5px; background: #f0f5f4; border-radius: 8px; margin-bottom: 26px; }
-.mode-switch button { flex: 1; padding: 11px; border: 0; background: transparent; color: #536f70; border-radius: 5px; }
-.mode-switch button.active { background: #fff; color: #126c65; box-shadow: 0 1px 4px #102f3510; font-weight: 650; }
+.account-page { max-width: 970px; margin: 0 auto; padding: 40px 0 64px; }
+.account-heading { padding-bottom: 22px; border-bottom: 1px solid var(--jh-line); }
+.account-heading h1 { margin: 0; font: 650 clamp(37px, 4vw, 52px)/1.3 var(--jh-serif); }
+.account-heading h1 span { color: #7fb5db; }
+.account-heading p { margin: 8px 0 0; font-size: 14px; }
+.account-grid { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(250px, 1fr); column-gap: clamp(25px, 5vw, 68px); align-items: start; }
+.account-card { padding: 0; border: 0; }
+.account-footer { grid-column: 1; grid-row: 2; }
+@media (min-width: 1001px) {
+  /* The form sets the row height, including any hints above the submit button. */
+  .align-with-form { align-self: stretch; contain: size; }
+}
+.pending-continuation { border-bottom: 1px solid var(--jh-line); padding-bottom: 22px; margin-bottom: 24px; }
+.mode-switch { display: flex; gap: 8px; padding: 5px; background: #f1f6fa; border-radius: 8px; margin-bottom: 26px; }
+.mode-switch button { flex: 1; padding: 11px; border: 0; background: transparent; color: var(--jh-muted); border-radius: 5px; }
+.mode-switch button.active { background: #fff; color: var(--jh-accent); box-shadow: 0 1px 4px #102f3510; font-weight: 650; }
 .form-field { margin-bottom: 24px; } label { display: block; font-size: 14px; font-weight: 650; margin-bottom: 9px; }
-input { font: inherit; display: block; width: 100%; min-width: 0; padding: 12px; border: 1px solid #b8cdce; border-radius: 6px; background: #fff; }
-input:focus-visible { outline: 3px solid #16746740; border-color: #167467; outline-offset: 1px; } input[aria-invalid="true"] { border-color: #b4443c; }
-.password-input { display: flex; border: 1px solid #b8cdce; border-radius: 6px; } .password-input input { border: 0; }
-.password-input button { flex-shrink: 0; border: 0; background: transparent; color: #126c65; font-size: 13px; padding: 0 14px; }
+input { font: inherit; display: block; width: 100%; min-width: 0; padding: 12px; border: 1px solid #c5d5e2; border-radius: 6px; background: #fff; }
+input:focus-visible { outline: 3px solid #8aaeca55; border-color: #345f83; outline-offset: 1px; } input[aria-invalid="true"] { border-color: #b4443c; }
+.password-input { display: flex; border: 1px solid #c5d5e2; border-radius: 6px; } .password-input input { border: 0; }
+.password-input button { flex-shrink: 0; border: 0; background: transparent; color: var(--jh-accent); font-size: 13px; padding: 0 14px; }
 .field-help { font-size: 12px; color: #536c73; margin: 7px 0 0; } .field-error { font-size: 13px; color: #a7332c; margin: 7px 0 0; }
 .submit-button { width: 100%; padding: 13px; } .guest-link { text-align: center; font-size: 13px; margin: 24px 0 0; }
 .guest-sign-out { display: block; margin: 18px auto 0; }
 .error-message, .warning-message, .success-message, .purpose-message { padding: 11px 13px; border-radius: 6px; font-size: 13px; line-height: 1.7; overflow-wrap: anywhere; }
 .error-message { color: #983831; background: #fff0ed; } .warning-message { color: #71541d; background: #fff6df; }
-.success-message { color: #17654e; background: #edf8f1; } .purpose-message { color: #17654e; background: #edf8f1; margin-top: 0; }
-.signed-in-badge { display: inline-block; background: #e9f6ed; color: #17654e; padding: 5px 10px; font-size: 12px; border-radius: 20px; }
-.user-name { margin: 18px 0 0; font-size: 23px; overflow-wrap: anywhere; } .account-actions { display: flex; flex-wrap: wrap; gap: 18px; align-items: center; margin: 24px 0; font-size: 14px; }
+.success-message { color: #315f82; background: var(--jh-wash); } .purpose-message { color: #315f82; background: var(--jh-wash); margin-top: 0; }
+.account-actions { display: flex; flex-wrap: wrap; gap: 18px; align-items: center; margin: 24px 0; font-size: 14px; }
 .state-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 18px; }
-.secondary-link { display: inline-block; padding: 10px 15px; border: 1px solid #b8cdce; border-radius: 6px; color: #24474b; background: #fff; text-decoration: none; }
-.primary-link { padding: 10px 15px; background: #167467; border-radius: 6px; color: #fff; text-decoration: none; }
-.secondary-button { padding: 10px 15px; border: 1px solid #b8cdce; border-radius: 6px; color: #24474b; background: #fff; }
-.state-panel h2 { margin-top: 0; } .state-panel .user-name { margin-top: 18px; }
-@media(max-width: 1000px) { .account-grid { grid-template-columns: 1fr; } .account-card { padding: 24px; } .journey-card li { padding-bottom: 10px; } }
+.secondary-link { display: inline-block; padding: 10px 15px; border: 1px solid #c5d5e2; border-radius: 6px; color: #2b4c67; background: #fff; text-decoration: none; }
+.secondary-button { padding: 10px 15px; border: 1px solid #c5d5e2; border-radius: 6px; color: #2b4c67; background: #fff; }
+.state-panel h2 { margin-top: 0; }
+@media(max-width: 1000px) { .account-grid { grid-template-columns: 1fr; } .account-card { padding: 24px; } }
 </style>
+<style scoped src="./account-settings.css"></style>

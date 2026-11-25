@@ -103,6 +103,31 @@ class JobsWorkflowTest {
         mvc.perform(get("/api/jobs/recruitments/unknown")).andExpect(status().isNotFound());
     }
 
+    @Test void marketHomeSummarizesOnlyCurrentlyVisiblePublicJobsAcrossCompanies() throws Exception {
+        direction();
+        var job = posting("ACTIVE");
+        for (int i = 0; i < 9; i++) records.save(Kind.RECRUITMENT, "a" + i, "PUBLIC", 0, job, Posting.class);
+        var second = new Posting("工程实习", "category", "direction", "乙企业", "", "raw-jd",
+                List.of(requirement()), new Conditions("杭州市、杭州、上海", "", ""), "ACTIVE", "manual", "", "", job.validUntil());
+        records.save(Kind.RECRUITMENT, "second", "PUBLIC", 0, second, Posting.class);
+        records.save(Kind.RECRUITMENT, "private", "USER:alice", 0, job, Posting.class);
+        records.save(Kind.RECRUITMENT, "hidden", "PUBLIC", 0, CatalogService.withStatus(job, "DRAFT"), Posting.class);
+        var stale = new Posting("待复核", "category", "direction", "来源公司", "", "", job.requirements(), job.conditions(),
+                "ACTIVE", "test", "", "", null, new SourceEvidence("test", Instant.EPOCH, "", "", List.of("南京"), Instant.EPOCH, ""));
+        records.save(Kind.RECRUITMENT, "recheck", "PUBLIC", 0, stale, Posting.class);
+        mvc.perform(get("/api/jobs/market-home")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalJobs").value(10))
+                .andExpect(jsonPath("$.data.totalCompanies").value(2))
+                .andExpect(jsonPath("$.data.cities.length()").value(2))
+                .andExpect(jsonPath("$.data.companies[0].jobCount").value(9))
+                .andExpect(jsonPath("$.data.categories[0].jobCount").value(10))
+                .andExpect(jsonPath("$.data.jobs.length()").value(6))
+                .andExpect(jsonPath("$.data.jobs[1].id").value("second"))
+                .andExpect(jsonPath("$.data.jobs[1].cities[0]").value("杭州"))
+                .andExpect(jsonPath("$.data.jobs[1].employmentType").value(""))
+                .andExpect(jsonPath("$.data.jobs[1].rawJd").doesNotExist());
+    }
+
     @Test void studentCannotMutateAdminResourcesEvenWithoutSecurityFilter() {
         student("alice");
         assertThatThrownBy(() -> catalog.saveCategory("c", 0, new Category("开发", "")))
@@ -332,14 +357,16 @@ class JobsWorkflowTest {
 
     @Test void explicitDeadlineTakesPrecedenceOverStaleReviewWindow() {
         direction();
-        var stale = importedPosting(Instant.now().minusSeconds(8 * 86400L), Instant.now().minusSeconds(86400));
+        var now = Instant.now();
+        var deadline = now.plusSeconds(86400);
+        var stale = importedPosting(now.minusSeconds(8 * 86400L), now.minusSeconds(86400));
         var withDeadline = new Posting(stale.title(), stale.categoryId(), stale.directionId(), stale.company(), stale.responsibilities(),
                 stale.rawJd(), stale.requirements(), stale.conditions(), stale.status(), stale.source(), stale.sourceUrl(), stale.sourceKey(),
-                Instant.parse("2027-02-10T23:59:59Z"), stale.sourceEvidence());
+                deadline, stale.sourceEvidence());
         catalog.save(Kind.RECRUITMENT, "deadline", 0, withDeadline);
         assertThat(catalog.list(Kind.RECRUITMENT, "", "", "", "", false, 1, 20).items()).hasSize(1);
         assertThat(catalog.publicOne(Kind.RECRUITMENT, "deadline").value().status()).isEqualTo("ACTIVE");
-        assertThat(catalog.publicOne(Kind.RECRUITMENT, "deadline").value().validUntil()).isEqualTo(Instant.parse("2027-02-10T23:59:59Z"));
+        assertThat(catalog.publicOne(Kind.RECRUITMENT, "deadline").value().validUntil()).isEqualTo(deadline);
     }
 
     @Test void foreignOrOverlongVerificationWindowsCannotPublishWithoutADeadline() {

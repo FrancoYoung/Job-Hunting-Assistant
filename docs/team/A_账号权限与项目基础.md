@@ -251,6 +251,7 @@
 | `frontend/src/modules/account/adminUsers.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/api/client.ts` | 本模块 HTTP 调用入口，业务接口由负责人补充 |
 | `frontend/src/modules/account/api/types.ts` | 与后端公开契约对应的类型，修改需协调调用方 |
+| `frontend/src/modules/account/assets/journey-map.webp` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/avatar.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/avatar.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/components/AccountAvatar.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
@@ -258,7 +259,10 @@
 | `frontend/src/modules/account/components/AvatarSettings.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/components/DeletionJobPanel.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/components/FeatureLoginDialog.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/account/components/JobMatchAnimation.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/components/JourneyReturnBar.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/account/components/MarketCompanyCarousel.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/account/components/MarketFooter.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/components/PasswordChangeForm.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/continuation.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/continuation.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
@@ -273,8 +277,12 @@
 | `frontend/src/modules/account/pages/ContinuationPage.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/pages/DeletionJobPage.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/pages/DeletionJobsPage.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
-| `frontend/src/modules/account/pages/HomePage.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/account/pages/JourneyPage.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/account/pages/MarketHomePage.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/pages/UserAdminPage.vue` | 账号状态、禁用与删除编排页面 |
+| `frontend/src/modules/account/pages/account-settings.css` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/account/pages/home.css` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/account/pages/market-home.css` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/pendingContinuation.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/pendingContinuation.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/routeAccessPolicy.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
@@ -289,10 +297,13 @@
 | `frontend/src/router/index.ts` | 仅组合模块公开路由，导航入口由 A 维护 |
 | `frontend/src/shared/api/http.test.ts` | 请求成功、认证失败和代理错误测试 |
 | `frontend/src/shared/api/http.ts` | 统一响应与错误处理，不包含业务身份推断 |
+| `frontend/src/shared/assets/falcon.svg` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/shared/assets/jianji-logo.svg` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/shared/components/ModuleWorkspace.vue` | 通用开发占位视图及真实状态接口检查 |
 | `frontend/src/shared/components/NotFound.vue` | 未知路由页面 |
 | `frontend/src/shared/types/module.ts` | 模块联调状态契约 |
 | `frontend/src/styles/base.css` | 全局基础样式，模块使用 scoped 样式 |
+| `frontend/src/styles/hero-scenery.css` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/tsconfig.json` | TypeScript 严格检查和别名 |
 | `frontend/vite.config.ts` | 前端别名、开发端口与后端代理 |
 | `package.json` | 仓库级检查命令，不承载业务依赖 |

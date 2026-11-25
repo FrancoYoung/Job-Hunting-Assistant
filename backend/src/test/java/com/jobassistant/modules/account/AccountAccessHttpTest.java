@@ -46,6 +46,9 @@ class AccountAccessHttpTest {
     }
 
     @Test void anonymousCannotEnterGuestWorkspacesOrAccountOperations() throws Exception {
+        mvc.perform(get("/api/jobs/market-home")).andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.jobs").isArray());
+        mvc.perform(get("/api/jobs/recruitments")).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/profile/access-probe")).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/jobs/access-probe")).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/resume/access-probe")).andExpect(status().isUnauthorized());

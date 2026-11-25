@@ -12,7 +12,7 @@ const links = computed(() => [
 </script>
 
 <template>
-  <nav class="resume-subnavigation" aria-label="简历导航">
+  <nav class="resume-subnavigation" :class="{ 'creation-navigation': creating }" aria-label="简历导航">
     <div class="subnavigation-inner">
       <template v-if="creating"><span class="creation-label">从模版创建</span><RouterLink to="/resumes" class="back-to-library">返回我的简历</RouterLink></template>
       <template v-else-if="editing"><span class="creation-label editor-label">编辑简历</span><RouterLink to="/resumes" class="back-to-library editor-back">返回我的简历</RouterLink></template>
@@ -34,6 +34,22 @@ a.editor-back { display: inline-flex; align-items: center; padding: 8px 14px; bo
 a { flex-shrink: 0; display: block; padding: 16px 2px 13px; border-bottom: 3px solid transparent; color: #657b6c; font-size: 14px; text-decoration: none; white-space: nowrap; }
 a:hover { color: #1d6b50; }
 a.is-active { color: #1d6b50; border-bottom-color: #1d6b50; font-weight: 600; }
+.creation-navigation {
+  top: 8px;
+  width: fit-content;
+  margin: 14px 0 0 calc((100% - min(92%, 1360px)) / 2);
+  border: 1px solid #ffffffde;
+  border-radius: 22px;
+  background: linear-gradient(115deg, #f5faffdf, #e0eeffdb);
+  box-shadow: inset 0 1px 1px white, 0 2px 7px #628ab318;
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+.creation-navigation .subnavigation-inner { gap: 3px; padding: 3px; }
+.creation-navigation .creation-label, .creation-navigation .back-to-library { padding: 6px 14px; color: #405b74; font-size: 13px; line-height: 17px; }
+.creation-navigation .creation-label { border-radius: 18px; background: #ffffffd9; color: #1e51bd; }
+.creation-navigation .back-to-library:hover { color: #174dcc; }
+.creation-navigation a:focus-visible { outline: 2px solid #285fda; outline-offset: -2px; border-radius: 18px; }
 @media (max-width: 800px) { .subnavigation-inner { padding: 0 24px; } }
 @media (max-width: 600px) { .subnavigation-inner { gap: 24px; padding: 0 16px; } a { padding-top: 14px; padding-bottom: 11px; font-size: 13px; } }
 </style>

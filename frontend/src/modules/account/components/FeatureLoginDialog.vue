@@ -23,15 +23,15 @@ async function login() {
 </script>
 <template>
   <dialog ref="dialog" aria-labelledby="feature-login-title" aria-describedby="feature-login-description" @cancel.prevent="prompt.close()">
-    <h2 id="feature-login-title">登录后享用更多功能~</h2>
-    <p id="feature-login-description">登录后可管理个人经历、创建简历并使用 AI 优化工具。</p>
+    <h2 id="feature-login-title">登录后继续</h2>
+    <p id="feature-login-description">个人经历、简历和 AI 对话都保存在你的账号中。登录后会返回刚才选择的页面。</p>
     <div class="dialog-actions"><button type="button" class="cancel-button" autofocus @click="prompt.close()">取消</button><button type="button" class="primary-button" @click="login">去登录</button></div>
   </dialog>
 </template>
 <style scoped>
-dialog { width: min(440px, calc(100vw - 40px)); padding: 28px; border: 1px solid #d4e2e1; border-radius: 14px; color: #172b36; box-shadow: 0 18px 60px rgb(16 47 53 / 18%); }
-dialog::backdrop { background: rgb(16 47 53 / 38%); }
-h2 { font-size: 21px; margin: 0 0 12px; }p { color: #64777e; font-size: 14px; }
+dialog { width: min(440px, calc(100vw - 40px)); padding: 28px; border: 1px solid var(--jh-line); border-radius: 12px; color: var(--jh-ink); box-shadow: 0 18px 60px rgb(25 48 72 / 15%); }
+dialog::backdrop { background: rgb(28 50 72 / 30%); }
+h2 { font: 650 26px/1.45 var(--jh-serif); margin: 0 0 12px; }p { color: var(--jh-muted); font-size: 14px; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 12px; margin-top: 24px; }
-.cancel-button { padding: 10px 17px; border: 1px solid #b8cdce; background: white; color: #24565a; border-radius: 7px; }
+.cancel-button { padding: 10px 17px; border: 1px solid #c9d9e5; background: white; color: var(--jh-accent); border-radius: 7px; }
 </style>

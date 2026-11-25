@@ -12,6 +12,7 @@ export interface CopilotStart {
   targetId?: string
 }
 export interface AnswerSyncInput { id: string; question: string; answer: string; factId?: string }
+export interface AnswerSubmission { requestId: string; answers: AnswerSyncInput[]; allowProfileSync: boolean }
 export interface CopilotResult {
   status: 'READY' | 'BLOCKED'; source: string; requirements: string[]
   checks: { sectionId: string; status: string; factIds: string[]; reason: string; evidence: { factId: string; quote: string }[] }[]
@@ -27,7 +28,7 @@ export interface CopilotConversation {
   adoption?: { status: 'ADOPTED' | 'NOT_ADOPTED' | 'UNAVAILABLE'; resumeId: string; versionId: string | null;
     versionNumber: number; label: string | null; savedAt: string | null; currentVersion: boolean } | null
   assistantIntent?: 'DISCUSS' | 'CLARIFY' | 'EDIT'
-  questions?: { id: string; prompt: string; options: string[] }[]
+  questions?: { id: string; prompt: string; options: string[]; kind?: 'FACT' | 'PREFERENCE' | null }[]
   allowAutonomousChanges?: boolean
 }
 const root = '/api/ai-tools/copilot'
@@ -43,7 +44,8 @@ export const listConversations = () => request<ConversationSummary[]>(`${root}/c
 export const sendCopilotMessage = (id: string, requestId: string, content: string) =>
   mutate<CopilotConversation>(`/conversations/${encodeURIComponent(id)}/messages`, { requestId, content })
 export const endCopilot = (id: string) => mutate<CopilotConversation>(`/conversations/${encodeURIComponent(id)}/end`)
-export const syncCopilotAnswers = (id: string, answers: AnswerSyncInput[], allowProfileSync = false) => mutate<CopilotConversation>(`/conversations/${encodeURIComponent(id)}/answers/sync`, { answers, allowProfileSync })
+export const syncCopilotAnswers = (id: string, submission: AnswerSubmission) =>
+  mutate<CopilotConversation>(`/conversations/${encodeURIComponent(id)}/answers/sync`, submission)
 export const analyzeExperiences = (id: string) => mutate<CopilotConversation>(`/conversations/${encodeURIComponent(id)}/analysis`)
 export const deleteConversation = (id: string) => mutate<void>(`/conversations/${encodeURIComponent(id)}`, undefined, 'DELETE')
 export const getProposal = (taskId: string) => request<ChangeProposal>(`${root}/proposals/${encodeURIComponent(taskId)}`)

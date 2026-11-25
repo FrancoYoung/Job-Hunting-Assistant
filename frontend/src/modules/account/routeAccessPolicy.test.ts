@@ -9,6 +9,7 @@ const student: CurrentUser = { userId: 'student-demo', username: 'student_1', ro
 const component = { template: '<div />' }
 const routes: RouteRecordRaw[] = [
   { path: '/', name: 'HomePage', component },
+  { path: '/journey', name: 'JourneyPage', component },
   { path: '/jobs', name: 'JobsPage', component },
   { path: '/account', name: 'AccountPage', component },
   { path: '/account/continuation', name: 'AccountContinuationPage', component },
@@ -43,6 +44,7 @@ describe('account route policy', () => {
       expect(accountEntryLocation(router.resolve('/jobs/jd?targetId=test#details'))).toEqual({ name: 'AccountPage', query: { redirect: '/jobs/jd?targetId=test#details' } })
       expect(accountEntryLocation(router.resolve('/account?redirect=/jobs/jd'))).toEqual({ name: 'AccountPage', query: { redirect: '/jobs/jd' } })
       expect(accountEntryLocation(router.resolve('/account'))).toEqual({ name: 'AccountPage', query: {} })
+      expect(accountEntryLocation(router.resolve('/journey'))).toEqual({ name: 'AccountPage', query: { redirect: '/journey' } })
       expect(accountEntryLocation(router.resolve('/'))).toEqual({ name: 'AccountPage', query: { redirect: '/' } })
     } finally { dispose() }
   })
@@ -93,12 +95,14 @@ describe('account route policy', () => {
     } finally { dispose() }
   })
 
-  it('keeps the public homepage for both signed-out and signed-in visitors', async () => {
+  it('keeps the market homepage and journey public for both signed-out and signed-in visitors', async () => {
     for (const authenticated of [false, true]) {
       const { router, prompt, initialize, ensureGuest, dispose } = setup(authenticated ? 'AUTHENTICATED' : 'ANONYMOUS', authenticated ? student : null)
       try {
         await router.push('/')
         expect(router.currentRoute.value.name).toBe('HomePage')
+        await router.push('/journey')
+        expect(router.currentRoute.value.name).toBe('JourneyPage')
         expect(initialize).not.toHaveBeenCalled()
         expect(ensureGuest).not.toHaveBeenCalled()
         expect(prompt.destination.value).toBeNull()

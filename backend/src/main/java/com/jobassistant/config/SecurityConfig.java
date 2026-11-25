@@ -69,6 +69,7 @@ public class SecurityConfig {
             ).permitAll().requestMatchers(org.springframework.http.HttpMethod.POST,
                 "/api/account/register", "/api/account/login", "/api/account/logout", "/api/account/guest-session"
             ).permitAll()
+            .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/jobs/market-home").permitAll()
             .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/account/password").hasAnyRole("STUDENT", "ADMIN")
             .requestMatchers("/api/account/avatar").hasAnyRole("STUDENT", "ADMIN")
             .requestMatchers("/api/account/flow-intents/*/claim", "/api/account/flow-intents/*/target-continuation",

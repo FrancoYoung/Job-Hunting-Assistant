@@ -14,9 +14,15 @@ onBeforeUnmount(() => window.removeEventListener('storage', storage))
 <template>
   <aside v-if="journey.state.value.active && stage" class="journey-return" aria-label="求职向导接续">
     <div><span class="guide-caption">求职向导</span><strong>第 {{ stage }} 步 · {{ journeySteps[stage - 1]?.title }}</strong><span class="return-help">完成操作后，回到向导检查进度。</span></div>
-    <div class="return-actions"><RouterLink to="/">返回向导继续</RouterLink><button type="button" @click="journey.stop">退出引导</button></div>
+    <div class="return-actions"><RouterLink to="/journey">返回向导继续</RouterLink><button type="button" @click="journey.stop">退出引导</button></div>
   </aside>
 </template>
 <style scoped>
-.journey-return{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px max(32px,calc((100vw - 1376px)/2));background:#eaf4ed;border-bottom:1px solid #d4e5da;color:#295b40;font-size:13px}.journey-return>div{display:flex;align-items:center;gap:16px;flex-wrap:wrap}.guide-caption{font-size:12px;color:#516f5c}.return-help{color:#5c7464;font-size:12px}.return-actions{flex-shrink:0}.return-actions a{padding:8px 13px;background:#fff;border:1px solid #bfd5c7;border-radius:7px;color:#246543;text-decoration:none}.return-actions button{padding:6px 0;background:transparent;border:0;color:#62786a;font-size:12px}@media(max-width:800px){.journey-return{padding:12px 24px;flex-wrap:wrap}.return-help{display:none}}@media(max-width:600px){.journey-return{padding:12px 16px}.journey-return>div{gap:12px}}
+.journey-return { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 10px max(var(--board-gutter), calc((100% - var(--board-width)) / 2)); background: #f4f8fc; border-bottom: 1px solid #e2eaf1; color: #304d67; font-size: 13px; }
+.journey-return > div { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; }
+.guide-caption, .return-help { color: var(--jh-muted); font-size: 12px; }
+.return-actions { flex-shrink: 0; }
+.return-actions a { padding: 6px 11px; border-radius: 6px; border: 1px solid #c5d7e5; color: var(--jh-accent); background: #fff; text-decoration: none; }
+.return-actions button { padding: 6px 0; border: 0; background: transparent; font-size: 12px; color: var(--jh-muted); }
+@media (max-width: 800px) { .journey-return { flex-wrap: wrap; } .return-help { display: none; } }
 </style>

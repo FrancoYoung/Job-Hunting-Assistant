@@ -29,6 +29,11 @@ describe('product navigation', () => {
     const html = await render('STUDENT')
     expect(html).toContain('fictional_user，账号设置'); expect(html).not.toContain('管理中心'); expect(html).not.toContain('登录 / 注册')
   })
+  it('uses the glass account settings layout after sign-in and the entry layout for guests', async () => {
+    expect(await render('STUDENT', '/account')).toContain('glass-shell')
+    expect(await render('ADMIN', '/account')).toContain('glass-shell')
+    expect(await render(null, '/account')).not.toContain('glass-shell')
+  })
   it('places one jobs subnavigation between the header and main content for all public jobs pages', async () => {
     for (const role of [null, 'STUDENT'] as const) {
       for (const [path, label] of [['/jobs', '职位'], ['/jobs/jd', '粘贴 JD 分析'], ['/jobs/recruitment', '公司']]) {

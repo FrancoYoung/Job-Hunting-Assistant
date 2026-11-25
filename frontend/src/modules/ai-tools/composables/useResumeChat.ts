@@ -3,7 +3,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useAccountSession, useJobJourney } from '@/modules/account'
 import { getResume, type ResumeVersion } from '@/modules/resume'
 import { ApiError } from '@/shared/api/http'
-import { analyzeExperiences, deleteConversation, endCopilot, getConversation, sendCopilotMessage, startCopilot, syncCopilotAnswers, type CopilotConversation } from '../api/copilot'
+import { analyzeExperiences, deleteConversation, endCopilot, getConversation, startCopilot, syncCopilotAnswers, type AnswerSubmission, type CopilotConversation } from '../api/copilot'
 import { useWorkspace } from './useWorkspace'
 import { streamCopilotMessage } from '../api/stream'
 
@@ -31,7 +31,18 @@ export function useResumeChat() {
   const locked = computed(() => loading.value || busy.value || extraBusy.value || ['CHATTING', 'ENDING'].includes(current.value?.state || ''))
   const canSend = computed(() => !locked.value && (current.value ? current.value.state === 'OPEN' : !!version.value && consent.value) && workspace.info.value?.configured === true)
   const pending = workspace.pending
-  watch(() => [current.value?.id, JSON.stringify(current.value?.questions)], () => { questionAnswers.value = {}; questionSelections.value = {}; factSyncConsent.value = true })
+  const structuredAnswers = computed(() => {
+    const version = /^resume-agent-\d{8}-v(\d+)$/.exec(workspace.info.value?.promptVersion || '')
+    return Number(version?.[1]) >= 2
+  })
+  const canSyncFacts = computed(() => structuredAnswers.value && current.value?.source === 'MODULE_SNAPSHOT'
+    && current.value.questions?.some(question => question.kind === 'FACT'))
+  const pendingAnswers = computed(() => current.value && workspace.answerSubmissions.get(current.value.id))
+  const questionSet = computed(() => JSON.stringify((current.value?.questions || []).map(q => [q.id, q.prompt, q.options, q.kind])))
+  watch([() => current.value?.id, questionSet, () => current.value?.messages.length], () => {
+    questionAnswers.value = {}; questionSelections.value = {}; factSyncConsent.value = true
+  })
+  function cardAnswer(id: string) { return composeQuestionAnswer(questionSelections.value[id] || [], questionAnswers.value[id]) }
   let serial = 0, alive = true, lastScope = '', lastEpoch = account.epoch.value
   const valid = (run: number, epoch: number) => alive && serial === run && account.epoch.value === epoch
   async function scroll() { await nextTick(); transcript.value?.scrollTo({ top: transcript.value.scrollHeight, behavior: 'smooth' }) }
@@ -117,13 +128,14 @@ export function useResumeChat() {
   }
   async function act(kind: 'finish' | 'analyze' | 'refresh' | 'delete') {
     if (!current.value || busy.value || loading.value || extraBusy.value || locked.value && kind !== 'refresh') return
+    if (kind === 'finish' && current.value.questions?.length) { error.value = '请先回答本轮澄清问题。'; return }
     const id = current.value.id, run = serial, epoch = account.epoch.value
     busy.value = true; error.value = ''
     try {
       if (kind === 'delete') {
         await deleteConversation(id)
         if (!valid(run, epoch)) return
-        workspace.drafts.delete(`conversation:${id}`); pending.delete(id); message.value = ''
+        workspace.drafts.delete(`conversation:${id}`); pending.delete(id); workspace.answerSubmissions.delete(id); message.value = ''
         await router.replace({ path: '/ai-tools', query: resumeId.value ? { resumeId: resumeId.value } : {} })
       } else {
         const value = kind === 'finish' ? await endCopilot(id) : kind === 'analyze' ? await analyzeExperiences(id) : await getConversation(id)
@@ -167,27 +179,54 @@ export function useResumeChat() {
     if (questionAnswers.value[questionId] === QUESTION_UNCERTAIN) questionAnswers.value = { ...questionAnswers.value, [questionId]: '' }
   }
   async function submitAnswers() {
-    const questions = current.value?.questions || []
-    const answers = questions.map(q => ({ id: q.id, question: q.prompt, answer: composeQuestionAnswer(questionSelections.value[q.id] || [], questionAnswers.value[q.id]) }))
-    if (!questions.length || answers.some(answer => !answer.answer)) { error.value = '请逐项回答，也可以选择“暂不确定”。'; return }
-    if (current.value && factSyncConsent.value && answers.some(answer => answer.answer !== QUESTION_UNCERTAIN)) {
-      const run = serial, epoch = account.epoch.value
-      busy.value = true; error.value = ''
-      try {
-        const value = await syncCopilotAnswers(current.value.id, answers, true)
-        if (!valid(run, epoch)) return
-        current.value = value; questionAnswers.value = {}; questionSelections.value = {}; factSyncConsent.value = true
-        busy.value = false
-        message.value = '我补充了问题卡片中的信息，并允许同步到经历库：\n' + answers.map(answer => `${answer.question}\n答：${answer.answer}`).join('\n\n')
+    const conversation = current.value
+    if (!conversation || !canSend.value) return
+    let submission = workspace.answerSubmissions.get(conversation.id)
+    if (!submission) {
+      const questions = conversation.questions || []
+      const answers = questions.map(q => ({
+        id: q.id, question: q.prompt,
+        answer: cardAnswer(q.id),
+      }))
+      if (!questions.length || answers.some(a => !a.answer)) { error.value = '请逐项回答，也可以选择“暂不确定”。'; return }
+      const longAnswer = answers.findIndex(a => a.answer.length > 400)
+      if (longAnswer >= 0) {
+        error.value = `第 ${longAnswer + 1} 题的选项和文字合计 ${answers[longAnswer]!.answer.length} 字，请缩短至 400 字以内。`
+        return
+      }
+      if (!structuredAnswers.value) {
+        message.value = '针对你刚才的问题，我的回答是：\n' + answers.map(a => `${a.question.slice(0, 160)}\n答：${a.answer}`).join('\n\n')
         await send()
-      } catch (e) { if (valid(run, epoch)) error.value = e instanceof Error ? e.message : '经历同步失败，回答仍保留在问题卡片中。' }
-      finally { if (valid(run, epoch)) busy.value = false }
-    } else {
-      message.value = '针对你刚才的问题，我的回答是：\n' + answers.map(answer => `${answer.question.slice(0, 160)}\n答：${answer.answer.slice(0, 400)}`).join('\n\n')
-      await send()
+        return
+      }
+      const allowProfileSync = Boolean(canSyncFacts.value && factSyncConsent.value && questions.some((q, i) =>
+        q.kind === 'FACT' && answers[i]!.answer !== QUESTION_UNCERTAIN))
+      submission = { requestId: crypto.randomUUID(), answers, allowProfileSync }
+      workspace.answerSubmissions.set(conversation.id, submission)
     }
+    await continueAnswers(conversation.id, submission)
+  }
+  async function continueAnswers(id: string, submission: AnswerSubmission) {
+    const run = serial, epoch = account.epoch.value
+    busy.value = true; error.value = ''
+    try {
+      const value = await syncCopilotAnswers(id, submission)
+      if (!valid(run, epoch)) return
+      if (value.id !== id || value.base.resumeId !== current.value?.base.resumeId) throw new Error('返回的问答不属于当前会话，请重新读取。')
+      current.value = value
+      workspace.answerSubmissions.delete(id)
+      if (value.state !== 'OPEN' || value.questions?.length || value.messages.at(-1)?.role === 'assistant') return
+      message.value = '请基于刚才的问题和回答，继续处理本轮简历需求。'
+      pending.set(id, { id: `continue-${submission.requestId}`, text: message.value })
+      busy.value = false
+      await send()
+    } catch (e) {
+      if (!valid(run, epoch)) return
+      if (e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 408) workspace.answerSubmissions.delete(id)
+      error.value = e instanceof Error ? e.message : '回答提交未确认，请重试。'
+    } finally { if (valid(run, epoch)) busy.value = false }
   }
   onUnmounted(() => { keepDraft(); alive = false; serial++; streamAbort?.abort() })
   return { workspace, current, version, resumeId, selected, resumeName, message, consent, loading, busy, locked, canSend, error, details, extraBusy, transcript, deleteConfirm, send, act, supplement, acceptSuggestion, load,
-    streamingText, streamActive, agentSteps, questionAnswers, questionSelections, toggleQuestionOption, chooseQuestionUncertain, clearQuestionUncertain, submitAnswers, stop: () => streamAbort?.abort() }
+    streamingText, streamActive, agentSteps, questionAnswers, questionSelections, canSyncFacts, factSyncConsent, pendingAnswers, cardAnswer, toggleQuestionOption, chooseQuestionUncertain, clearQuestionUncertain, submitAnswers, stop: () => streamAbort?.abort() }
 }

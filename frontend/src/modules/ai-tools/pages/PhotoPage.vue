@@ -7,6 +7,13 @@ const photos=ref<PhotoAsset[]>([]),account=useAccountSession(),selectedId=ref(''
 const current=computed(()=>photos.value.find(photo=>photo.id===selectedId.value))
 const busy=ref(''),editorBusy=ref(false),error=ref(''),notice=ref(''),connected=ref(false),engineAvailable=ref(false),outfitAvailable=ref(false),revision=ref(0)
 const locked=computed(()=>!!busy.value||editorBusy.value)
+const serviceStatus = computed(() => {
+  if (busy.value === '正在检查服务…') return '正在连接照片服务…'
+  if (!connected.value) return '照片服务尚未连接'
+  return engineAvailable.value && outfitAvailable.value
+    ? '本地分割与正装素材已就绪 · 照片在本机处理'
+    : '本地分割模型或正装素材未就绪，暂时不能编辑'
+})
 const pendingDelete=ref<'original'|'all'|null>(null),uploadInput=ref<HTMLInputElement>(),editor=ref<InstanceType<typeof PhotoEditor>>()
 let generation=0
 watch(account.epoch,()=>{generation++;photos.value=[];selectedId.value='';pendingDelete.value=null;notice.value='';error.value='';connected.value=false;editorBusy.value=false})
@@ -20,17 +27,97 @@ const imageUrl=(photo:PhotoAsset,kind:'original'|'preview'|'saved',download=fals
 onMounted(connect)
 </script>
 <template>
-  <section class="photo-workspace" :aria-busy="locked">
-    <header class="photo-heading"><div><span class="eyebrow">简历工具栏 · 证件照</span><h1>保留真实的你，调整合适的正装</h1><p>分割修正、拖拽换装、领口衔接，最后裁切保存。</p></div><RouterLink to="/resumes">返回我的简历</RouterLink></header>
-    <div class="service-line"><span :class="{ready:engineAvailable&&outfitAvailable}" class="dot"></span><span>{{ !connected?'正在连接照片服务':engineAvailable&&outfitAvailable?'本地分割与正装素材已就绪 · 照片在本机处理':'本地分割模型或正装素材未就绪，暂时不能编辑' }}</span><button :disabled="locked" @click="connect">重新检查</button></div>
-    <p v-if="error" class="error" role="alert">{{ error }}</p><p v-if="busy||notice" class="notice" role="status">{{ busy||notice }}</p>
-    <section class="upload-card" aria-labelledby="photo-upload-title"><div><h2 id="photo-upload-title">1. 上传照片并自动分割</h2><p>清晰、单人、正面、光线均匀；尽量露出头顶、颈部和双肩。JPG / PNG，最大 8 MB。</p></div><input ref="uploadInput" type="file" accept="image/jpeg,image/png" aria-label="选择人像照片" class="visually-hidden" :disabled="locked||!connected||!engineAvailable||!outfitAvailable" @change="chooseFile"><button class="primary" :disabled="locked||!connected||!engineAvailable||!outfitAvailable" @click="uploadInput?.click()">{{ current?'上传另一张照片':'选择人像照片' }}</button></section>
-    <PhotoEditor v-if="current?.originalAvailable&&engineAvailable&&outfitAvailable" :key="account.epoch.value+':'+current.id" ref="editor" :photo="current" @update="update" @busy="editorBusy=$event" />
-    <section v-else-if="current" class="card"><h2>此照片的原图已删除</h2><p>已有结果仍可下载。继续分割与换装需要重新上传原图。</p><img v-if="current.preview||current.saved" class="saved-image" :src="imageUrl(current,current.preview?'preview':'saved')" alt="已有证件照结果"><a v-if="current.preview" :href="imageUrl(current,'preview',true)" download="id-photo-preview.png">下载已有预览</a></section>
-    <section class="card" aria-labelledby="photo-records-title"><div class="card-title"><h2 id="photo-records-title">照片记录</h2><span>{{ photos.length }} / 20 组</span></div><p v-if="!photos.length">上传后，照片会显示在这里。空白编辑不会自动保存结果。</p><div v-else class="photo-history"><article v-for="photo in photos" :key="photo.id" :class="{selected:photo.id===selectedId}"><button class="history-select" :disabled="locked" @click="select(photo)"><img v-if="photo.saved||photo.preview||photo.originalAvailable" :src="imageUrl(photo,photo.saved?'saved':photo.preview?'preview':'original')" alt="照片记录缩略图"><span>{{ photo.saved?'已保存结果':photo.preview?'预览待保存':'待编辑' }}</span></button><a v-if="photo.saved" :href="imageUrl(photo,'saved',true)" download="id-photo.png">下载已保存照片 ↓</a></article></div><div v-if="current" class="delete-actions"><button v-if="current.originalAvailable" :disabled="locked" @click="pendingDelete='original'">删除上传原图</button><button class="danger" :disabled="locked" @click="pendingDelete='all'">删除整组照片</button></div><div v-if="pendingDelete" class="delete-confirm" role="alert"><p>{{ pendingDelete==='original'?'删除原图后，未保存的分割与换装编辑将丢失，已有预览和保存结果保留。':'将删除此组原图、预览和保存结果，无法撤销。' }}</p><button :disabled="locked" @click="confirmDelete">确认删除</button><button @click="pendingDelete=null">取消</button></div></section>
-    <p class="privacy-note">照片归当前登录账号所有，其他账号和管理员不能访问。本地文件在创建 24 小时后于下一次上传或启动时清理。编辑中的蒙版和正装位置仅保留在当前页面，离开前请生成并保存。工具复用本地人像分割及正装素材，不生成或替换脸部；输出尺寸调整会重采样。侧脸、遮挡、长发和光线差异仍可能影响效果。</p>
+  <section class="tool-workspace photo-workspace" aria-labelledby="photo-title" :aria-busy="locked">
+    <div class="tool-content">
+      <header class="tool-heading">
+        <div><h1 id="photo-title">简历证件照</h1><p>从一张正面人像开始，调整背景、正装和裁切尺寸。</p></div>
+      </header>
+      <section class="glass-panel upload-card" aria-labelledby="photo-upload-title">
+        <div class="upload-main">
+          <div class="portrait-art" aria-hidden="true"><i></i></div>
+          <div>
+            <h2 id="photo-upload-title">上传人像照片</h2>
+            <p>选取光线均匀的单人正面照，露出头顶、颈部和双肩。</p>
+            <small>JPG 或 PNG，最大 8 MB</small>
+          </div>
+          <input ref="uploadInput" type="file" accept="image/jpeg,image/png" hidden :disabled="locked || !connected || !engineAvailable || !outfitAvailable" @change="chooseFile">
+          <button class="primary" :disabled="locked || !connected || !engineAvailable || !outfitAvailable" @click="uploadInput?.click()">{{ current ? '上传另一张照片' : '选择人像照片' }}</button>
+        </div>
+        <div class="service-line">
+          <span class="dot" :class="{ ready: connected && engineAvailable && outfitAvailable }" aria-hidden="true"></span>
+          <span role="status">{{ serviceStatus }}</span>
+          <button :disabled="locked" @click="connect">重新检查</button>
+        </div>
+      </section>
+      <p v-if="error" class="error" role="alert">{{ error }}</p>
+      <p v-if="busy || notice" class="notice" role="status">{{ busy || notice }}</p>
+      <PhotoEditor v-if="current?.originalAvailable && engineAvailable && outfitAvailable" :key="account.epoch.value + ':' + current.id"
+        ref="editor" :photo="current" @update="update" @busy="editorBusy = $event" />
+      <section v-else-if="current" class="glass-panel records-panel">
+        <h2>{{ current.originalAvailable ? '暂时无法编辑' : '此照片的原图已删除' }}</h2>
+        <p>{{ current.originalAvailable ? '照片服务就绪后可继续编辑。' : '继续分割与换装需要重新上传原图。' }}</p>
+        <img v-if="current.preview || current.saved" class="saved-image" :src="imageUrl(current, current.preview ? 'preview' : 'saved')" alt="已有证件照结果">
+        <a v-if="current.preview" class="tool-link" :href="imageUrl(current, 'preview', true)" download="id-photo-preview.png">下载已有预览</a>
+      </section>
+
+      <section class="glass-panel records-panel" aria-labelledby="photo-records-title">
+        <div class="card-title"><h2 id="photo-records-title">照片记录</h2><span v-if="connected">{{ photos.length }} / 20 组</span></div>
+        <p v-if="!connected" class="empty-records">{{ busy ? '正在读取照片记录…' : '连接照片服务后，可查看本账号的照片。' }}</p>
+        <p v-else-if="!photos.length" class="empty-records">还没有照片记录。上传后可在这里继续编辑，或下载已保存的结果。</p>
+        <div v-else class="photo-history">
+          <article v-for="photo in photos" :key="photo.id" :class="{ selected: photo.id === selectedId }">
+            <button class="history-select" :disabled="locked" :aria-pressed="photo.id === selectedId" @click="select(photo)">
+              <img v-if="photo.saved || photo.preview || photo.originalAvailable" :src="imageUrl(photo, photo.saved ? 'saved' : photo.preview ? 'preview' : 'original')" alt="照片记录缩略图">
+              <span>{{ photo.saved ? '已保存结果' : photo.preview ? '预览待保存' : '待编辑' }}</span>
+            </button>
+            <a v-if="photo.saved" :href="imageUrl(photo, 'saved', true)" download="id-photo.png">下载已保存照片 ↓</a>
+          </article>
+        </div>
+        <div v-if="current" class="delete-actions">
+          <button v-if="current.originalAvailable" :disabled="locked" @click="pendingDelete = 'original'">删除上传原图</button>
+          <button class="danger" :disabled="locked" @click="pendingDelete = 'all'">删除整组照片</button>
+        </div>
+        <div v-if="pendingDelete" class="delete-confirm" role="alert">
+          <p>{{ pendingDelete === 'original' ? '删除原图后，未保存的分割与换装编辑将丢失，已有预览和保存结果保留。' : '将删除此组原图、预览和保存结果，无法撤销。' }}</p>
+          <button :disabled="locked" @click="confirmDelete">确认删除</button><button @click="pendingDelete = null">取消</button>
+        </div>
+      </section>
+      <p class="tool-note">照片仅供当前账号使用。本地文件在创建 24 小时后的下一次上传或服务启动时清理。离开前请生成并保存结果，蒙版和正装位置仅保留在当前页面。</p>
+    </div>
   </section>
 </template>
+<style scoped src="../utility-panels.css"></style>
 <style scoped>
-.photo-workspace{max-width:1200px;margin:auto;color:#2a4b3b}.photo-heading,.upload-card,.card-title{display:flex;align-items:center;justify-content:space-between;gap:20px}.photo-heading h1{font-size:28px;margin:10px 0}.photo-heading p,.upload-card p,.privacy-note{font-size:13px;color:#738579;line-height:1.8}.photo-heading a,a{color:#1d6b50;font-size:13px}.eyebrow{font-size:12px;color:#638472}.service-line{display:flex;align-items:center;gap:10px;font-size:13px;flex-wrap:wrap;margin:24px 0;color:#698071}.dot{width:8px;height:8px;border-radius:50%;background:#c99a5e}.dot.ready{background:#3b9474}.upload-card,.card{padding:24px;background:#fff;border:1px solid #dce7df;border-radius:12px;margin-top:22px}.upload-card h2,.card h2{font-size:17px;margin:0}.upload-card p{margin:10px 0 0}.upload-card button{flex-shrink:0}button{padding:9px 14px;background:#fff;border:1px solid #cddfd3;border-radius:6px;color:#315e46;font:inherit;font-size:13px;cursor:pointer}.primary{background:#1d6b50;border-color:#1d6b50;color:#fff}button:disabled{opacity:.5;cursor:not-allowed}.notice,.error{padding:13px 16px;background:#edf5ef;color:#315e46;font-size:13px;line-height:1.8;border-radius:8px}.error{background:#fff0ec;color:#a54437}.card-title span{font-size:12px;color:#819084}.photo-history{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:16px;margin-top:20px}.photo-history article{padding:12px;border:1px solid #e2eae5;border-radius:8px;text-align:center}.photo-history article.selected{border-color:#6c9a7d;background:#f5faf6}.history-select{display:flex;align-items:center;flex-direction:column;gap:10px;border:0;background:none;width:100%;padding:0;margin-bottom:12px}.history-select img{height:110px;width:90px;object-fit:contain}.history-select span,.photo-history a{font-size:12px}.delete-actions{display:flex;justify-content:flex-end;gap:12px;margin-top:20px}.danger{color:#a65d50}.delete-confirm{background:#fff5ef;padding:16px;border-radius:8px;margin-top:16px;font-size:13px}.delete-confirm button{margin-right:10px}.privacy-note{font-size:12px;margin-top:22px}.saved-image{display:block;max-height:300px;margin:20px 0}.visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}@media(max-width:650px){.photo-heading,.upload-card{flex-direction:column;align-items:stretch}.photo-heading h1{font-size:24px}.upload-card,.card{padding:18px}.delete-actions{justify-content:flex-start;flex-wrap:wrap}}
+.upload-main, .service-line, .card-title, .delete-actions { display: flex; align-items: center; gap: 12px; }
+.upload-card { padding: 0 clamp(16px, 1.7vw, 26px); }
+.upload-main { gap: 18px; min-height: 124px; padding: 18px 0; }
+.portrait-art { position: relative; display: grid; place-items: center; flex: 0 0 61px; height: 75px; border: 1px solid white; border-radius: 12px; background: linear-gradient(130deg,#e8f4ff,#cbdffb); box-shadow: inset 0 1px white, 0 4px 9px #52759825; }
+.portrait-art i { position: relative; width: 36px; height: 47px; border: 1px solid #8db1df; border-radius: 6px; overflow: hidden; background: #ffffffa8; }
+.portrait-art i::before, .portrait-art i::after { content: ''; position: absolute; left: 50%; transform: translateX(-50%); }
+.portrait-art i::before { top: 7px; width: 13px; height: 15px; background: #8cafe0; border-radius: 50%; }
+.portrait-art i::after { bottom: -6px; width: 30px; height: 26px; background: #a6c4eb; border-radius: 48%; }
+.upload-main h2, .records-panel h2 { margin: 0; font-size: 20px; letter-spacing: -.03em; line-height: 1.4; }
+.upload-main p, .records-panel p { color: var(--studio-muted); font-size: 14px; }
+.upload-main p { margin: 6px 0 2px; line-height: 1.6; }
+.upload-main small { color: var(--studio-muted); font-size: 12px; }
+.upload-main button { flex-shrink: 0; margin-left: auto; }
+.service-line { min-height: 47px; border-top: 1px solid #cddded; color: var(--studio-muted); font-size: 12px; }
+.service-line .dot { flex: 0 0 7px; height: 7px; border-radius: 50%; background: #c09454; }
+.service-line .dot.ready { background: #34806d; }
+.service-line button { margin-left: auto; min-height: 26px; border: 0; background: transparent; }
+.records-panel { padding: 19px clamp(16px, 1.7vw, 26px); margin-top: 16px; }
+.card-title span { color: var(--studio-muted); font-size: 13px; }
+.records-panel .empty-records { margin: 13px 0 0; padding: 21px 14px; border-radius: 12px; border: 1px dashed #b8cee5; background: #f6fbff9c; text-align: center; }
+.photo-history { display: grid; grid-template-columns: repeat(auto-fill,minmax(135px,1fr)); gap: 12px; margin-top: 14px; }
+.photo-history article { padding: 8px; border: 1px solid #ccdeef; border-radius: 12px; text-align: center; background: #ffffffcb; }
+.photo-history article.selected { border-color: #80a7e4; background: #eaf3ff; }
+.photo-history .history-select { display: grid; justify-items: center; width: 100%; border: 0; background: transparent; color: var(--studio-ink); }
+.history-select img { height: 94px; width: 86px; object-fit: contain; }
+.photo-history a { display: inline-block; margin-top: 6px; color: var(--studio-blue); font-size: 12px; }
+.saved-image { display: block; max-height: 230px; margin: 12px auto; }
+.delete-actions { justify-content: end; margin-top: 15px; }
+.delete-actions .danger, .delete-confirm button:first-of-type { color: #91392f; }
+.delete-confirm { padding: 12px 14px; margin-top: 10px; border: 1px solid #e3c1bb; border-radius: 10px; background: #fff5f1; }
+.delete-confirm p { margin: 0 0 8px; color: #853e32; }
+.delete-confirm button { margin-right: 8px; }
 </style>

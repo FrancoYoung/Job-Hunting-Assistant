@@ -127,6 +127,7 @@
 | `backend/src/main/java/com/jobassistant/modules/jobs/service/JobsDataLifecycleService.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/jobs/service/JobsException.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/jobs/service/JobsService.java` | 目标岗位快照，当前调用明确返回未实现错误 |
+| `backend/src/main/java/com/jobassistant/modules/jobs/service/MarketHome.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/jobs/service/MatchingService.java` | 基于证据和版本化规则计算匹配度，预留业务实现位置 |
 | `backend/src/main/java/com/jobassistant/modules/jobs/service/RecommendationService.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/jobs/service/RecruitmentService.java` | 职位采集、标准化、去重与手工维护，预留业务实现位置 |
@@ -157,6 +158,7 @@
 | `frontend/src/modules/jobs/api/business.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/jobs/api/business.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/jobs/api/client.ts` | 本模块 HTTP 调用入口，业务接口由负责人补充 |
+| `frontend/src/modules/jobs/api/marketHome.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/jobs/api/types.ts` | 与后端公开契约对应的类型，修改需协调调用方 |
 | `frontend/src/modules/jobs/assets/lenovo-brand.jpg` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/jobs/assets/netease-brand.png` | 按文件名承担对应工程职责；变更由所属成员审核 |
@@ -169,6 +171,7 @@
 | `frontend/src/modules/jobs/components/JobsTargetPicker.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/jobs/components/MatchResultPanel.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/jobs/components/MatchResultPanel.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/jobs/components/PositionIndex.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/jobs/components/PostingEditor.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/jobs/components/RecruitmentCard.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/jobs/components/RequirementEvidenceList.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
@@ -179,6 +182,7 @@
 | `frontend/src/modules/jobs/model/companyCatalog.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/jobs/model/companyCatalog.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/jobs/model/matching.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/jobs/model/positionPreview.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/jobs/model/recruitmentCatalog.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/jobs/model/recruitmentCatalog.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/jobs/model/useCampusCollection.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
@@ -190,6 +194,7 @@
 | `frontend/src/modules/jobs/pages/JobsFlow.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/jobs/pages/JobsPage.vue` | 画像、匹配证据、能力缺口和学习建议页面 |
 | `frontend/src/modules/jobs/pages/RecruitmentPage.vue` | 采集与手工职位的筛选及详情页面 |
+| `frontend/src/modules/jobs/pages/jobsIndex.css` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/jobs/recruitment.css` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/jobs/routes.ts` | 本模块路由，可独立增加页面 |
 

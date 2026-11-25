@@ -32,6 +32,7 @@ public final class CopilotState {
         public List<com.jobassistant.modules.profile.api.ProfileDocument.Experience> experiences = List.of();
         public List<Turn> turns = new ArrayList<>();
         public Map<String, String> requests = new HashMap<>();
+        public Map<String, String> answerReceipts = new HashMap<>();
         @JsonIgnore public long revision;
         @JsonCreator public Session() { }
         @JsonCreator(mode = JsonCreator.Mode.DISABLED)

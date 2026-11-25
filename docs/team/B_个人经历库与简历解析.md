@@ -217,6 +217,7 @@ A 的完整岗位选择/生成接续仍缺 C `TargetContinuationParticipant`，D
 | `frontend/src/modules/profile/domain/server-continuation.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/profile/domain/server-continuation.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/profile/domain/text-import.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/profile/experience-content.css` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/profile/index.ts` | 本模块唯一跨模块公开入口 |
 | `frontend/src/modules/profile/library.css` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/profile/pages/PdfImportPage.vue` | 解析候选、人工检查、确认与原件删除页面 |

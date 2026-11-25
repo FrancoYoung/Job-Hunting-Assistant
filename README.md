@@ -1,4 +1,4 @@
-# 大学生智能求职助手
+# <img src="frontend/src/shared/assets/falcon.svg" width="48" alt=""> 见机 JobHunting
 
 面向大学生实习求职的 PC Web 项目。技术栈为 Vue 3、TypeScript、Spring Boot 和 MySQL；五名成员各自负责一个模块的前后端。
 

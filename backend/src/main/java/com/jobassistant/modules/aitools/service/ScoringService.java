@@ -1,5 +1,6 @@
 package com.jobassistant.modules.aitools.service;
 
+import com.jobassistant.modules.profile.api.ProfileSnapshot;
 import com.jobassistant.modules.aitools.api.ScoreModels.*;
 import com.jobassistant.modules.aitools.api.CopilotModels.Conversation;
 import com.jobassistant.modules.aitools.domain.CopilotState.*;
@@ -59,7 +60,8 @@ public class ScoringService {
         });
         if (job.report != null) { ensureFresh(owner, job); return job.report; }
         try {
-            var output = ai.complete(List.of(Map.of("role", "system", "content", prompt()), Map.of("role", "user", "content", payload(context, target))));
+            String reference = payload(context, target, context.facts().confirmedExperienceFacts());
+            var output = ai.complete(List.of(Map.of("role", "system", "content", prompt()), Map.of("role", "user", "content", reference)));
             var report = parse(job, context, output);
             // Check freshness while holding A's publication guard, then commit only this reserved revision.
             publish(owner, () -> { ensureFresh(owner, job); job.report = report; job.state = "READY"; job.leaseUntil = null; save(job); return null; });
@@ -152,13 +154,16 @@ public class ScoringService {
         for (String text : target.bonusRequirements()) valid(nonblank(text, 500), "岗位加分要求不能为空且最多 500 字。");
     }
     private String hash(ChatService.ScoringContext context, JobTarget target) {
-        try { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(payload(context, target).getBytes(StandardCharsets.UTF_8))); }
+        // Keep the persisted score fingerprint compatible with reports created before contact filtering.
+        var confirmed = context.facts().facts().stream().filter(ProfileSnapshot.Fact::confirmed).toList();
+        byte[] localFingerprint = payload(context, target, confirmed).getBytes(StandardCharsets.UTF_8);
+        try { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(localFingerprint)); }
         catch (java.security.NoSuchAlgorithmException e) { throw new IllegalStateException(e); }
     }
-    private String payload(ChatService.ScoringContext context, JobTarget target) {
+    private String payload(ChatService.ScoringContext context, JobTarget target, List<ProfileSnapshot.Fact> facts) {
         Map<String, Object> data = new LinkedHashMap<>(); data.put("resume", context.base()); data.put("source", context.source()); data.put("rubric", RUBRIC);
         data.put("profileRevision", context.facts().revision());
-        data.put("confirmedFacts", context.facts().facts().stream().filter(f -> f.confirmed()).toList());
+        data.put("confirmedFacts", facts);
         data.put("target", target);
         if (target != null) {
             var requirements = new ArrayList<Map<String, String>>();

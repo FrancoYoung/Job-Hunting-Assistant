@@ -197,6 +197,7 @@
 | `frontend/src/modules/ai-tools/composables/useResumeChat.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/ai-tools/composables/useResumeChat.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/ai-tools/composables/useWorkspace.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/ai-tools/conversation.css` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/ai-tools/index.ts` | 本模块唯一跨模块公开入口 |
 | `frontend/src/modules/ai-tools/model/photoEditor.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/ai-tools/model/photoEditor.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
@@ -207,6 +208,7 @@
 | `frontend/src/modules/ai-tools/pages/PhotoPage.vue` | 独立上传、生成预览、原图删除与结果管理页面 |
 | `frontend/src/modules/ai-tools/pages/TranslationPage.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/ai-tools/routes.ts` | 本模块路由，可独立增加页面 |
+| `frontend/src/modules/ai-tools/utility-panels.css` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/ai-tools/workspace.css` | 按文件名承担对应工程职责；变更由所属成员审核 |
 
 <!-- ownership:end -->

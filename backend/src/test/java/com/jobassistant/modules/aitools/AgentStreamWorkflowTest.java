@@ -30,6 +30,37 @@ class AgentStreamWorkflowTest {
         chat.streamMessage("alice", session.id(), new Message("m1", "帮我定向修改"), (event, data) -> {});
         verify(ai, times(1)).stream(anyList(), any()); assertThat(chat.get("alice", session.id()).messages()).hasSize(2);
     }
+    @Test void unresolvedQuestionsOverrideEditAndBlockBothGenerationEntrypoints() {
+        stream("""
+            {"reply":"把目标岗位告诉我。","intent":"EDIT","questions":[{"prompt":"目标岗位？","kind":"PREFERENCE"}]}
+            """);
+        var session = chat.start("alice", input());
+        var events = new ArrayList<String>();
+        var asked = chat.streamMessage("alice", session.id(), new Message("mixed", "帮我优化"), (event, data) -> events.add(event));
+        assertThat(asked.assistantIntent()).isEqualTo("CLARIFY");
+        assertThat(asked.questions()).hasSize(1);
+        assertThat(asked.taskId()).isNull();
+        assertThat(events).contains("question");
+        assertThatThrownBy(() -> chat.finish("alice", session.id())).isInstanceOfSatisfying(CopilotException.class,
+            e -> assertThat(e.code()).isEqualTo("CLARIFICATION_REQUIRED"));
+        verify(ai, never()).complete(anyList());
+
+        // A legacy reply-only model can continue the discussion without silently clearing the question.
+        when(ai.complete(anyList())).thenReturn(mapper.readTree("{\"reply\":\"可以先了解一下岗位。\"}"));
+        var waiting = chat.message("alice", session.id(), new Message("discuss", "先讨论一下"));
+        assertThat(waiting.questions()).isEqualTo(asked.questions());
+        assertThatThrownBy(() -> chat.finish("alice", session.id())).isInstanceOf(CopilotException.class);
+        verify(ai, times(1)).complete(anyList());
+
+        // A free-text answer may resolve the pending question, including on the non-streaming endpoint.
+        var fixtures = new CopilotWorkflowTest();
+        when(ai.complete(anyList())).thenReturn(mapper.readTree("{\"reply\":\"将按该目标精简。\",\"intent\":\"EDIT\",\"questions\":[]}"),
+            mapper.readTree(fixtures.edit("承担前端页面开发工作。")), mapper.readTree(fixtures.audit("SUPPORTED", "负责前端页面开发。")));
+        var clarified = chat.message("alice", session.id(), new Message("clarified", "目标是前端开发，请精简课程项目。"));
+        assertThat(clarified.questions()).isEmpty();
+        assertThat(clarified.result()).isNull();
+        assertThat(chat.finish("alice", session.id()).result().status()).isEqualTo("READY");
+    }
     @Test void malformedOptionalEnvelopeKeepsSafeReplyInsteadOfDiscardingTheTurn() {
         stream("{\"reply\":\"我先基于现有资料说明。\",\"intent\":\"UNKNOWN\",\"questions\":\"not-an-array\"}");
         var session = chat.start("alice", input());
@@ -40,7 +71,12 @@ class AgentStreamWorkflowTest {
         assertThat(value.messages()).hasSize(2);
     }
     @Test void explicitQuestionAnswerCanSynchronizeProfileAndRebindResumeContext() {
-        stream("{\"reply\":\"需要你补充项目结果。\",\"intent\":\"CLARIFY\",\"questions\":[{\"prompt\":\"项目结果是什么？\",\"options\":[\"完成演示\",\"尚未完成\"]}]}");
+        stream("""
+            {"reply":"请补充项目结果和重点","intent":"CLARIFY","questions":[
+             {"prompt":"项目结果是什么？","kind":"FACT","options":["完成演示"]},
+             {"prompt":"希望突出哪方面？","kind":"PREFERENCE","options":[]},
+             {"prompt":"总共有几名用户？","kind":"FACT","options":[]}]}
+            """);
         var account = mock(com.jobassistant.modules.account.api.AccountApi.class);
         when(account.currentUser()).thenReturn(new com.jobassistant.modules.account.api.CurrentUser("u1", "student", "USER"));
         var profiles = mock(com.jobassistant.modules.profile.api.ProfileApi.class);
@@ -56,9 +92,64 @@ class AgentStreamWorkflowTest {
         var profile = new ProfileAnswerSync.Result(new ProfileSnapshot("p", "2", facts.facts()), new ConfirmedProfile("p", "2", ProfileDocument.empty().basics(), List.of(), ProfileDocument.empty().preferences(), new ProfileCheck(false, List.of())), List.of("f1"));
         when(profiles.supplementAnswers(eq("u1"), eq("p"), eq(1L), anyList())).thenReturn(profile);
         when(resumes.refreshAnswerFacts(any(), eq("2"), anyString())).thenReturn(updated);
-        var result = formal.syncAnswers("u1", asked.id(), new AnswerSyncRequest(List.of(new Answer("q1", "项目结果是什么？", "完成演示", "f1")), true));
+        var q = asked.questions();
+        var optedOut = formal.start("u1", new Start("r1", "v1", null, null, false, true));
+        var dialogOnly = formal.streamMessage("u1", optedOut.id(), new Message("m2", "先只讨论"), (event, data) -> {}).questions().getFirst();
+        var kept = formal.syncAnswers("u1", optedOut.id(), new AnswerSyncRequest(
+            List.of(new Answer(dialogOnly.id(), dialogOnly.prompt(), "只供本轮参考", null)), false, "no-sync"));
+        assertThat(kept.messages().getLast().content()).contains("只供本轮参考");
+        assertThat(kept.base()).isEqualTo(base);
+        verify(profiles, never()).supplementAnswers(anyString(), anyString(), anyLong(), anyList());
+        var request = new AnswerSyncRequest(List.of(new Answer(q.get(0).id(), q.get(0).prompt(), "完成演示", "f1"),
+            new Answer(q.get(1).id(), q.get(1).prompt(), "突出职责", null),
+            new Answer(q.get(2).id(), q.get(2).prompt(), "暂不确定，请先基于已有确认事实处理", null)), true, "submit-1");
+        var result = formal.syncAnswers("u1", asked.id(), request);
+        assertThat(formal.syncAnswers("u1", asked.id(), request)).isEqualTo(result);
+        assertThat(result.messages().getLast().content()).contains("完成演示", "突出职责", "暂不确定");
         assertThat(result.questions()).isEmpty(); assertThat(result.base().versionId()).isEqualTo("v2");
-        verify(profiles).supplementAnswers(eq("u1"), eq("p"), eq(1L), anyList());
+        verify(profiles).supplementAnswers("u1", "p", 1L, List.of(new ProfileAnswerSync.Answer(q.getFirst().id(), asked.id(), "f1", "项目结果是什么？", "完成演示")));
+        var changedConsent = new AnswerSyncRequest(request.answers(), false, request.requestId());
+        assertThatThrownBy(() -> formal.syncAnswers("u1", asked.id(), changedConsent)).isInstanceOfSatisfying(CopilotException.class,
+            e -> assertThat(e.code()).isEqualTo("ANSWER_REQUEST_CONFLICT"));
+    }
+    @Test void questionIdsRemainStableOnReplayAndDifferAcrossRoundsAndConversations() {
+        stream("""
+            {"reply":"请补充","intent":"CLARIFY","questions":[{"prompt":"想投什么岗位？","kind":"UNKNOWN"}]}
+            """);
+        var first = chat.start("alice", input());
+        var second = chat.start("alice", input());
+        var message = new Message("request-1", "请帮助修改");
+        var a = chat.streamMessage("alice", first.id(), message, (event, data) -> {}).questions().getFirst();
+        var replay = chat.streamMessage("alice", first.id(), message, (event, data) -> {}).questions().getFirst();
+        var b = chat.streamMessage("alice", second.id(), message, (event, data) -> {}).questions().getFirst();
+        var c = chat.streamMessage("alice", first.id(), new Message("request-2", "请再问一次"), (event, data) -> {}).questions().getFirst();
+        assertThat(replay).isEqualTo(a);
+        assertThat(List.of(a.id(), b.id(), c.id())).doesNotHaveDuplicates();
+        assertThat(a.kind()).isEqualTo("PREFERENCE");
+    }
+    @Test void localAndLegacyQuestionCardsKeepAnswersOnlyInTheConversation() {
+        var session = chat.start("alice", input());
+        var store = chat.storage();
+        var row = store.find(com.jobassistant.modules.aitools.repository.CopilotStore.Kind.CONVERSATION, "alice", session.id()).orElseThrow();
+        var legacy = (tools.jackson.databind.node.ObjectNode) mapper.readTree(row.payload());
+        legacy.remove("answerReceipts");
+        legacy.putArray("questions").addObject().put("id", "q1").put("prompt", "语气？").putArray("options").add("正式");
+        store.save(new com.jobassistant.modules.aitools.repository.CopilotStore.Entry(row.kind(), row.id(), row.owner(),
+            row.parentId(), row.taskId(), row.requestId(), row.revision(), mapper.writeValueAsString(legacy), row.createdAt(), row.expiresAt()));
+        assertThat(chat.get("alice", session.id()).questions().getFirst().kind()).isEqualTo("PREFERENCE");
+        var oldRequest = new AnswerSyncRequest(List.of(new Answer("q1", "语气？", "正式", null)), true);
+        var result = chat.syncAnswers("alice", session.id(), oldRequest);
+        assertThat(chat.syncAnswers("alice", session.id(), oldRequest)).isEqualTo(result);
+        assertThat(result.messages().getLast().content()).contains("语气？", "正式");
+        stream("""
+            {"reply":"请补充","intent":"CLARIFY","questions":[{"prompt":"结果？","kind":"FACT"}]}
+            """);
+        var newCard = chat.streamMessage("alice", session.id(), new Message("next", "继续"), (event, data) -> {}).questions().getFirst();
+        assertThat(newCard.id()).isNotEqualTo("q1");
+        var local = chat.syncAnswers("alice", session.id(), new AnswerSyncRequest(List.of(new Answer(newCard.id(), newCard.prompt(), "完成演示", null)), true));
+        assertThat(local.base()).isEqualTo(session.base());
+        assertThat(local.messages().getLast().content()).contains("完成演示");
+        verifyNoInteractions(resumes);
     }
     @Test void explicitEditAutomaticallyGeneratesCheckedCandidateButDoesNotWriteResume() {
         stream("{\"reply\":\"我会精简已有职责，不添加新事实。\",\"intent\":\"EDIT\",\"questions\":[]}");

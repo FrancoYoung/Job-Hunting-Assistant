@@ -21,9 +21,21 @@ public final class CopilotModels {
     }
     public record Message(String requestId, String content) { }
     public record Answer(String id, String question, String answer, String factId) { }
-    public record AnswerSyncRequest(List<Answer> answers, boolean allowProfileSync) { }
+    public record AnswerSyncRequest(List<Answer> answers, boolean allowProfileSync, String requestId) {
+        public AnswerSyncRequest(List<Answer> answers, boolean allowProfileSync) {
+            this(answers, allowProfileSync, null);
+        }
+    }
     public record Turn(String role, String content) { }
-    public record Question(String id, String prompt, List<String> options) { }
+    public record Question(String id, String prompt, List<String> options, String kind) {
+        public Question {
+            // Older persisted questions carry no classification and may concern tone or job preferences.
+            kind = "FACT".equals(kind) ? "FACT" : "PREFERENCE";
+        }
+        public Question(String id, String prompt, List<String> options) {
+            this(id, prompt, options, "PREFERENCE");
+        }
+    }
     public record ConversationSummary(String id, String state, String source, Instant createdAt, Instant expiresAt, String title,
                                       String resumeId, String versionId) { }
     public record Evidence(String factId, String quote) { }

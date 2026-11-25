@@ -122,14 +122,14 @@ async function restore(event: Event) {
 }
 </script>
 <template>
-  <ProfileLayout title="把已有简历，变成可复用的经历" description="上传 PDF 或粘贴文字 → 核对并选择内容 → 一次保存到经历库。" :pending-content="pendingContent">
+  <ProfileLayout title="导入简历" description="上传 PDF 或粘贴简历原文，核对后将选中的内容保存到经历库。" :pending-content="pendingContent">
     <p v-if="loadingCapabilities" class="note" role="status">正在确认 PDF 导入服务…</p>
     <p v-else-if="!pdfReady" class="note">当前无法使用 PDF 导入服务。可以粘贴简历文字或<RouterLink :to="libraryLocation()">直接填写经历</RouterLink>，已有草稿会保留。</p>
     <p v-else class="note">可以上传文字型 PDF，提取结果会先作为待核对候选。原文未明确的信息留空，可以在导入时一次确认所选经历。</p>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
     <div class="import-options">
     <div class="card pdf-upload">
-      <span class="method-label">方式一 · 推荐</span><h2>上传 PDF 到{{ account.isAuthenticated.value ? '当前账号' : '游客空间' }}</h2>
+      <h2>上传 PDF 到{{ account.isAuthenticated.value ? '当前账号' : '游客空间' }}</h2>
       <p class="small">文字型 PDF，最多 10 MiB、20 页。原件保存在当前{{ account.isAuthenticated.value ? '账号' : '游客空间，资料迁移成功后归属登录账号' }}；扫描或加密文件请手工填写。</p>
       <label class="check"><input v-model="uploadConfirmed" type="checkbox" :disabled="busy || !pdfReady">我同意将所选 PDF 上传并保存在当前资料空间</label>
       <label class="file-label">选择 PDF<input type="file" accept=".pdf,application/pdf" :disabled="!uploadConfirmed || busy || !pdfReady" @change="selectPdf"></label>
@@ -137,7 +137,7 @@ async function restore(event: Event) {
       <p v-for="warning in uploadWarnings" :key="warning" class="note">{{ warning }}</p>
     </div>
     <div class="card">
-      <span class="method-label">方式二</span><h2>粘贴简历文字</h2>
+      <h2>粘贴简历文字</h2>
       <p class="small">独立一行写“教育背景”“课程项目”“项目经历”等标题；姓名、电话和邮箱使用“姓名：…”这样的标记。未明确的字段留空，文字只在本机处理。</p>
       <label>简历原文<textarea v-model="text" :disabled="busy" rows="8" maxlength="30000" placeholder="姓名：虚构同学&#10;邮箱：student@example.invalid&#10;教育背景&#10;示例大学 软件工程本科&#10;课程项目&#10;课程选课系统&#10;负责前端页面。" @input="preview = null; loadedFromPdf = false; selection = { basics: [], factIds: [] }"></textarea></label>
       <div class="actions"><button class="primary-button" :disabled="!text.trim() || busy" @click="parse">生成待核对候选</button><span class="small">{{ text.length }} / 30000 字</span></div>
@@ -183,7 +183,11 @@ async function restore(event: Event) {
 dl { display: grid; grid-template-columns: 100px 1fr; gap: 12px; }
 dd { margin: 0; overflow-wrap: anywhere; }
 .file-label { margin-top: 18px; }
-.import-options{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:20px}.import-options>.card{margin:0!important}.import-options{margin-top:20px}.method-label{display:block;font-size:11px;color:#7d9670;letter-spacing:1px;margin-bottom:14px}.pdf-upload{background:#f5f9f1!important}summary{cursor:pointer;font-size:14px;color:#4b6e48}details h2{margin-top:22px}@media(max-width:800px){.import-options{grid-template-columns:1fr}}
+.import-options { display: grid; grid-template-columns: minmax(0,.85fr) minmax(0,1.15fr); align-items: start; gap: 22px; margin-top: 20px; }
+.import-options > .card { margin: 0; }
+.import-options h2 { margin: 0; font: 650 23px/1.4 var(--jh-serif); }
+.import-options .pdf-upload { border-color: #cbdfea; background: #f4f9fd; }
+summary { cursor: pointer; font-size: 14px; color: var(--jh-accent); }
+details h2 { margin-top: 22px; }
+.import-submit { position: sticky; bottom: 10px; z-index: 4; padding: 14px; border: 1px solid var(--jh-line); border-radius: 8px; background: white; }
 </style>
-
-<style scoped>.import-submit{position:sticky;bottom:10px;background:#fff;padding:14px;border:1px solid #d1e0d6;border-radius:9px;z-index:4}</style>

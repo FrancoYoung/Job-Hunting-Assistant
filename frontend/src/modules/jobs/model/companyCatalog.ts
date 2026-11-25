@@ -35,6 +35,9 @@ export interface Company {
   positions: Resource<Posting>[]
   cities: string[]
 }
+export function getCompanyProfile(name: string): CompanyProfile | undefined {
+  return Object.hasOwn(profiles, name) ? profiles[name] : undefined
+}
 export function groupCompanies(positions: Resource<Posting>[]): Company[] {
   const companies = new Map<string, Company>()
   const seen = new Set<string>()
@@ -45,7 +48,7 @@ export function groupCompanies(positions: Resource<Posting>[]): Company[] {
     if (!name) continue
     let company = companies.get(name)
     if (!company) {
-      company = { name, profile: Object.hasOwn(profiles, name) ? profiles[name] : undefined, positions: [], cities: [] }
+      company = { name, profile: getCompanyProfile(name), positions: [], cities: [] }
       companies.set(name, company)
     }
     company.positions.push(position)

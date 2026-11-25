@@ -214,7 +214,7 @@ function download() {
         <p v-if="!current.messages.length" class="muted">例如：让项目描述更简洁，突出已有职责，不添加技术栈或成果数字。</p>
         <article v-for="(turn, index) in current.messages" :key="index" :class="['turn', turn.role]"><strong>{{ turn.role === 'user' ? '你' : 'DeepSeek' }}</strong><p class="text">{{ turn.content }}</p></article>
       </div>
-      <form @submit.prevent="send"><label>本轮消息<textarea v-model="message" rows="3" maxlength="2000" :disabled="!canSend" placeholder="描述你的修改需求；新增事实请先去经历库确认"></textarea></label><div class="actions"><button class="primary" :disabled="!canSend || !message.trim()">{{ busy ? '处理中…' : '发送消息' }}</button><button type="button" class="secondary" :disabled="processing || !current.messages.length || !['OPEN', 'END_FAILED'].includes(current.state)" @click="end">{{ current.state === 'END_FAILED' ? '重试生成候选' : '生成修改建议' }}</button></div></form>
+      <form @submit.prevent="send"><label>本轮消息<textarea v-model="message" rows="3" maxlength="2000" :disabled="!canSend" placeholder="描述你的修改需求；新增事实请先去经历库确认"></textarea></label><div class="actions"><button class="primary" :disabled="!canSend || !message.trim()">{{ busy ? '处理中…' : '发送消息' }}</button><button type="button" class="secondary" :disabled="processing || !!current.questions?.length || !current.messages.length || !['OPEN', 'END_FAILED'].includes(current.state)" @click="end">{{ current.state === 'END_FAILED' ? '重试生成候选' : '生成修改建议' }}</button></div></form>
       <p v-if="current.errorMessage" class="error">{{ current.errorMessage }}</p>
       <section v-if="result" class="result">
         <h3>3. {{ result.status === 'READY' ? '候选已通过本轮一致性检查' : '候选被拦截，请先解决冲突' }}</h3>

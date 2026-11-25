@@ -9,6 +9,10 @@ const route = useRoute()
 const canShowPage = computed(() => canAccessRoute(route, session))
 const isResumeWorkspace = computed(() => /^\/resumes(?:\/|$)/.test(route.path))
 const isResumeLibrary = computed(() => route.path === '/resumes' && route.query.new !== '1')
+const usesGlassShell = computed(() => ['HomePage', 'ProfilePage', 'JobsPage', 'ResumeListPage'].includes(String(route.name))
+  || (route.name === 'AccountPage' && session.isAuthenticated.value))
+const usesPageFrame = computed(() => usesGlassShell.value || ['JourneyPage', 'AccountPage'].includes(String(route.name)) ||
+  /^\/profile(?:\/|$)/.test(route.path))
 const isJobsWorkspace = computed(() => /^\/jobs(?:\/|$)/.test(route.path))
 const isAiWorkspace = computed(() => /^\/ai-tools(?:\/|$)/.test(route.path) && canShowPage.value && session.isAuthenticated.value)
 function isMainLinkActive(path: string) {
@@ -29,9 +33,9 @@ const links = [{ to: '/', title: '首页' },
 { to: '/ai-tools', title: 'AI 工具' }]
 </script>
 <template>
-  <div class="app-shell">
+  <div class="app-shell" :class="{ 'index-shell': usesPageFrame, 'glass-shell': usesGlassShell }">
     <header v-if="!isAiWorkspace" class="site-header"><div class="topbar">
-      <div class="brand"><span class="brand-mark">J</span><div>求职助手<small>Job Hunting Assistant</small></div></div>
+      <RouterLink to="/" class="brand" aria-label="见机 JobHunting 首页"><img src="@/shared/assets/jianji-logo.svg" width="126" height="42" alt="见机 JobHunting"></RouterLink>
       <nav aria-label="求职功能" class="primary-navigation">
         <RouterLink v-for="link in links" :key="link.to" :to="link.to" custom v-slot="{ href, navigate }">
           <a :href="href" :class="{ 'is-active': isMainLinkActive(link.to) }" :aria-current="isMainLinkActive(link.to) ? 'page' : undefined" @click="navigate">{{ link.title }}</a>
@@ -49,7 +53,7 @@ const links = [{ to: '/', title: '首页' },
     <ResumeSubNavigation v-if="isResumeWorkspace && !isResumeLibrary && canShowPage && isAuthenticated" />
     <JobsNavigation v-if="isJobsWorkspace && canShowPage" subnavigation :admin="isAuthenticated && user?.role === 'ADMIN'" />
     <JourneyReturnBar v-if="!isAiWorkspace" />
-    <main class="app-main" :class="{ 'resume-library-main': isResumeLibrary && canShowPage, 'ai-workspace-main': isAiWorkspace }">
+    <main class="app-main" :class="{ 'index-main': usesPageFrame, 'ai-workspace-main': isAiWorkspace }">
       <RouterView v-if="canShowPage" />
       <div v-else class="module-card" role="status"><h2>正在确认访问权限…</h2><p class="muted">请稍候。</p></div>
     </main>
@@ -57,31 +61,55 @@ const links = [{ to: '/', title: '首页' },
   </div>
 </template>
 <style scoped>
-.site-header { background: #1d6b50; border-bottom: 1px solid #16543f; }
-.app-main.resume-library-main { max-width: 1440px; padding: 0; }
-.app-main.ai-workspace-main { max-width:none;padding:0;margin:0;width:100%; }
-.topbar { max-width: 1440px; width: 100%; margin: 0 auto; min-height: 84px; padding: 18px 32px; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
-.brand { display: flex; flex-shrink: 0; align-items: center; gap: 10px; color: #fff; font-size: 20px; font-weight: 650; white-space: nowrap; }
-.brand small { display: block; margin-top: 4px; color: #c5e2d2; font-size: 10px; font-weight: 400; }
-.brand-mark { display: grid; place-items: center; width: 42px; height: 44px; background: #86d7b1; color: #14553d; border-radius: 9px; }
-.primary-navigation { display: flex; align-items: center; gap: 6px; min-width: 0; overflow-x: auto; }
-.primary-navigation a { flex-shrink: 0; padding: 11px 12px; border-radius: 8px; color: #e4f3ea; text-decoration: none; font-size: 14px; white-space: nowrap; }
-.primary-navigation a:hover { background: #2d7a61; color: #fff; }
-.primary-navigation a.is-active { background: #e8f5ed; color: #14553d; font-weight: 600; }
-.identity-control { display: flex; flex-shrink: 0; align-items: center; gap: 12px; font-size: 13px; }
-.identity-control a { color: #f2faf6; }
-.identity-control .badge { background: #e4f2e9; color: #1d5d45; }
-.identity-name { display: flex; align-items: center; gap: 10px; max-width: 220px; white-space: nowrap; }
-.identity-control button { border: 1px solid #c5e2d2; border-radius: 6px; background: #fff; color: #1d5d45; padding: 7px 11px; }
-.identity-warning { color: #ffe3a3; }
-.admin-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; max-width: 1440px; margin: 0 auto; padding: 0 32px 14px; }
-.admin-label { color: #c5e2d2; font-size: 12px; }
-.admin-navigation { display: flex; gap: 8px; min-width: 0; max-width: 100%; overflow-x: auto; }
-.admin-navigation a { flex-shrink: 0; padding: 7px 10px; border-radius: 6px; color: #e4f3ea; text-decoration: none; font-size: 13px; white-space: nowrap; }
-.admin-navigation a.router-link-active { background: #e8f5ed; color: #14553d; }
-@media(max-width: 1000px) { .topbar { flex-wrap: wrap; gap: 16px; padding: 16px 24px; } .identity-control { margin-left: auto; } .primary-navigation { order: 3; width: 100%; } .admin-bar { padding-left: 24px; padding-right: 24px; } }
-@media(max-width: 600px) { .topbar { gap: 12px; padding: 14px 16px; } .brand { font-size: 18px; gap: 8px; } .brand small { display: none; } .brand-mark { width: 34px; height: 36px; } .identity-control { gap: 8px; font-size: 12px; } .identity-control button { padding: 7px 8px; } .identity-name { max-width: 180px; gap: 6px; } .primary-navigation { gap: 4px; } .primary-navigation a { padding: 9px 8px; font-size: 13px; } .admin-bar { padding-left: 16px; padding-right: 16px; gap: 8px; } }
-</style>
-<style scoped>
-@media(max-width:600px){.primary-navigation{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));overflow:visible}.primary-navigation a{display:flex;align-items:center;justify-content:center;white-space:normal;min-height:42px;text-align:center;padding:8px 4px}}
+.index-shell { background: #fff; }
+.site-header { flex-shrink: 0; background: #fff; border-bottom: 1px solid #e9edf1; }
+.topbar, .admin-bar, .app-main.index-main { width: 100%; max-width: var(--board-frame); margin-inline: auto; padding-inline: var(--board-gutter); }
+.app-main.index-main { padding-block: 0; }
+.app-main.ai-workspace-main { max-width: none; padding: 0; margin: 0; }
+.topbar { min-height: 70px; display: grid; align-items: center; grid-template-columns: 1fr auto 1fr; gap: 20px; padding-block: 8px; }
+.brand { display: inline-flex; width: fit-content; border-radius: 4px; }
+.brand img { display: block; object-fit: contain; }
+.primary-navigation { display: flex; align-items: center; justify-content: center; gap: 3px; }
+.primary-navigation a { display: inline-flex; align-items: center; justify-content: center; min-height: 38px; padding: 7px 15px; color: #4f6072; border-radius: 7px; text-decoration: none; font-size: 14px; white-space: nowrap; transition: background-color 160ms, color 160ms; }
+.primary-navigation a:hover { background: #f4f7f9; color: #264d73; }
+.primary-navigation a.is-active { background: #eaf3fb; color: #28557e; font-weight: 600; }
+.identity-control { display: flex; align-items: center; justify-self: end; justify-content: flex-end; gap: 9px; font-size: 12px; }
+.identity-control .badge { padding: 4px 8px; background: #f1f5f8; color: #536577; }
+.identity-control a { color: #274963; text-decoration: none; white-space: nowrap; }
+.identity-control a:hover { text-decoration: underline; }
+.identity-name { display: inline-flex; border-radius: 50%; }
+.identity-control :deep(.account-avatar) { width: 33px; height: 33px; background: #eaf3fb; border: 1px solid #cbdce9; color: #2f567a; font-size: 15px; }
+.identity-control button { background: #fff; border: 1px solid #d4dee6; border-radius: 6px; padding: 5px 9px; color: #485c70; }
+.identity-warning { color: #86522d; }
+.admin-bar, .admin-navigation { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.admin-bar { padding-block: 0 9px; }
+.admin-label { margin-right: 6px; font-size: 12px; color: var(--jh-muted); }
+.admin-navigation a { padding: 7px 10px; border-radius: 6px; color: #4f6072; text-decoration: none; font-size: 13px; }
+.admin-navigation a:hover, .admin-navigation a.router-link-active { color: #28557e; background: #eaf3fb; }
+@media (max-width: 900px) {
+  .topbar { grid-template-columns: auto 1fr; row-gap: 4px; padding-block: 10px 4px; }
+  .primary-navigation { grid-row: 2; grid-column: 1 / -1; justify-content: flex-start; flex-wrap: wrap; }
+  .identity-control { grid-column: 2; grid-row: 1; flex-wrap: wrap; }
+}
+@media (max-width: 600px) {
+  .topbar { column-gap: 8px; }
+  .primary-navigation { justify-content: space-between; gap: 0; }
+  .primary-navigation a { min-height: 34px; padding: 5px clamp(5px, 2vw, 12px); font-size: 12px; }
+}
+@media (prefers-reduced-motion: reduce) { .primary-navigation a { transition: none; } }
+.glass-shell { min-width: 1000px; background: linear-gradient(105deg, #e6f1ff, #d4e5ff 80%, #bbd7fc); }
+.glass-shell .app-main.index-main { max-width: none; padding: 0; }
+.glass-shell .site-header { position: relative; z-index: 1; padding: 6px 1.8vw 0; border: 0; background: transparent; }
+.glass-shell .topbar {
+  min-height: 55px; max-width: 1570px; padding: 5px 2.1vw; border-radius: 36px;
+  border: 1px solid #ffffffd6; background: linear-gradient(115deg, #ffffffbf, #f3f8ff69 60%, #eff7ff9c);
+  box-shadow: inset 0 1px 1px #fff, 0 5px 17px #668bb315;
+  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+}
+.glass-shell .primary-navigation { gap: clamp(10px, 1.8vw, 30px); }
+.glass-shell .primary-navigation a { position: relative; font-size: 15px; color: #20374e; }
+.glass-shell .primary-navigation a.is-active { background: transparent; color: #174ed9; }
+.glass-shell .primary-navigation a.is-active::after { content: ''; position: absolute; bottom: -5px; height: 3px; border-radius: 3px; background: #3066f0; left: 22%; right: 22%; }
+.glass-shell .identity-control a { font-size: 14px; color: #154fde; }
+.glass-shell .identity-name[aria-current="page"] { box-shadow: 0 0 0 2px white, 0 0 0 4px #5687e6; }
 </style>

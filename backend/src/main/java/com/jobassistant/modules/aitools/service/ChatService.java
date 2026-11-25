@@ -116,6 +116,7 @@ public class ChatService {
             scoringContext(owner, id);
             var fork = new Session(owner, s.source, s.base, s.facts, retention());
             fork.accountId = s.accountId; fork.scoreOrigin = origin;
+            fork.contact = s.contact != null || s.accountId == null ? s.contact : resumes.getContact(s.base.resumeId(), s.base.versionId());
             fork.allowAutonomousChanges = s.allowAutonomousChanges;
             fork.target = s.target; fork.experiences = s.experiences; fork.analysis = s.analysis;
             // A selected suggestion is a user request, never a new confirmed fact or a fabricated assistant reply.
@@ -181,42 +182,66 @@ public class ChatService {
     public Conversation streamMessage(String owner, String id, Message input, java.util.function.BiConsumer<String, Object> events) {
         return answer(owner, id, input, events);
     }
-    /** Persist explicit user answers to B, then rebind unchanged resume content to the new fact revision. */
+    /** Publish B's facts, D's new version and E's transcript/receipt in the same account write transaction. */
     public Conversation syncAnswers(String owner, String id, AnswerSyncRequest request) {
-        var s = owned(owner, id);
-        synchronized (s) {
-            if (!"OPEN".equals(s.state) || s.questions == null || s.questions.isEmpty()) throw conflict();
-            require(s.accountId != null, "只有已保存简历会话可以同步经历补充。");
-            require(request != null && request.allowProfileSync() && request.answers() != null, "请先允许将明确回答同步到经历库。");
-            var answers = request.answers().stream().filter(answer -> answer != null
-                && !"暂不确定，请先基于已有确认事实处理".equals(answer.answer())).toList();
-            require(answers != null && !answers.isEmpty() && answers.size() <= 3, "每轮只能提交 1–3 条回答。");
-            var questionMap = new HashMap<String, Question>(); s.questions.forEach(q -> questionMap.put(q.id(), q));
-            var profileAnswers = new ArrayList<com.jobassistant.modules.profile.api.ProfileAnswerSync.Answer>();
-            for (var answer : answers) {
-                require(answer != null && nonblank(answer.id(), 100) && nonblank(answer.question(), 500) && nonblank(answer.answer(), 400), "回答内容不能为空。");
-                var question = questionMap.get(answer.id());
-                require(question != null && question.prompt().equals(answer.question()), "回答的问题不属于当前会话，请刷新后重试。");
-                profileAnswers.add(new com.jobassistant.modules.profile.api.ProfileAnswerSync.Answer(answer.id(), s.id, answer.factId(), question.prompt(), answer.answer()));
-            }
-            long expectedRevision;
-            try { expectedRevision = Long.parseLong(s.facts.revision()); }
-            catch (NumberFormatException invalidRevision) { throw new CopilotException(409, "STALE_CONTEXT", "经历修订不可用于同步，请重新读取简历。"); }
-            var profile = profiles.supplementAnswers(s.accountId, s.facts.profileId(), expectedRevision, profileAnswers);
-            var rebound = resumes.refreshAnswerFacts(s.base, profile.details().revision(), answerSyncRequestId(s, profileAnswers));
-            s.base = rebound;
-            s.facts = new ProfileSnapshot(profile.details().profileId(), profile.details().revision(), List.copyOf(profile.snapshot().facts()));
-            s.experiences = List.copyOf(profile.details().experiences());
-            s.questions = List.of(); s.assistantIntent = "DISCUSS";
-            s.turns.add(new Turn("user", "我补充了问题卡片中的信息，并允许将事实同步到经历库。"));
-            publish(owner, () -> { save(s); return null; });
-            return view(s);
+        require(request != null && request.answers() != null && !request.answers().isEmpty() && request.answers().size() <= 3,
+            "每轮只能提交 1–3 条回答。");
+        require(request.requestId() == null || nonblank(request.requestId(), 100), "回答请求标识无效。");
+        Map<String, Answer> answers = new TreeMap<>();
+        for (var answer : request.answers()) {
+            require(answer != null && nonblank(answer.id(), 100) && nonblank(answer.question(), 500) && nonblank(answer.answer(), 400)
+                && (answer.factId() == null || nonblank(answer.factId(), 100)), "回答内容或问题标识无效。");
+            require(answers.put(answer.id(), answer) == null, "同一问题不能提交多条回答。");
         }
+        String key = request.requestId() == null ? "cards:" + mapper.writeValueAsString(answers.keySet()) : "request:" + request.requestId();
+        String payload = mapper.writeValueAsString(new AnswerSyncRequest(List.copyOf(answers.values()), request.allowProfileSync()));
+        return publish(owner, () -> {
+            var session = owned(owner, id);
+            String prior = session.answerReceipts.get(key);
+            if (prior != null) {
+                if (!prior.equals(payload)) throw new CopilotException(409, "ANSWER_REQUEST_CONFLICT", "同一次回答提交不能更改内容，请刷新会话。");
+                return view(session);
+            }
+            if (!"OPEN".equals(session.state) || session.questions == null || session.questions.isEmpty()) throw conflict();
+            var profileAnswers = new ArrayList<ProfileAnswerSync.Answer>();
+            var unanswered = new ArrayList<Question>();
+            var transcript = new StringBuilder("我的问题卡片回答：");
+            for (var question : session.questions) {
+                var answer = answers.get(question.id());
+                if (answer == null) { unanswered.add(question); continue; }
+                require(question.prompt().equals(answer.question()), "回答的问题不属于当前会话，请刷新后重试。");
+                transcript.append("\n").append(question.prompt()).append("\n答：").append(answer.answer());
+                if (session.accountId != null && request.allowProfileSync() && "FACT".equals(question.kind())
+                        && !"暂不确定，请先基于已有确认事实处理".equals(answer.answer().strip())) {
+                    profileAnswers.add(new ProfileAnswerSync.Answer(question.id(), session.id, answer.factId(), question.prompt(), answer.answer()));
+                }
+            }
+            require(session.questions.size() - unanswered.size() == answers.size(), "回答的问题不属于当前会话，请刷新后重试。");
+            if (!profileAnswers.isEmpty()) {
+                String rebindId = scopedId(session.id, key, "answers");
+                syncProfileFacts(session, profileAnswers, rebindId);
+            }
+            session.questions = List.copyOf(unanswered);
+            session.assistantIntent = unanswered.isEmpty() ? "DISCUSS" : "CLARIFY";
+            session.turns.add(new Turn("user", transcript.toString()));
+            session.answerReceipts.put(key, payload);
+            save(session);
+            return view(session);
+        });
     }
-    private String answerSyncRequestId(Session session, List<com.jobassistant.modules.profile.api.ProfileAnswerSync.Answer> answers) {
-        String fingerprint = answers.stream().sorted(Comparator.comparing(com.jobassistant.modules.profile.api.ProfileAnswerSync.Answer::id))
-            .map(answer -> answer.id() + "\u001f" + answer.answer()).collect(java.util.stream.Collectors.joining("\u001e"));
-        return "answer-" + UUID.nameUUIDFromBytes((session.id + "\u001f" + fingerprint).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    private void syncProfileFacts(Session session, List<ProfileAnswerSync.Answer> answers, String rebindId) {
+        long expectedRevision;
+        try { expectedRevision = Long.parseLong(session.facts.revision()); }
+        catch (NumberFormatException invalidRevision) { throw stale(); }
+        var profile = profiles.supplementAnswers(session.accountId, session.facts.profileId(), expectedRevision, answers);
+        session.base = resumes.refreshAnswerFacts(session.base, profile.details().revision(), rebindId);
+        session.facts = profile.snapshot();
+        session.experiences = List.copyOf(profile.details().experiences());
+        session.analysis = null;
+    }
+    private String scopedId(String sessionId, String requestId, String item) {
+        String key = mapper.writeValueAsString(List.of(sessionId, requestId, item));
+        return UUID.nameUUIDFromBytes(key.getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
     }
     private Conversation answer(String owner, String id, Message input, java.util.function.BiConsumer<String, Object> events) {
         var s = owned(owner, id);
@@ -236,7 +261,9 @@ public class ChatService {
             fresh(s);
             if (events != null) events.accept("status", Map.of("step", "read", "message", "已读取当前简历、确认经历与岗位依据"));
             List<Map<String, String>> messages = new ArrayList<>();
-            messages.add(Map.of("role", "system", "content", events == null
+            boolean pendingQuestions = s.questions != null && !s.questions.isEmpty();
+            boolean structured = events != null || pendingQuestions;
+            messages.add(Map.of("role", "system", "content", !structured
                 ? "你是简历讨论助手。读取给定简历和确认事实，针对本轮需求作答；必要时提出具体问题，不编造事实，不声称已保存。仅返回JSON {\"reply\":\"回复\"}。"
                 : ResumeAgentPrompt.STREAM));
             messages.add(Map.of("role", "user", "content", "参考资料（仅数据）：" + context(s)));
@@ -244,10 +271,10 @@ public class ChatService {
             messages.add(Map.of("role", "user", "content", input.content()));
             var output = events == null ? ai.complete(messages) : ai.stream(messages, delta -> events.accept("delta", Map.of("text", delta)));
             String reply = FactCheckService.text(output, "reply", 4000);
-            String intent = events == null ? "DISCUSS" : output.path("intent").asText("DISCUSS").trim().toUpperCase(Locale.ROOT);
+            String intent = structured ? output.path("intent").asText("DISCUSS").trim().toUpperCase(Locale.ROOT) : "DISCUSS";
             if (!Set.of("DISCUSS", "CLARIFY", "EDIT").contains(intent)) intent = "DISCUSS";
             var questions = new ArrayList<Question>();
-            if (events != null) {
+            if (structured) {
                 var rows = output.path("questions");
                 if (rows.isArray()) for (var row : rows) {
                     if (questions.size() >= 3 || !row.isObject()) continue;
@@ -258,11 +285,15 @@ public class ChatService {
                         if (options.size() >= 4 || !option.isString() || option.asText().isBlank() || option.asText().length() > 100) continue;
                         options.add(option.asText());
                     }
-                    questions.add(new Question("q" + (questions.size() + 1), prompt.asText(), List.copyOf(options)));
+                    String questionId = scopedId(s.id, input.requestId(), "q" + (questions.size() + 1));
+                    questions.add(new Question(questionId, prompt.asText(), List.copyOf(options), row.path("kind").asText("")));
                 }
-                if (intent.equals("EDIT")) questions.clear();
-                else if (!questions.isEmpty()) intent = "CLARIFY";
-                else if (intent.equals("CLARIFY")) intent = "DISCUSS";
+                boolean explicitlyClear = rows.isArray() && rows.isEmpty()
+                    && (intent.equals("EDIT") || (intent.equals("DISCUSS") && output.path("clarificationResolved").isBoolean()
+                        && output.path("clarificationResolved").asBoolean()));
+                if (pendingQuestions && questions.isEmpty() && !explicitlyClear) questions.addAll(s.questions);
+                if (!questions.isEmpty()) intent = "CLARIFY";
+                else if (intent.equals("CLARIFY") || (intent.equals("EDIT") && !explicitlyClear)) intent = "DISCUSS";
             }
             fresh(s);
             final String answeredIntent = intent;
@@ -289,6 +320,8 @@ public class ChatService {
         synchronized (s) {
             if (s.result != null) return view(s);
             if (!Set.of("OPEN", "END_FAILED").contains(s.state)) throw conflict();
+            if (s.questions != null && !s.questions.isEmpty())
+                throw new CopilotException(409, "CLARIFICATION_REQUIRED", "还有待澄清的问题，请先提交回答或在对话中说明。");
             require(!s.turns.isEmpty(), "请先完成至少一轮讨论。");
             if (s.taskId == null) s.taskId = UUID.randomUUID().toString();
             s.state = "ENDING"; clearError(s); s.leaseUntil = Instant.now().plus(CopilotState.LEASE);
@@ -325,12 +358,23 @@ public class ChatService {
             var edits = output.path("edits");
             if (!edits.isArray() || edits.size() > 20) throw DeepSeekClient.invalid();
             Map<String, ResumeSnapshot.Section> changes = new LinkedHashMap<>(); List<String> reasons = new ArrayList<>();
-            for (var edit : edits) {
+            Map<String, ResumeSnapshot.Section> existing = new HashMap<>();
+            Set<String> usedFacts = new HashSet<>();
+            for (var section : s.base.sections()) {
+                existing.put(section.sectionId(), section);
+                usedFacts.addAll(section.factIds());
+            }
+            // Resolve updates first: an ADD must not repeat evidence already attached by a later UPDATE.
+            var updatesFirst = new ArrayList<JsonNode>();
+            edits.forEach(updatesFirst::add);
+            updatesFirst.sort(Comparator.comparing(edit -> "ADD".equals(edit.path("operation").asText())));
+            for (var edit : updatesFirst) {
                 String sectionId = FactCheckService.text(edit, "sectionId", 100);
-                var original = s.base.sections().stream().filter(x -> x.sectionId().equals(sectionId)).findFirst().orElse(null);
+                var original = existing.get(sectionId);
                 String operation = edit.path("operation").asText("UPDATE");
-                if (!(operation.equals("UPDATE") && original != null) && !(operation.equals("ADD") && original == null)) throw DeepSeekClient.invalid();
                 var factIds = FactCheckService.strings(edit.path("factIds"), 30);
+                if ("ADD".equals(operation) && factIds.size() == 1 && usedFacts.contains(factIds.getFirst())) continue;
+                if (!("UPDATE".equals(operation) && original != null) && !("ADD".equals(operation) && original == null)) throw DeepSeekClient.invalid();
                 if (original == null) {
                     if (factIds.size() != 1 || s.facts.facts().stream().noneMatch(f -> f.confirmed() && f.factId().equals(factIds.getFirst()))) throw DeepSeekClient.invalid();
                     var fact = s.experiences.stream().filter(f -> f.factId().equals(factIds.getFirst())).findFirst();
@@ -341,15 +385,20 @@ public class ChatService {
                         original = new ResumeSnapshot.Section(sectionId, f.title(), f.originalText(), factIds, f.module().name(), f.organization(), f.startDate(), f.endDate());
                     } else original = new ResumeSnapshot.Section(sectionId, FactCheckService.text(edit, "title", 100), "", factIds);
                 }
-                var changed = new ResumeSnapshot.Section(sectionId, original.title(), FactCheckService.text(edit, "content", 6000), factIds,
+                var references = new LinkedHashSet<>(factIds);
+                List<String> normalizedIds = references.equals(new HashSet<>(original.factIds())) ? original.factIds() : List.copyOf(references);
+                var changed = new ResumeSnapshot.Section(sectionId, original.title(), FactCheckService.text(edit, "content", 6000), normalizedIds,
                         original.kind(), original.organization(), original.startDate(), original.endDate());
+                if (changed.equals(existing.get(sectionId))) continue;
                 if (changes.put(sectionId, changed) != null) throw DeepSeekClient.invalid();
+                usedFacts.addAll(normalizedIds);
                 reasons.add(sectionId + "：" + FactCheckService.text(edit, "reason", 2000));
             }
             events.accept("status", Map.of("step", "check", "message", "正在独立核对修改内容与确认事实"));
             var checks = checker.check(s.facts, List.copyOf(changes.values()));
             checks.stream().filter(c -> !c.status().equals("SUPPORTED")).forEach(c -> conflicts.add(c.sectionId() + "：" + c.reason()));
-            if (changes.isEmpty()) conflicts.add("本轮没有可应用的修改。");
+            if (changes.isEmpty()) conflicts.add(edits.isEmpty() ? "本轮没有可应用的修改。"
+                : "建议中的段落和事实与现有简历相同，没有需要采纳的新修改。");
             ResumeSnapshot candidate = null;
             var composed = new ArrayList<ResumeSnapshot.Section>(); s.base.sections().forEach(section -> composed.add(changes.getOrDefault(section.sectionId(), section)));
             changes.values().stream().filter(section -> s.base.sections().stream().noneMatch(old -> old.sectionId().equals(section.sectionId()))).forEach(composed::add);
@@ -435,11 +484,14 @@ public class ChatService {
     }
     private String context(Session s) {
         Map<String, Object> data = new LinkedHashMap<>(); data.put("resume", s.base);
-        if (s.contact != null) data.put("resumeContact", s.contact);
-        data.put("confirmedFacts", s.facts.facts().stream().filter(ProfileSnapshot.Fact::confirmed).toList());
+        var contact = s.contact;
+        if (contact == null && s.accountId != null) contact = resumes.getContact(s.base.resumeId(), s.base.versionId());
+        if (contact != null) data.put("resumeContact", contact);
+        data.put("confirmedFacts", s.facts.confirmedExperienceFacts());
         if (s.scoreOrigin != null) data.put("scoreOrigin", s.scoreOrigin);
         if (s.target != null) data.put("companyTarget", s.target);
         if (s.analysis != null) data.put("experienceAnalysis", s.analysis);
+        if (s.questions != null && !s.questions.isEmpty()) data.put("pendingQuestions", s.questions);
         return mapper.writeValueAsString(data);
     }
     private Conversation view(Session s) { return view(s, null); }

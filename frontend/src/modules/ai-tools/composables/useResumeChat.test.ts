@@ -27,7 +27,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   test.route = reactive({ query: { resumeId: 'r1', conversationId: 'c1' } })
   test.epoch = ref(1)
-  test.workspace = { resumes: ref([]), conversations: ref([]), info: ref({ configured: true } as CopilotInfo), drafts: new Map(), pending: new Map(), refresh: vi.fn(async () => {}) }
+  test.workspace = { resumes: ref([]), conversations: ref([]), info: ref({ configured: true, promptVersion: 'resume-agent-20261125-v2' } as CopilotInfo), drafts: new Map(), pending: new Map(), answerSubmissions: new Map(), refresh: vi.fn(async () => {}) }
   test.get.mockImplementation(async id => conversation(id, id === 'c1' ? 'r1' : 'r2'))
 })
 afterEach(() => { stop?.(); stop = undefined })
@@ -116,15 +116,116 @@ describe('问题卡片多选', () => {
     expect(composeQuestionAnswer([], QUESTION_UNCERTAIN)).toBe(QUESTION_UNCERTAIN)
   })
 
-  it('提交多选答案会先自动同步事实，再继续发送下一轮输入', async () => {
+  it('偏好题多选仅进入会话，继续消息复用本次提交标识', async () => {
     const model = mount(); await vi.waitFor(() => expect(model.current.value?.id).toBe('c1'))
-    model.current.value = { ...conversation('c1', 'r1'), questions: [{ id: 'q1', prompt: '希望突出哪些方向？', options: ['前端开发', '自动化测试'] }] }
+    model.current.value = { ...conversation('c1', 'r1'), questions: [{ id: 'q1', kind: 'PREFERENCE', prompt: '希望突出哪些方向？', options: ['前端开发', '自动化测试'] }] }
     await vi.waitFor(() => expect(model.current.value?.questions).toHaveLength(1))
     model.toggleQuestionOption('q1', '前端开发'); model.toggleQuestionOption('q1', '自动化测试')
     const synced = { ...conversation('c1', 'r1'), questions: [] }
     test.sync.mockResolvedValue(synced); test.send.mockResolvedValue(synced)
     await model.submitAnswers()
-    expect(test.sync).toHaveBeenCalledWith('c1', [{ id: 'q1', question: '希望突出哪些方向？', answer: '前端开发；自动化测试' }], true)
-    expect(test.send).toHaveBeenCalledWith('c1', expect.any(String), expect.stringContaining('前端开发；自动化测试'))
+    const submission = test.sync.mock.calls[0]![1]
+    expect(submission).toEqual({ requestId: expect.any(String), answers: [{ id: 'q1', question: '希望突出哪些方向？', answer: '前端开发；自动化测试' }], allowProfileSync: false })
+    expect(test.send).toHaveBeenCalledWith('c1', `continue-${submission.requestId}`, expect.stringContaining('继续处理'))
+    expect(test.send.mock.calls[0]![2]).not.toContain('前端开发')
+  })
+
+  it.each([true, false])('仅在用户同意时同步明确的事实，并保留同组偏好（允许同步 %s）', async consent => {
+    const model = mount(); await vi.waitFor(() => expect(model.current.value?.id).toBe('c1'))
+    model.current.value = { ...conversation('c1', 'r1'), questions: [
+      { id: 'fact', kind: 'FACT', prompt: '你具体实现了什么？', options: [] },
+      { id: 'pref', kind: 'PREFERENCE', prompt: '想突出哪一段？', options: [] },
+    ] }
+    await vi.waitFor(() => expect(model.canSyncFacts.value).toBe(true))
+    model.questionAnswers.value = { fact: '实现了查询接口', pref: '突出项目经历' }
+    model.factSyncConsent.value = consent
+    test.sync.mockResolvedValue(conversation('c1', 'r1')); test.send.mockResolvedValue(conversation('c1', 'r1'))
+    await model.submitAnswers()
+    expect(test.sync.mock.calls[0]![1]).toMatchObject({ allowProfileSync: consent, answers: [
+      { id: 'fact', answer: '实现了查询接口' }, { id: 'pref', answer: '突出项目经历' },
+    ] })
+  })
+
+  it('同步回执丢失，刷新已清空卡片的会话后仍按原标识重试并续聊一次', async () => {
+    const model = mount(); await vi.waitFor(() => expect(model.current.value?.id).toBe('c1'))
+    model.current.value = { ...conversation('c1', 'r1'), questions: [{ id: 'q1', kind: 'FACT', prompt: '贡献？', options: [] }] }
+    await vi.waitFor(() => expect(model.canSyncFacts.value).toBe(true))
+    model.questionAnswers.value.q1 = '完成测试'
+    test.sync.mockRejectedValueOnce(new Error('连接断开')).mockResolvedValue(conversation('c1', 'r1'))
+    await model.submitAnswers(); expect(test.send).not.toHaveBeenCalled()
+    await model.act('refresh')
+    expect(model.current.value?.questions).toBeUndefined(); expect(model.pendingAnswers.value).toBeTruthy()
+    test.send.mockResolvedValue(conversation('c1', 'r1'))
+    await model.submitAnswers()
+    expect(test.sync.mock.calls[1]).toEqual(test.sync.mock.calls[0]); expect(test.send).toHaveBeenCalledTimes(1)
+    expect(model.pendingAnswers.value).toBeFalsy()
+  })
+
+  it('旧服务的无类型卡片整组仅作为聊天上下文', async () => {
+    const model = mount(); await vi.waitFor(() => expect(model.current.value?.id).toBe('c1'))
+    const workspace = test.workspace as ReturnType<typeof createWorkspace>
+    workspace.info.value!.promptVersion = 'resume-agent-20261111-v1'
+    model.current.value = { ...conversation('c1', 'r1'), questions: [{ id: 'q1', prompt: '偏好？', options: [] }] }
+    await vi.waitFor(() => expect(model.current.value?.questions).toHaveLength(1))
+    model.questionAnswers.value.q1 = '精简'; test.send.mockResolvedValue(conversation('c1', 'r1'))
+    await model.submitAnswers()
+    expect(test.sync).not.toHaveBeenCalled()
+    expect(test.send).toHaveBeenCalledWith('c1', expect.any(String), expect.stringContaining('精简'))
+  })
+})
+
+describe('澄清卡片的长度与草稿', () => {
+  it('合并选项和文字后限制 400 字，拦截时保留所有输入', async () => {
+    const model = mount(); await vi.waitFor(() => expect(model.current.value?.id).toBe('c1'))
+    const question = { id: 'q1', kind: 'FACT' as const, prompt: '做了哪些工作？', options: ['测试'] }
+    model.current.value = { ...conversation('c1', 'r1'), questions: [question] }
+    await vi.waitFor(() => expect(model.canSyncFacts.value).toBe(true))
+    model.toggleQuestionOption('q1', '测试'); model.questionAnswers.value.q1 = '甲'.repeat(400)
+    await model.submitAnswers()
+    expect(model.error.value).toContain('403 字'); expect(test.sync).not.toHaveBeenCalled(); expect(test.send).not.toHaveBeenCalled()
+    expect(model.questionSelections.value.q1).toEqual(['测试']); expect(model.questionAnswers.value.q1).toHaveLength(400)
+    model.questionAnswers.value.q1 = '甲'.repeat(397)
+    test.sync.mockResolvedValue(conversation('c1', 'r1')); test.send.mockResolvedValue(conversation('c1', 'r1'))
+    await model.submitAnswers()
+    expect(test.sync.mock.calls[0]![1].answers[0].answer).toHaveLength(400)
+  })
+
+  it('同题刷新保留选项、自由回答和同步选择，新的题组不复用旧草稿', async () => {
+    const model = mount(); await vi.waitFor(() => expect(model.current.value?.id).toBe('c1'))
+    const question = { id: 'q1', kind: 'FACT' as const, prompt: '完成了什么？', options: ['测试'] }
+    const view = { ...conversation('c1', 'r1'), questions: [question] }
+    model.current.value = view
+    await vi.waitFor(() => expect(model.canSyncFacts.value).toBe(true))
+    model.toggleQuestionOption('q1','测试'); model.questionAnswers.value.q1 = '还写了说明'; model.factSyncConsent.value = false
+    test.get.mockResolvedValue(structuredClone(view))
+    await model.act('refresh')
+    expect(model.questionSelections.value.q1).toEqual(['测试']); expect(model.questionAnswers.value.q1).toBe('还写了说明')
+    expect(model.factSyncConsent.value).toBe(false)
+    test.get.mockResolvedValue({ ...view, questions:[{ ...question, id:'next-question' }] })
+    await model.act('refresh')
+    expect(model.questionSelections.value).toEqual({}); expect(model.questionAnswers.value).toEqual({})
+  })
+
+  it.each(['resume-agent-20261125-v2','resume-agent-20261111-v1'])('历史手动会话在 %s 提交全部长答案，续聊消息不超限', async version => {
+    const model = mount(); await vi.waitFor(() => expect(model.current.value?.id).toBe('c1'))
+    const questions = ['甲', '乙', '丙'].map((x,i) => ({id:'q'+i, prompt:x.repeat(500), kind:'FACT' as const, options:[]}))
+    const local = {...conversation('c1','r1'),source:'LOCAL_USER_SUPPLIED'}
+    model.current.value = {...local,questions}
+    const workspace = test.workspace as ReturnType<typeof createWorkspace>
+    workspace.info.value!.promptVersion = version
+    await vi.waitFor(() => expect(model.current.value?.questions).toHaveLength(3))
+    const fullAnswers = ['一','二','三'].map(s=>s.repeat(400))
+    model.questionAnswers.value = Object.fromEntries(questions.map((q,i) => [q.id,fullAnswers[i]!]))
+    test.sync.mockResolvedValue(local); test.send.mockResolvedValue(local)
+    await model.submitAnswers()
+    const message = test.send.mock.calls[0]![2] as string
+    expect(message.length).toBeLessThanOrEqual(2000)
+    if (version.endsWith('-v2')) {
+      expect(test.sync.mock.calls[0]![1].allowProfileSync).toBe(false)
+      expect(test.sync.mock.calls[0]![1].answers.map((a: {answer:string}) => a.answer)).toEqual(fullAnswers)
+    } else {
+      expect(test.sync).not.toHaveBeenCalled()
+      fullAnswers.forEach(a=>expect(message).toContain(a))
+    }
   })
 })

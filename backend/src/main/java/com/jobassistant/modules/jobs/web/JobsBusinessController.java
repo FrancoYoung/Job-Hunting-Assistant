@@ -30,6 +30,7 @@ public class JobsBusinessController {
         return ApiResponse.ok(Map.of("storage", records.store().mode(), "aiConfigured", ai.configured(), "sourceConfigured", source.configured()));
     }
     @GetMapping("/categories") public ApiResponse<?> categories() { return ApiResponse.ok(catalog.categories()); }
+    @GetMapping("/market-home") public ApiResponse<MarketHome> marketHome() { return ApiResponse.ok(catalog.marketHome()); }
     @PostMapping("/admin/seed-catalog") public ApiResponse<?> seed() { return ApiResponse.ok(Map.of("created", seeds.seed())); }
     @PostMapping("/admin/categories") public ApiResponse<?> category(@RequestBody Category value) {
         return ApiResponse.ok(catalog.saveCategory(JobRecords.id(), 0, value));

@@ -12,6 +12,17 @@ public class CatalogService {
     private final JobsAccess access;
     public CatalogService(JobRecords records, JobsAccess access) { this.records = records; this.access = access; }
     public List<Resource<Category>> categories() { return records.list(Kind.CATEGORY, Category.class); }
+    public MarketHome marketHome() {
+        var active = publicRecords(Kind.RECRUITMENT, Posting.class).stream().map(this::effective)
+                .filter(row -> "ACTIVE".equals(row.value().status()))
+                .sorted(Comparator.<Resource<Posting>, Instant>comparing(Resource::updatedAt).reversed().thenComparing(Resource::id))
+                .toList();
+        return MarketHome.from(active, publicRecords(Kind.CATEGORY, Category.class));
+    }
+    private <T> List<Resource<T>> publicRecords(Kind kind, Class<T> type) {
+        return records.store().list(kind).stream().filter(entry -> "PUBLIC".equals(entry.owner()))
+                .map(entry -> records.resource(entry, type)).toList();
+    }
     public synchronized Resource<Category> saveCategory(String id, long revision, Category value) {
         access.admin();
         if (value == null) throw JobsException.invalid("分类内容不能为空");
@@ -148,9 +159,15 @@ public class CatalogService {
     public static boolean cityMatches(Posting p, String city) {
         if (city == null || city.isBlank()) return true;
         String expected = normalizeCity(city);
-        var cities = p.sourceEvidence() != null ? p.sourceEvidence().cities()
-                : p.conditions() == null ? List.<String>of() : Arrays.asList(Objects.toString(p.conditions().city(), "").split("[、,，/;；]"));
-        return cities != null && cities.stream().anyMatch(c -> normalizeCity(c).equals(expected));
+        return citiesOf(p).contains(expected);
+    }
+    static List<String> citiesOf(Posting posting) {
+        var evidence = posting.sourceEvidence();
+        var cities = evidence != null ? evidence.cities()
+                : posting.conditions() == null ? List.<String>of()
+                : Arrays.asList(Objects.toString(posting.conditions().city(), "").split("[、,，/;；]"));
+        if (cities == null) return List.of();
+        return cities.stream().map(CatalogService::normalizeCity).filter(city -> !city.isEmpty()).distinct().toList();
     }
     private static String normalizeCity(String city) { return Objects.toString(city, "").strip().replaceFirst("市$", ""); }
     public static void required(String text, String field, int max) {

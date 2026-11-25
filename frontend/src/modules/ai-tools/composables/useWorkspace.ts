@@ -1,12 +1,13 @@
-import { inject, onMounted, onUnmounted, provide, ref, watch, type InjectionKey } from 'vue'
+import { inject, onMounted, onUnmounted, provide, ref, shallowReactive, watch, type InjectionKey } from 'vue'
 import { useAccountSession } from '@/modules/account'
 import { listResumes, type ResumeSummary } from '@/modules/resume'
-import { listConversations, openCopilotSession, testCopilotConnection, type ConversationSummary, type CopilotInfo } from '../api/copilot'
+import { listConversations, openCopilotSession, testCopilotConnection, type AnswerSubmission, type ConversationSummary, type CopilotInfo } from '../api/copilot'
 
 export function createWorkspace() {
   const account = useAccountSession(), resumes = ref<ResumeSummary[]>([]), conversations = ref<ConversationSummary[]>([])
   const info = ref<CopilotInfo | null>(null), loading = ref(false), error = ref(''), drafts = new Map<string, string>()
   const pending = new Map<string, { id: string; text: string }>()
+  const answerSubmissions = shallowReactive(new Map<string, AnswerSubmission>())
   const checking = ref(false), connectionMessage = ref('')
   let serial = 0
   async function refresh() {
@@ -27,10 +28,10 @@ export function createWorkspace() {
     catch (e) { if (account.epoch.value === epoch) connectionMessage.value = e instanceof Error ? e.message : '连接检测失败。' }
     finally { if (account.epoch.value === epoch) checking.value = false }
   }
-  watch(account.epoch, () => { serial++; resumes.value = []; conversations.value = []; info.value = null; error.value = ''; loading.value = false; checking.value = false; connectionMessage.value = ''; drafts.clear(); pending.clear() })
+  watch(account.epoch, () => { serial++; resumes.value = []; conversations.value = []; info.value = null; error.value = ''; loading.value = false; checking.value = false; connectionMessage.value = ''; drafts.clear(); pending.clear(); answerSubmissions.clear() })
   onMounted(() => { void refresh() })
-  onUnmounted(() => { serial++; drafts.clear(); pending.clear() })
-  return { resumes, conversations, info, loading, error, drafts, pending, refresh, checking, connectionMessage, checkConnection }
+  onUnmounted(() => { serial++; drafts.clear(); pending.clear(); answerSubmissions.clear() })
+  return { resumes, conversations, info, loading, error, drafts, pending, answerSubmissions, refresh, checking, connectionMessage, checkConnection }
 }
 type Workspace = ReturnType<typeof createWorkspace>
 const key: InjectionKey<Workspace> = Symbol('resume-ai-workspace')

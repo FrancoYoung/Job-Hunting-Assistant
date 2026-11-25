@@ -59,6 +59,57 @@ class CompanyExperienceTest {
         var added = result.proposal().candidate().sections().getLast(); assertThat(added.title()).isEqualTo("接口项目"); assertThat(added.organization()).isEqualTo("课程组"); assertThat(added.startDate()).isEqualTo("2025-01");
         assertThat(result.proposal().candidate().sections()).hasSize(2); assertThat(chat.get("USER:alice", s.id()).base()).isEqualTo(base);
     }
+    @Test void unchangedUpdateAndAlreadyIncludedExperienceProduceNoCandidateOrAudit() {
+        replies("{\"reply\":\"已了解。\"}", """
+            {"requirements":["调整项目"],"conflicts":[],"edits":[
+              {"operation":"UPDATE","sectionId":"s1","content":"负责页面开发。","factIds":["f1"],"reason":"原样返回"},
+              {"operation":"ADD","sectionId":"new","content":"页面开发。","factIds":["f1"],"reason":"重复补入页面项目"}]}
+            """);
+        var session = start();
+        chat.message("USER:alice", session.id(), new Message("request", "调整项目"));
+        var result = chat.finish("USER:alice", session.id()).result();
+        assertThat(result.status()).isEqualTo("BLOCKED");
+        assertThat(result.proposal().candidate()).isNull();
+        assertThat(result.proposal().changes()).isEmpty();
+        assertThat(result.proposal().conflicts()).anyMatch(message -> message.contains("没有需要采纳的新修改"));
+        verify(ai, times(2)).complete(anyList());
+    }
+    @Test void mixedEditsOnlyIncludeAndAuditTheSingleNewExperience() {
+        String audit = mapper.writeValueAsString(Map.of("checks", List.of(Map.of("sectionId", "added", "status", "SUPPORTED",
+            "reason", "接口经历", "evidence", List.of(Map.of("factId", "f2", "quote", evidence))))));
+        replies("{\"reply\":\"已了解。\"}", """
+            {"requirements":["补入遗漏经历"],"conflicts":[],"edits":[
+              {"operation":"ADD","sectionId":"added","content":"承担接口联调工作。","factIds":["f2"],"reason":"补入接口经历"},
+              {"operation":"UPDATE","sectionId":"s1","content":"负责页面开发。","factIds":["f1"],"reason":"无改动"},
+              {"operation":"ADD","sectionId":"duplicate","content":"承担接口联调工作。","factIds":["f2"],"reason":"重复接口经历"},
+              {"operation":"ADD","sectionId":"existing","content":"页面开发。","factIds":["f1"],"reason":"重复页面经历"}]}
+            """, audit);
+        var session = start();
+        chat.message("USER:alice", session.id(), new Message("request", "补入遗漏经历"));
+        var result = chat.finish("USER:alice", session.id()).result();
+        assertThat(result.status()).isEqualTo("READY");
+        assertThat(result.proposal().candidate().sections()).extracting(ResumeSnapshot.Section::sectionId).containsExactly("s1", "added");
+        assertThat(result.proposal().changes()).containsExactly("added：补入接口经历");
+        assertThat(result.checks()).extracting(Check::sectionId).containsExactly("added");
+    }
+    @Test void additionCannotRepeatEvidenceCitedByAnUpdateLaterInTheBatch() {
+        String audit = mapper.writeValueAsString(Map.of("checks", List.of(Map.of("sectionId", "s1", "status", "SUPPORTED",
+            "reason", "页面项目及接口经历", "evidence", List.of(Map.of("factId", "f1", "quote", "页面项目"), Map.of("factId", "f2", "quote", evidence))))));
+        replies("{\"reply\":\"已了解。\"}", """
+            {"requirements":["突出接口联调"],"conflicts":[],"edits":[
+              {"operation":"ADD","sectionId":"new","content":"负责接口联调。","factIds":["f2"],"reason":"补入接口经历"},
+              {"operation":"UPDATE","sectionId":"s1","content":"负责页面开发及接口联调。","factIds":["f1","f2"],"reason":"在已有段落中突出接口联调"}]}
+            """, audit);
+        var session = start();
+        chat.message("USER:alice", session.id(), new Message("request", "突出接口联调"));
+        var result = chat.finish("USER:alice", session.id()).result();
+        assertThat(result.status()).isEqualTo("READY");
+        assertThat(result.proposal().candidate().sections()).singleElement().satisfies(section -> {
+            assertThat(section.sectionId()).isEqualTo("s1");
+            assertThat(section.factIds()).containsExactly("f1", "f2");
+        });
+        assertThat(result.checks()).extracting(Check::sectionId).containsExactly("s1");
+    }
     @Test void changedTargetIsRejectedBeforeSendingAnyMorePrivateText() {
         var s = start(); when(jobs.getTargetDetails("t")).thenReturn(new JobTargetDetails(new JobTarget("t", "2", "更新岗位", "RECRUITMENT", List.of("不同要求"), List.of()), "虚构公司", "", "", "", null));
         assertThatThrownBy(() -> chat.analyze("USER:alice", s.id())).isInstanceOfSatisfying(CopilotException.class, e -> assertThat(e.code()).isEqualTo("STALE_CONTEXT"));
