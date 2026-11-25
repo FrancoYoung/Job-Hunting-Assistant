@@ -96,6 +96,16 @@ class CopilotWorkflowTest {
         "未使用 Vue，但使用 Java 完成开发。|Used Java for development.|SUPPORTED",
         "未使用 Vue，但使用 Java 完成开发。|Used Vue for development.|UNSUPPORTED",
         "未使用 Vue。|Did not use Vue.|SUPPORTED",
+        "使用 Vue 完成开发。|Did not use Vue.|UNSUPPORTED",
+        "使用 Vue，未使用 Java。|Did not use Vue.|UNSUPPORTED",
+        "使用 Vue，未使用 Java。|Did not use Java.|SUPPORTED",
+        "使用 Vue。未部署 Vue。|Did not use Vue.|UNSUPPORTED",
+        "使用 Vue。未部署 Vue。|Did not deploy Vue.|SUPPORTED",
+        "负责测试。未参与上线。|Did not test the application.|UNSUPPORTED",
+        "负责测试。未参与上线。|Did not deploy the application.|SUPPORTED",
+        "负责测试。未参与上线。|Deployed the application.|UNSUPPORTED",
+        "主导团队开发。未参与测试。|Did not lead the team.|UNSUPPORTED",
+        "未主导团队开发。参与测试。|Did not lead the team.|SUPPORTED",
         "未参与上线。|Deployed the application.|UNSUPPORTED",
         "主导团队开发。|Led the development team.|SUPPORTED"
     })

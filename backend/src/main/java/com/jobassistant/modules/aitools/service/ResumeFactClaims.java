@@ -15,10 +15,14 @@ final class ResumeFactClaims {
         "regression","tests","testing","test","data","tools","software","code","feedback","logs","results","scripts","methods","models","multiple","several","standard");
     private static final Set<String> TECHNOLOGIES = Set.of("vue","react","angular","svelte","java","javascript","typescript","python","ruby","rust","golang","sql",
         "kotlin","swift","scala","docker","kubernetes","flink","spark","redis","spring","pytorch","tensorflow","git","linux","node.js","c++","c#",".net");
-    private static final Pattern CLAUSE = Pattern.compile("(?i)[。；;！!?？\\n]|(?<=[a-z0-9])\\.(?=\\s|$)|，|,\\s+|但是|但|\\bbut\\b|\\bhowever\\b|\\band\\s+(?=(?:led|used|managed|implemented|was|did|never)\\b)");
-    private static final Pattern NEGATED = Pattern.compile("(?i)尚未|未曾|没有|未(?:参与|主导|负责|掌握|使用|接触|实施|担任)|不(?:会|熟悉|掌握|负责|具备)|\\b(?:not|never|no|without|cannot)\\b|n['’]t\\b");
+    private static final Pattern CLAUSE = Pattern.compile("(?i)[。；;！!?？\\n]|(?<=[a-z0-9])\\.(?=\\s|$)|，|,\\s+|,(?=\\p{IsHan})|但是|但|\\bbut\\b|\\bhowever\\b|\\band\\s+(?=(?:led|used|managed|implemented|was|did|never)\\b)");
+    private static final Pattern NEGATED = Pattern.compile("(?i)尚未|未曾|没有|未(?:参与|主导|负责|掌握|使用|采用|部署|上线|发布|测试|接触|实施|担任)|不(?:会|熟悉|掌握|负责|具备)|\\b(?:not|never|no|without|cannot)\\b|n['’]t\\b");
     private static final Pattern LEAD = Pattern.compile("(?i)(?<!协助)(?<!支持)(?<!配合)(?:主导|牵头|带领|领导|担任.{0,6}负责人)|\\b(?:led|spearhead(?:ed)?|headed)\\b|\\b(?:served|acted|worked) as (?:the |a )?(?:team|project|technical) lead\\b|\\b(?:lead|leading|manag(?:ed|ing)) (?:the |a )?(?:team|project)\\b");
     private static final Pattern INDEPENDENT = Pattern.compile("(?i)独立(?:完成|负责|设计|实现|开发)|单独(?:完成|开发|负责)|\\b(?:independently|single[- ]handedly|solely)\\b");
+    private static final List<Pattern> ACTIONS = List.of(LEAD, INDEPENDENT,
+        Pattern.compile("(?i)使用|采用|运用|基于|\\b(?:us(?:e|ed|ing)|utili[sz](?:e|ed|ing)|work(?:ed|ing)? with)\\b"),
+        Pattern.compile("(?i)部署|上线|投产|发布|\\b(?:deploy(?:ed|ing|ment)?|releas(?:e|ed|ing))\\b"),
+        Pattern.compile("(?i)测试|验证|\\b(?:test(?:s|ed|ing)?|verif(?:y|ied))\\b"));
     private static final Set<String> UNITS = Set.of("percent","ms","s","seconds","second","gb","mb");
     private static final Pattern PROFILE_MONTH = Pattern.compile("(?:[0-9]{4}-[0-9]{2})?");
 
@@ -79,36 +83,54 @@ final class ResumeFactClaims {
         return missing;
     }
 
-    /** The independent reviewer handles semantic equivalence. Only distinctive details require lexical support. */
+    private record Clause(Set<String> terms, Set<Pattern> actions) {
+        static Clause from(String text) {
+            var actions = new HashSet<Pattern>();
+            for (var action : ACTIONS) if (action.matcher(text).find()) actions.add(action);
+            return new Clause(tokens(text, false), actions);
+        }
+
+        boolean supports(String term, Set<Pattern> predicates) {
+            return (term == null || terms.contains(term)) && actions.containsAll(predicates);
+        }
+    }
+
+    /** The semantic reviewer handles synonyms. Polarity must agree for each identifiable action and subject. */
     static List<String> unsupported(String claim, List<String> factTexts) {
         var missing = new LinkedHashSet<String>();
-        var facts = factTexts.stream().map(ResumeFactClaims::normalize).toList();
         var all = new HashSet<String>();
-        var positive = new HashSet<String>();
-        var negative = new HashSet<String>();
-        var affirmativeClauses = new ArrayList<String>();
-        boolean hasNegativeEvidence = false;
-        for (String fact : facts) {
-            boolean notMastered = fact.contains("mastery=NOT_MASTERED");
-            Set<String> factTerms = tokens(fact, false);
-            all.addAll(factTerms);
-            if (notMastered) { negative.addAll(factTerms); hasNegativeEvidence = true; continue; }
-            for (String clause : CLAUSE.split(evidenceBody(fact))) {
-                if (clause.isBlank()) continue;
-                Set<String> words = tokens(clause, false);
-                if (NEGATED.matcher(clause).find()) { negative.addAll(words); hasNegativeEvidence = true; }
-                else { positive.addAll(words); affirmativeClauses.add(clause); }
+        var positive = new ArrayList<Clause>();
+        var negative = new ArrayList<Clause>();
+        for (String source : factTexts) {
+            String fact = normalize(source);
+            all.addAll(tokens(fact, false));
+            if (fact.contains("mastery=NOT_MASTERED")) {
+                negative.add(Clause.from(fact));
+                continue;
+            }
+            for (String part : CLAUSE.split(evidenceBody(fact))) {
+                if (!part.isBlank()) (NEGATED.matcher(part).find() ? negative : positive).add(Clause.from(part));
             }
         }
-        for (String clause : CLAUSE.split(normalize(claim))) {
-            var details = tokens(clause, true);
+        for (String part : CLAUSE.split(normalize(claim))) {
+            if (part.isBlank()) continue;
+            var details = tokens(part, true);
             for (String term : details) if (!all.contains(term)) missing.add(term);
-            if (clause.isBlank() || NEGATED.matcher(clause).find()) continue;
-            if (hasNegativeEvidence && affirmativeClauses.isEmpty()) missing.add("原依据仅有否定表述");
-            for (String term : details)
-                if (negative.contains(term) && !positive.contains(term)) missing.add(term + "（依据为否定表述）");
-            if (LEAD.matcher(clause).find() && affirmativeClauses.stream().noneMatch(c -> LEAD.matcher(c).find())) missing.add("主导职责");
-            if (INDEPENDENT.matcher(clause).find() && affirmativeClauses.stream().noneMatch(c -> INDEPENDENT.matcher(c).find())) missing.add("独立负责");
+            var predicates = Clause.from(part).actions();
+            boolean denied = NEGATED.matcher(part).find();
+            var supporting = denied ? negative : positive;
+            var opposing = denied ? positive : negative;
+            // With no distinctive subject, check the action itself (e.g. testing versus deployment).
+            Collection<String> subjects = details.isEmpty() ? Collections.singletonList(null) : details;
+            for (String term : subjects) {
+                boolean contradicted = opposing.stream().anyMatch(c -> c.supports(term, predicates));
+                boolean deniedSubject = term != null && opposing.stream().anyMatch(c -> c.terms().contains(term))
+                    && supporting.stream().noneMatch(c -> c.terms().contains(term));
+                boolean requireSupport = denied || contradicted || deniedSubject || supporting.isEmpty()
+                    || predicates.contains(LEAD) || predicates.contains(INDEPENDENT);
+                if (requireSupport && supporting.stream().noneMatch(c -> c.supports(term, predicates)))
+                    missing.add((term == null ? "所述职责" : term) + (denied ? "缺少相应否定依据" : "缺少相应肯定依据"));
+            }
         }
         return List.copyOf(missing);
     }
