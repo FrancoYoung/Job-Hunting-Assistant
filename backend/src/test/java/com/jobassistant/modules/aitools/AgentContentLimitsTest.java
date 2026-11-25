@@ -37,6 +37,7 @@ class AgentContentLimitsTest {
         var snapshot = new ResumeSnapshot("resume", "version", "r1", "zh-CN", "", "", "1", sections);
         when(accounts.currentUser()).thenReturn(new CurrentUser("alice", "alice", "STUDENT"));
         when(resumes.getSnapshot("resume", "version")).thenReturn(snapshot);
+        when(resumes.getCurrentSnapshot("resume")).thenReturn(snapshot);
         when(profiles.getConfirmedSnapshot("alice")).thenReturn(new ProfileSnapshot("profile", "1", facts));
         return chat.start(OWNER, new Start("resume", "version", null, null, false, true, false, null));
     }

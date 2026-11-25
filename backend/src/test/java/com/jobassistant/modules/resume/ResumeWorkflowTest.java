@@ -62,6 +62,16 @@ class ResumeWorkflowTest {
         var candidate = new ResumeSnapshot(s.resumeId(), s.versionId(), s.revision(), s.language(), s.targetId(), s.targetRevision(), s.profileRevision(), List.of(updated, added));
         var p = new ChangeProposal("task", s.versionId(), s.revision(), candidate, List.of("补入经历"), List.of()); when(ai.getProposal("task")).thenReturn(p); return p;
     }
+    @Test void currentSnapshotTracksThePointerAndDoesNotReplaceArchivedSnapshots() {
+        var initial = resumes.create(input("current"));
+        var archived = resumes.getSnapshot(initial.id(), initial.currentVersionId());
+        var restored = resumes.restore(initial.id(), new Restore(initial.revision(), initial.currentVersionId(), "new-current"));
+        assertThat(resumes.getCurrentSnapshot(initial.id())).isEqualTo(snapshot(restored));
+        assertThat(resumes.getCurrentSnapshot(initial.id()).versionId()).isNotEqualTo(archived.versionId());
+        assertThat(resumes.getSnapshot(initial.id(), archived.versionId())).isEqualTo(archived);
+        when(access.owner()).thenReturn("other-account");
+        assertThatThrownBy(() -> resumes.getCurrentSnapshot(initial.id())).isInstanceOf(ResumeException.class);
+    }
     @Test void createIsIdempotentAndDoesNotInventOrShareFacts() {
         var v = resumes.create(input("request")); assertThat(resumes.create(input("request"))).isEqualTo(v);
         assertThat(snapshot(v).sections().getFirst().content()).isEqualTo(fact("f1", "课程开发").originalText());

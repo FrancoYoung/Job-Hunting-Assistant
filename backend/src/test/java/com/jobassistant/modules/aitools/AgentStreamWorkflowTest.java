@@ -83,7 +83,7 @@ class AgentStreamWorkflowTest {
         var formal = new ChatService(ai, new FactCheckService(ai, mapper), mapper, resumes,
             profiles, account, mock(com.jobassistant.modules.jobs.api.JobsApi.class));
         var base = new ResumeSnapshot("r1", "v1", "rev1", "zh-CN", "", "", "1", List.of(new ResumeSnapshot.Section("s1", "项目", "负责前端页面开发。", List.of("f1"))));
-        when(resumes.getSnapshot("r1", "v1")).thenReturn(base);
+        when(resumes.getCurrentSnapshot("r1")).thenReturn(base);
         var facts = new ProfileSnapshot("p", "1", List.of(new ProfileSnapshot.Fact("f1", "project", "负责前端页面开发。", true))); when(profiles.getConfirmedSnapshot("u1")).thenReturn(facts);
         var session = formal.start("u1", new Start("r1", "v1", null, null, false, true));
         assertThat(session.allowAutonomousChanges()).isTrue();

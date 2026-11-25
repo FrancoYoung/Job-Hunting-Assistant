@@ -3,6 +3,8 @@ package com.jobassistant.modules.resume.api;
 /** Owner D. Consumers depend on this interface, never internal services. */
 public interface ResumeApi {
     ResumeSnapshot getSnapshot(String resumeId, String versionId);
+    /** Reads the snapshot referenced by this owned document's current version pointer. */
+    ResumeSnapshot getCurrentSnapshot(String resumeId);
     /** Optional version-bound contact context; photos are deliberately excluded from text AI requests. */
     default ResumeModels.Contact getContact(String resumeId, String versionId) { return null; }
     /** Rebind unchanged content to a user-authorized answer revision, preserving the old version. */

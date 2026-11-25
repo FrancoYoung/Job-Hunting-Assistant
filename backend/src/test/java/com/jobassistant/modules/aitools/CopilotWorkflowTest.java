@@ -54,7 +54,7 @@ class CopilotWorkflowTest {
     }
     @Test void formalCandidateReadsAdoptionFromDWithoutRequiringFreshFactsOrCallingAiAgain() {
         when(accounts.currentUser()).thenReturn(new CurrentUser("u1", "a", "USER"));
-        when(resumes.getSnapshot("r1", "v1")).thenReturn(base()); when(profiles.getConfirmedSnapshot("u1")).thenReturn(facts());
+        when(resumes.getCurrentSnapshot("r1")).thenReturn(base()); when(profiles.getConfirmedSnapshot("u1")).thenReturn(facts());
         replies("{\"reply\":\"可以润色。\"}", edit("承担前端页面开发工作。"), audit("SUPPORTED", "负责前端页面开发。"));
         var s = chat.start("alice", new Start("r1", "v1", null, null, false, true));
         chat.message("alice", s.id(), new Message("m1", "润色但不增加事实"));
@@ -147,7 +147,7 @@ class CopilotWorkflowTest {
     }
     @Test void moduleContextUsesTrustedAccountAndRejectsStaleRevision() {
         when(accounts.currentUser()).thenReturn(new CurrentUser("u1", "a", "USER"));
-        when(resumes.getSnapshot("r1", "v1")).thenReturn(base()); when(profiles.getConfirmedSnapshot("u1")).thenReturn(facts());
+        when(resumes.getCurrentSnapshot("r1")).thenReturn(base()); when(profiles.getConfirmedSnapshot("u1")).thenReturn(facts());
         replies("{\"reply\":\"可以润色。\"}");
         var s = chat.start("session", new Start("r1", "v1", null, null, false, true));
         assertThat(chat.list("session")).singleElement().satisfies(summary -> {
@@ -155,7 +155,7 @@ class CopilotWorkflowTest {
         });
         assertThat(chat.list("another-owner")).isEmpty();
         chat.message("session", s.id(), new Message("m1", "润色"));
-        when(resumes.getSnapshot("r1", "v1")).thenReturn(new ResumeSnapshot("r1", "v1", "rev2", "zh-CN", "", "", "p1", base().sections()));
+        when(resumes.getCurrentSnapshot("r1")).thenReturn(new ResumeSnapshot("r1", "v1", "rev2", "zh-CN", "", "", "p1", base().sections()));
         assertThatThrownBy(() -> chat.finish("session", s.id())).isInstanceOfSatisfying(CopilotException.class, e -> assertThat(e.code()).isEqualTo("STALE_CONTEXT"));
         verify(ai, times(1)).complete(anyList());
     }

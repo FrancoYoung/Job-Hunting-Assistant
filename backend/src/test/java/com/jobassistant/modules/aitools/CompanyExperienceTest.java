@@ -31,7 +31,7 @@ class CompanyExperienceTest {
     final JobTargetDetails target = new JobTargetDetails(new JobTarget("t", "1", "前端实习", "RECRUITMENT", List.of("接口联调"), List.of()), "虚构公司", "页面与接口协作", "岗位要求：接口联调", "https://example.test/jobs", null);
     @BeforeEach void setup() {
         when(accounts.currentUser()).thenReturn(new CurrentUser("alice", "test", "STUDENT"));
-        when(resumes.getSnapshot("r", "v")).thenReturn(base); when(profiles.getConfirmedSnapshot("alice")).thenReturn(facts);
+        when(resumes.getCurrentSnapshot("r")).thenReturn(base); when(profiles.getConfirmedSnapshot("alice")).thenReturn(facts);
         when(jobs.getTargetDetails("t")).thenReturn(target);
         var entry = new ProfileDocument.Experience("f2", ProfileDocument.Module.PROJECT, "", "接口项目", "课程组", "2025-01", "2025-06", "负责接口联调。", true, ProfileDocument.Mastery.UNSPECIFIED, new ProfileDocument.Source(ProfileDocument.Origin.MANUAL, "负责接口联调。"));
         when(profiles.getConfirmedDetails("alice")).thenReturn(new ConfirmedProfile("p", "1", ProfileDocument.empty().basics(), List.of(entry), ProfileDocument.empty().preferences(), new ProfileCheck(false, List.of())));
@@ -169,6 +169,24 @@ class CompanyExperienceTest {
         assertThatThrownBy(() -> chat.accountProposal(legacy.taskId)).isInstanceOfSatisfying(CopilotException.class,
             error -> assertThat(error.code()).isEqualTo("ADOPTION_UNAVAILABLE"));
         verifyNoInteractions(ai);
+    }
+    private ResumeSnapshot movedCurrent() {
+        return new ResumeSnapshot(base.resumeId(), "new-current", "rev-next", base.language(), base.targetId(),
+            base.targetRevision(), base.profileRevision(), base.sections());
+    }
+    @Test void historicalSnapshotRemainsReadableButCannotStartOrContinueWork() {
+        replies("{\"reply\":\"可以润色。\"}");
+        var session = start();
+        var initial = new Message("m1", "先讨论");
+        var answered = chat.message("USER:alice", session.id(), initial);
+        when(resumes.getSnapshot("r", "v")).thenReturn(base);
+        when(resumes.getCurrentSnapshot("r")).thenReturn(movedCurrent());
+        assertThatThrownBy(this::start).isInstanceOfSatisfying(CopilotException.class, e -> assertThat(e.code()).isEqualTo("STALE_CONTEXT"));
+        assertThat(chat.get("USER:alice", session.id()).messages()).isEqualTo(answered.messages());
+        assertThat(chat.message("USER:alice", session.id(), initial).messages()).isEqualTo(answered.messages());
+        assertThatThrownBy(() -> chat.message("USER:alice", session.id(), new Message("m2", "再润色"))).isInstanceOfSatisfying(
+            CopilotException.class, e -> assertThat(e.code()).isEqualTo("STALE_CONTEXT"));
+        verify(ai, times(1)).complete(anyList());
     }
     @Test void changedTargetIsRejectedBeforeSendingAnyMorePrivateText() {
         var s = start(); when(jobs.getTargetDetails("t")).thenReturn(new JobTargetDetails(new JobTarget("t", "2", "更新岗位", "RECRUITMENT", List.of("不同要求"), List.of()), "虚构公司", "", "", "", null));

@@ -55,9 +55,10 @@ public class ChatService {
             if (user == null || !nonblank(user.userId(), 100)) throw new CopilotException(401, "UNAUTHENTICATED", "请先登录。");
             accountId = user.userId();
             // Providers must enforce resource ownership; no identity is accepted from browser payloads.
-            base = resumes.getSnapshot(input.resumeId(), input.versionId());
+            base = resumes.getCurrentSnapshot(input.resumeId());
+            if (base == null || !input.versionId().equals(base.versionId())) throw stale();
             facts = profiles.getConfirmedSnapshot(user.userId()); source = "MODULE_SNAPSHOT";
-            if (base != null && facts != null && !Objects.equals(base.profileRevision(), facts.revision())) throw stale();
+            if (facts != null && !Objects.equals(base.profileRevision(), facts.revision())) throw stale();
         }
         validate(base, facts, accountId == null);
         var frozen = new ResumeSnapshot(base.resumeId(), base.versionId(), base.revision(), base.language(), base.targetId(), base.targetRevision(), base.profileRevision(), List.copyOf(base.sections()));
@@ -104,7 +105,7 @@ public class ChatService {
         var s = owned(owner, id);
         synchronized (s) {
             if (Set.of("CHATTING", "ENDING", "DELETED").contains(s.state)) throw conflict();
-            if (s.accountId != null && (!s.base.equals(resumes.getSnapshot(s.base.resumeId(), s.base.versionId()))
+            if (s.accountId != null && (!s.base.equals(resumes.getCurrentSnapshot(s.base.resumeId()))
                     || !s.facts.equals(profiles.getConfirmedSnapshot(s.accountId))))
                 throw new CopilotException(409, "STALE_CONTEXT", "简历或事实已更新，请基于新版本重新评分。");
             return new ScoringContext(s.base, s.facts, s.source, s.expires);
@@ -331,7 +332,7 @@ public class ChatService {
             if (s.accountId != null) {
                 var user = accounts.currentUser();
                 if (user == null || !s.accountId.equals(user.userId())) throw new CopilotException(403, "OWNER_CHANGED", "登录身份已改变，请开启新会话。");
-                var latest = resumes.getSnapshot(s.base.resumeId(), s.base.versionId());
+                var latest = resumes.getCurrentSnapshot(s.base.resumeId());
                 var latestFacts = profiles.getConfirmedSnapshot(s.accountId);
                 if (!s.base.equals(latest) || !s.facts.equals(latestFacts))
                     throw new CopilotException(409, "STALE_CONTEXT", "简历或事实资料已更新，请基于新版本开启会话。");
@@ -513,7 +514,7 @@ public class ChatService {
     }
     private CopilotException stale() { return new CopilotException(409, "STALE_CONTEXT", "简历、经历或目标已更新。请在工作台刷新经历依据并保存，再开启新会话。"); }
     private void fresh(Session s) {
-        if (s.accountId != null && (!s.base.equals(resumes.getSnapshot(s.base.resumeId(), s.base.versionId())) || !s.facts.equals(profiles.getConfirmedSnapshot(s.accountId)))) throw stale();
+        if (s.accountId != null && (!s.base.equals(resumes.getCurrentSnapshot(s.base.resumeId())) || !s.facts.equals(profiles.getConfirmedSnapshot(s.accountId)))) throw stale();
         if (s.target != null && !s.target.equals(jobs.getTargetDetails(s.target.target().targetId()))) throw stale();
     }
     private void clearError(Session s) { s.errorCode = null; s.errorMessage = null; }

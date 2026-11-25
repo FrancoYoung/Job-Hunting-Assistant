@@ -59,7 +59,7 @@ class ScoringServiceTest {
 
     private String startFormal(String email) {
         when(accounts.currentUser()).thenReturn(new CurrentUser("alice", "student", "USER"));
-        when(resumes.getSnapshot("r1", "v1")).thenReturn(CopilotWorkflowTest.base());
+        when(resumes.getCurrentSnapshot("r1")).thenReturn(CopilotWorkflowTest.base());
         when(resumes.getContact("r1", "v1")).thenReturn(new ResumeModels.Contact("", "", email, ""));
         when(profiles.getConfirmedSnapshot("alice")).thenReturn(profileWithContacts());
         return chat.start(OWNER, new Start("r1", "v1", null, null, false, true)).id();
@@ -218,7 +218,7 @@ class ScoringServiceTest {
     @Test void changedModuleTargetOrResumeInvalidatesScoreAndHandoff() {
         var base = new ResumeSnapshot("r1", "v1", "rev1", "zh-CN", "t1", "tr1", "p1", CopilotWorkflowTest.base().sections());
         when(accounts.currentUser()).thenReturn(new CurrentUser("u1", "a", "USER"));
-        when(resumes.getSnapshot("r1", "v1")).thenReturn(base); when(profiles.getConfirmedSnapshot("u1")).thenReturn(CopilotWorkflowTest.facts());
+        when(resumes.getCurrentSnapshot("r1")).thenReturn(base); when(profiles.getConfirmedSnapshot("u1")).thenReturn(CopilotWorkflowTest.facts());
         when(jobs.getTarget("t1")).thenReturn(new JobTarget("t1", "tr1", "前端", "JD", List.of("前端页面开发"), List.of()));
         when(jobs.getTargetDetails("t1")).thenAnswer(call -> new com.jobassistant.modules.jobs.api.JobTargetDetails(jobs.getTarget("t1"), "", "", "", "", null));
         output(List.of("FULL")); String id = chat.start("alice", new Start("r1", "v1", null, null, false, true)).id();
