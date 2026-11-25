@@ -6,6 +6,8 @@ import com.jobassistant.modules.account.api.*;
 import com.jobassistant.modules.profile.api.*;
 import com.jobassistant.modules.resume.api.*;
 import org.junit.jupiter.api.*;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import tools.jackson.databind.ObjectMapper;
 import java.util.*;
 import static org.assertj.core.api.Assertions.*;
@@ -74,6 +76,54 @@ class CopilotWorkflowTest {
         var s = discussed(); var result = chat.finish("alice", s.id()).result();
         assertThat(result.status()).isEqualTo("BLOCKED"); assertThat(result.proposal().candidate()).isNull();
         assertThat(String.join("", result.proposal().conflicts())).contains("vue", "30%");
+    }
+    @ParameterizedTest(name = "{0} → {1} ({2})")
+    @CsvSource(delimiter = '|', value = {
+        "负责测试应用程序。|Tested the application.|SUPPORTED",
+        "根据结构化数据整理测试结果。|Compiled test results using structured data.|SUPPORTED",
+        "协助项目负责人执行测试。|Assisted the project lead with testing.|SUPPORTED",
+        "使用 Vue.js 和 C++ 进行开发。|Developed using Vue and C++.|SUPPORTED",
+        "使用 kustomize 维护测试环境。|Maintained the test environment using kustomize.|SUPPORTED",
+        "应用程序接口响应时间降低百分之30。|Reduced API response time by 30 percent.|SUPPORTED",
+        "协助测试。|Used Vue for testing.|UNSUPPORTED",
+        "协助测试。|Used kustomize for testing.|UNSUPPORTED",
+        "协助测试。|Built a prototype using OpenTelemetry.|UNSUPPORTED",
+        "负责测试。|Reduced test time by 30%.|UNSUPPORTED",
+        "耗时 30 秒。|Completed in 30 ms.|UNSUPPORTED",
+        "协助开发并执行测试。|Led the development team.|UNSUPPORTED",
+        "协助开发并执行测试。|Independently developed the application.|UNSUPPORTED",
+        "与项目负责人合作设计测试。|Assisted the project lead with test design.|SUPPORTED",
+        "未使用 Vue，但使用 Java 完成开发。|Used Java for development.|SUPPORTED",
+        "未使用 Vue，但使用 Java 完成开发。|Used Vue for development.|UNSUPPORTED",
+        "未使用 Vue。|Did not use Vue.|SUPPORTED",
+        "未参与上线。|Deployed the application.|UNSUPPORTED",
+        "主导团队开发。|Led the development team.|SUPPORTED"
+    })
+    void finalSaveChecksEnglishClaimsAgainstOriginalFactsEvenWhenTheReviewerApproves(
+            String source, String claim, String expected) {
+        replies(audit("SUPPORTED", source));
+        var facts = new ProfileSnapshot("p", "1", List.of(new ProfileSnapshot.Fact("f1", "PROJECT", source, true)));
+        var section = new ResumeSnapshot.Section("s1", "项目", claim, List.of("f1"));
+        var api = new AiToolsService(chat, new FactCheckService(ai, mapper));
+        assertThat(api.validateFacts(facts, List.of(section)).getFirst().status()).isEqualTo(expected);
+    }
+
+    @Test void aSkillNameInAHeadingCannotReverseANegativeOrUnmasteredSource() {
+        var checker = new FactCheckService(ai, mapper);
+        for (String text : List.of("Vue\n\n\n\n未使用 Vue。", "Vue\n\n\n\n已读文档。\nmastery=NOT_MASTERED")) {
+            var facts = new ProfileSnapshot("p", "1", List.of(new ProfileSnapshot.Fact("f1", "SKILL", text, true)));
+            replies(audit("SUPPORTED", "Vue"));
+            var candidate = new ResumeSnapshot.Section("s1", "技能", "Used Vue in production.", List.of("f1"));
+            assertThat(checker.check(facts, List.of(candidate)).getFirst().status()).isEqualTo("UNSUPPORTED");
+        }
+    }
+
+    @Test void fluentEnglishStillRequiresAValidSourceQuoteAndSemanticApproval() {
+        var section = new ResumeSnapshot.Section("s1", "项目", "Developed frontend pages.", List.of("f1"));
+        var checker = new FactCheckService(ai, mapper);
+        replies(audit("SUPPORTED", "不存在的证据。"), audit("UNSUPPORTED", "负责前端页面开发。"));
+        assertThat(checker.check(facts(), List.of(section)).getFirst().status()).isEqualTo("UNSUPPORTED");
+        assertThat(checker.check(facts(), List.of(section)).getFirst().status()).isEqualTo("UNSUPPORTED");
     }
     @Test void semanticConflictAndForgedQuoteAreBlocked() {
         replies("{\"reply\":\"需核对单位。\"}", edit("担任某科技公司项目经理。"), audit("UNSUPPORTED", "担任项目经理"));

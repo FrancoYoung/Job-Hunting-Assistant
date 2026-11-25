@@ -16,7 +16,6 @@ import java.time.Instant;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.*;
-import java.util.regex.Pattern;
 
 /** Versioned AI-assisted rubric. Weights, totals, and requirement coverage are computed here, not by the model. */
 @Service
@@ -25,7 +24,6 @@ public class ScoringService {
     public static final String RUBRIC = "resume-quality-v1";
     private static final List<String> CODES = List.of("clarity", "structure", "evidence", "specificity");
     private static final List<String> LABELS = List.of("表达清晰度", "结构与信息组织", "事实支撑", "职责与成果具体性");
-    private static final Pattern ATOM = Pattern.compile("[A-Za-z][A-Za-z0-9+#.\\-]*|\\d+(?:[.,]\\d+)*(?:%|％)?");
     private final ChatService chat;
     private final DeepSeekClient ai;
     private final JobsApi jobs;
@@ -245,18 +243,15 @@ public class ScoringService {
     }
     private boolean supported(ChatService.ScoringContext context, Quote quote) {
         if (quote.factIds().isEmpty()) return false;
-        String text = String.join("\n", context.facts().facts().stream().filter(f -> f.confirmed() && quote.factIds().contains(f.factId())).map(f -> f.originalText()).toList());
-        var terms = atoms(quote.quote()); terms.removeAll(atoms(text)); return terms.isEmpty();
+        var facts = context.facts().confirmedExperienceFacts().stream()
+            .filter(f -> quote.factIds().contains(f.factId())).toList();
+        if (!facts.stream().map(ProfileSnapshot.Fact::factId).toList().containsAll(quote.factIds())) return false;
+        return ResumeFactClaims.unsupported(quote.quote(), facts.stream().map(ProfileSnapshot.Fact::originalText).toList()).isEmpty();
     }
     private boolean supportsRequirement(ChatService.ScoringContext context, String requirement, String status, List<Quote> evidence) {
         if (evidence.isEmpty() || evidence.stream().anyMatch(q -> !supported(context, q))) return false;
-        var required = atoms(requirement);
-        if (required.isEmpty()) return true;
-        var cited = atoms(String.join("\n", evidence.stream().map(Quote::quote).toList()));
-        if (status.equals("FULL")) return cited.containsAll(required);
-        cited.retainAll(required); return !cited.isEmpty();
+        return ResumeFactClaims.coversRequirement(requirement, status, evidence.stream().map(Quote::quote).toList());
     }
-    private Set<String> atoms(String text) { Set<String> values = new HashSet<>(); var matcher = ATOM.matcher(text); while (matcher.find()) values.add(matcher.group().toLowerCase(Locale.ROOT).replaceAll("[.]$", "")); return values; }
     private boolean nonblank(String value, int max) { return value != null && !value.isBlank() && value.length() <= max; }
     private void valid(boolean valid, String message) { if (!valid) throw new CopilotException(400, "INVALID_SCORE_OPTIONS", message); }
     private String prompt() { return """
@@ -270,6 +265,7 @@ public class ScoringService {
         非零等级必须引用至少一处简历原文，factIds 仅使用该段关联且已确认的 ID；没有事实支撑时留空并说明。
         有 target 且有 coreRequirements 时，逐个返回 r1/r2 等核心要求的 FULL/PARTIAL/MISSING/UNVERIFIED 与依据。
         FULL/PARTIAL 必须有简历原文及确认事实支撑，不得把“前端”当成 Vue，不得把未知当满足；空目标或无核心要求时 requirements 必须 []。
+        中英文忠实翻译和同义润色可作为证据。逐项核对职责、技能、数值、成果及否定表述，不把普通英文措辞当成技能。
         岗位覆盖分由服务端按规则计算，你只返回证据判定。加分要求可作讨论背景，不进入覆盖分分母。
         返回 0–8 条可执行建议，关联已有 sectionId；kind 为 REPHRASE 或 CONFIRM_FACT。没有真实可改进问题时返回空 suggestions，不编造问题。
         证据不足的新增内容建议用 CONFIRM_FACT，提示先补充真实资料，不直接写入简历。建议不得提供虚构成果数值或技能作为替换文本。

@@ -10,6 +10,7 @@ import com.jobassistant.modules.resume.api.*;
 import com.jobassistant.modules.jobs.api.*;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import tools.jackson.databind.ObjectMapper;
@@ -154,6 +155,30 @@ class ScoringServiceTest {
         output(List.of("FULL")); String id = start();
         var report = scoring.score("alice", id, request("q1", new JobTarget("t", "1", "开发", "JD", List.of("熟练 Vue"), List.of())));
         assertThat(report.requirements().getFirst().status()).isEqualTo("UNVERIFIED"); assertThat(report.dimensions().getLast().score()).isZero();
+    }
+    @ParameterizedTest(name = "{1} / {2}")
+    @CsvSource(delimiter = '|', value = {
+        "负责前端页面开发。|Developed frontend pages.|Develop frontend pages.|50|FULL",
+        "使用 Vue.js 构建页面。|Built pages with Vue.|Experience using Vue.js.|50|FULL",
+        "负责前端页面开发。|Developed frontend pages.|Experience using Quarkus.|50|UNVERIFIED",
+        "负责前端页面开发。|Used kustomize for frontend testing.|Experience using kustomize.|0|UNVERIFIED",
+        "协助前端开发。|Led the development team.|Lead the development team.|0|UNVERIFIED",
+        "未使用 Vue。|Did not use Vue.|Experience using Vue.|50|UNVERIFIED",
+        "负责前端页面开发。|Reduced latency by 30%.|Reduce latency.|0|UNVERIFIED"
+    })
+    void translatedEvidenceAndCriticalClaimsAreCheckedInScores(
+            String source, String english, String requirement, int expectedEvidenceScore, String expectedStatus) {
+        var section = new ResumeSnapshot.Section("s1", "项目", english, List.of("f1"));
+        var base = new ResumeSnapshot("r1", "v1", "rev1", "en", "", "", "p1", List.of(section));
+        var facts = new ProfileSnapshot("p", "p1", List.of(new ProfileSnapshot.Fact("f1", "PROJECT", source, true)));
+        var started = chat.start("alice", new Start(null, null, base, facts, true, true));
+        String modelReply = mapper.writeValueAsString(fixture(List.of("FULL"))).replace("负责前端页面开发。", english);
+        when(ai.complete(anyList())).thenReturn(mapper.readTree(modelReply));
+        var target = new JobTarget("t", "1", "前端", "JD", List.of(requirement), List.of());
+        var report = scoring.score("alice", started.id(), request("q1", target));
+        assertThat(report.dimensions()).filteredOn(d -> d.code().equals("evidence"))
+            .singleElement().extracting(ScoreModels.Dimension::score).isEqualTo(expectedEvidenceScore);
+        assertThat(report.requirements().getFirst().status()).isEqualTo(expectedStatus);
     }
     @Test void invalidModelLevelQuoteOrSuggestionNeverBecomesAReport() {
         String id = start(); String raw = mapper.writeValueAsString(fixture(List.of()));
