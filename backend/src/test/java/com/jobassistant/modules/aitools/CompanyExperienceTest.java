@@ -174,6 +174,9 @@ class CompanyExperienceTest {
         return new ResumeSnapshot(base.resumeId(), "new-current", "rev-next", base.language(), base.targetId(),
             base.targetRevision(), base.profileRevision(), base.sections());
     }
+    private JobTargetDetails changedTarget() {
+        return new JobTargetDetails(new JobTarget("t", "2", "更新岗位", "JD", List.of("不同要求"), List.of()), "", "", "", "", null);
+    }
     @Test void historicalSnapshotRemainsReadableButCannotStartOrContinueWork() {
         replies("{\"reply\":\"可以润色。\"}");
         var session = start();
@@ -187,6 +190,51 @@ class CompanyExperienceTest {
         assertThatThrownBy(() -> chat.message("USER:alice", session.id(), new Message("m2", "再润色"))).isInstanceOfSatisfying(
             CopilotException.class, e -> assertThat(e.code()).isEqualTo("STALE_CONTEXT"));
         verify(ai, times(1)).complete(anyList());
+    }
+    @Test void targetRevisionIsCheckedBeforeGenerationAndAgainBeforeAudit() {
+        replies("{\"reply\":\"可以。\"}");
+        var session = start();
+        chat.message("USER:alice", session.id(), new Message("msg", "润色"));
+        when(jobs.getTargetDetails("t")).thenReturn(changedTarget());
+        assertThatThrownBy(() -> chat.finish("USER:alice", session.id())).isInstanceOfSatisfying(
+            CopilotException.class, e -> assertThat(e.code()).isEqualTo("STALE_CONTEXT"));
+        verify(ai, times(1)).complete(anyList());
+
+        when(jobs.getTargetDetails("t")).thenReturn(target);
+        doAnswer(call -> {
+            when(jobs.getTargetDetails("t")).thenReturn(changedTarget());
+            return mapper.readTree("""
+                {"requirements":["润色"],"conflicts":[],"edits":[{"sectionId":"s1","content":"承担页面开发。","factIds":["f1"],"reason":"精简"}]}
+                """);
+        }).when(ai).complete(anyList());
+        assertThatThrownBy(() -> chat.finish("USER:alice", session.id())).isInstanceOfSatisfying(
+            CopilotException.class, e -> assertThat(e.code()).isEqualTo("STALE_CONTEXT"));
+        verify(ai, times(2)).complete(anyList());
+        assertThat(chat.get("USER:alice", session.id()).result()).isNull();
+    }
+    @Test void changedPointerWhileWaitingForPublicationCannotCommitAuditedCandidate() {
+        replies("{\"reply\":\"可以。\"}");
+        var session = start();
+        chat.message("USER:alice", session.id(), new Message("msg", "润色"));
+        var checked = new java.util.concurrent.atomic.AtomicBoolean();
+        var guard = mock(AiToolsAccountAccess.class);
+        doAnswer(call -> {
+            if (checked.get()) when(resumes.getCurrentSnapshot("r")).thenReturn(movedCurrent());
+            return call.getArgument(1, java.util.function.Supplier.class).get();
+        }).when(guard).publish(eq("USER:alice"), any());
+        org.springframework.test.util.ReflectionTestUtils.setField(chat, "publication", guard);
+        doReturn(mapper.readTree("""
+            {"requirements":["润色"],"conflicts":[],"edits":[{"sectionId":"s1","content":"承担页面开发。","factIds":["f1"],"reason":"精简"}]}
+            """)).doAnswer(call -> {
+                checked.set(true);
+                return mapper.readTree("""
+                    {"checks":[{"sectionId":"s1","status":"SUPPORTED","reason":"有依据","evidence":[{"factId":"f1","quote":"页面项目"}]}]}
+                    """);
+            }).when(ai).complete(anyList());
+        assertThatThrownBy(() -> chat.finish("USER:alice", session.id())).isInstanceOfSatisfying(
+            CopilotException.class, e -> assertThat(e.code()).isEqualTo("STALE_CONTEXT"));
+        assertThat(checked).isTrue();
+        assertThat(chat.get("USER:alice", session.id()).result()).isNull();
     }
     @Test void changedTargetIsRejectedBeforeSendingAnyMorePrivateText() {
         var s = start(); when(jobs.getTargetDetails("t")).thenReturn(new JobTargetDetails(new JobTarget("t", "2", "更新岗位", "RECRUITMENT", List.of("不同要求"), List.of()), "虚构公司", "", "", "", null));
