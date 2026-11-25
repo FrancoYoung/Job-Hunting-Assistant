@@ -70,6 +70,7 @@ public class ResumeVersionService implements ResumePublicationApi {
         ResumeRules.snapshot(composed);
         var facts = profiles.getConfirmedSnapshot(resumes.owner());
         if (!facts.revision().equals(base.profileRevision())) throw ResumeException.conflict();
+        resumes.requireCurrentTarget(base);
         var checks = ai.validateFacts(facts, sections.stream().filter(s -> selected.contains(s.sectionId())).toList());
         if (checks == null || checks.size() != selected.size() || !checks.stream().map(c -> c.sectionId()).collect(Collectors.toSet()).equals(selected)
                 || checks.stream().anyMatch(c -> !"SUPPORTED".equals(c.status())))

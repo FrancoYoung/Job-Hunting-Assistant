@@ -256,12 +256,51 @@ class ResumeWorkflowTest {
         assertThatThrownBy(() -> versions.confirm(v.id(), new Confirm(v.revision(), "task", List.of("added")))).isInstanceOf(ResumeException.class);
         var after = resumes.get(v.id()); assertThat(after.versions()).hasSize(1); assertThat(snapshot(after).revision()).isNotEqualTo(before.revision());
     }
-    @Test void changedFactsOrTargetBlockPublication() {
+    @Test void changedFactsBlockPublication() {
         var v = resumes.create(input("request")); proposal(v);
         when(profiles.getConfirmedSnapshot("alice")).thenReturn(new ProfileSnapshot("p", "2", List.of()));
         assertThatThrownBy(() -> versions.confirm(v.id(), new Confirm(v.revision(), "task", List.of("added")))).isInstanceOf(ResumeException.class);
         assertThat(resumes.get(v.id()).versions()).hasSize(1);
     }
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(booleans = { false, true })
+    void changedTargetSkipsFactAuditForManualAndAutomaticConfirmation(boolean automatic) {
+        var view = resumes.create(input("target-before-audit"));
+        var prepared = proposal(view);
+        when(ai.getAutonomousProposal("task")).thenReturn(prepared);
+        when(jobs.getTarget("target")).thenReturn(new JobTarget("target", "2", "前端开发", "RECRUITMENT", List.of(), List.of()));
+
+        assertThatThrownBy(() -> confirmSelected(view, automatic)).isInstanceOfSatisfying(ResumeException.class,
+            error -> assertThat(error.code).isEqualTo("RESUME_STALE"));
+        verify(ai, never()).validateFacts(any(), anyList());
+        assertThat(resumes.get(view.id())).isEqualTo(view);
+        assertThat(resumes.getProposalAdoption(view.id(), "task").status()).isEqualTo("NOT_ADOPTED");
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(booleans = { false, true })
+    void targetChangedDuringFactAuditCannotBePublished(boolean automatic) {
+        var view = resumes.create(input("target-during-audit"));
+        var prepared = proposal(view);
+        when(ai.getAutonomousProposal("task")).thenReturn(prepared);
+        doAnswer(call -> {
+            when(jobs.getTarget("target")).thenReturn(new JobTarget("target", "2", "前端开发", "RECRUITMENT", List.of(), List.of()));
+            return ((List<ResumeSnapshot.Section>) call.getArgument(1)).stream().map(s ->
+                new CopilotModels.Check(s.sectionId(), "SUPPORTED", s.factIds(), "事实支持", List.of())).toList();
+        }).when(ai).validateFacts(any(), anyList());
+
+        assertThatThrownBy(() -> confirmSelected(view, automatic)).isInstanceOfSatisfying(ResumeException.class,
+            error -> assertThat(error.code).isEqualTo("RESUME_STALE"));
+        verify(ai, times(1)).validateFacts(any(), anyList());
+        assertThat(resumes.get(view.id())).isEqualTo(view);
+        assertThat(resumes.getProposalAdoption(view.id(), "task").status()).isEqualTo("NOT_ADOPTED");
+    }
+
+    private void confirmSelected(View view, boolean automatic) {
+        if (automatic) versions.confirmAutomatic(view.id(), "task");
+        else versions.confirm(view.id(), new Confirm(view.revision(), "task", List.of("added")));
+    }
+
     @Test void restoreRetainsOriginalAndDesignAndCopyIsIndependent() {
         var v = resumes.create(input("request")); var p = proposal(v);
         var accepted = versions.confirm(v.id(), new Confirm(v.revision(), "task", List.of("added")));

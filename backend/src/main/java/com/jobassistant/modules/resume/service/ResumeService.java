@@ -75,7 +75,7 @@ public class ResumeService implements ResumeApi {
             if (!facts.revision().equals(profileRevision) || !facts.profileId().equals(profiles.getConfirmedDetails(owner).profileId())) throw ResumeException.conflict();
             var ids = facts.facts().stream().filter(ProfileSnapshot.Fact::confirmed).map(ProfileSnapshot.Fact::factId).collect(java.util.stream.Collectors.toSet());
             if (expected.sections().stream().anyMatch(s -> !ids.containsAll(s.factIds()))) throw ResumeException.conflict();
-            if (!expected.targetId().isBlank() && !jobs.getTarget(expected.targetId()).revision().equals(expected.targetRevision())) throw ResumeException.conflict();
+            requireCurrentTarget(expected);
             var rebound = new ResumeSnapshot(expected.resumeId(), expected.versionId(), expected.revision(), expected.language(), expected.targetId(), expected.targetRevision(), profileRevision, expected.sections());
             var saved = append(entry, document, rebound, version.contact(), version.design(), "问答补充经历依据", key, fingerprint, null);
             return saved.versions().stream().filter(v -> v.id().equals(saved.currentVersionId())).findFirst().orElseThrow().snapshot();
@@ -176,13 +176,17 @@ public class ResumeService implements ResumeApi {
         String owner = owner();
         access.write(owner, () -> { store.releaseConfirmation(id, taskId, token); return null; });
     }
+    void requireCurrentTarget(ResumeSnapshot snapshot) {
+        if (!snapshot.targetId().isBlank() && !snapshot.targetRevision().equals(jobs.getTarget(snapshot.targetId()).revision()))
+            throw ResumeException.conflict();
+    }
     View publishCandidate(String id, long revision, String taskId, String fingerprint, ResumeSnapshot candidate, String token) {
         String owner = owner();
         return access.write(owner, () -> {
             var entry = owned(id); var d = decode(entry); var version = current(d); var old = version.snapshot();
             if (entry.revision() != revision || !old.versionId().equals(candidate.versionId()) || !old.revision().equals(candidate.revision()) || !id.equals(candidate.resumeId()) || !old.targetId().equals(candidate.targetId()) || !old.targetRevision().equals(candidate.targetRevision())) throw ResumeException.conflict();
             if (!profiles.getConfirmedSnapshot(owner).revision().equals(candidate.profileRevision())) throw ResumeException.conflict();
-            if (!candidate.targetId().isBlank() && !jobs.getTarget(candidate.targetId()).revision().equals(candidate.targetRevision())) throw ResumeException.conflict();
+            requireCurrentTarget(candidate);
             var document = appendVersion(entry, d, candidate, version.contact(), version.design(), "AI 优化", "proposal:" + taskId, fingerprint, taskId);
             return view(store.saveConfirmed(id, owner, revision, mapper.writeValueAsString(document), taskId, token, Instant.now()));
         });
