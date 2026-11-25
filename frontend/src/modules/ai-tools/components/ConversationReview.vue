@@ -119,7 +119,7 @@ onUnmounted(() => { alive = false; serial++ })
       </article>
     </details>
     <details><summary>查看事实依据与核对结果</summary><p v-for="check in result.checks" :key="check.sectionId">{{ check.status === 'SUPPORTED' ? '✓' : '待核对' }} {{ check.reason }}<small v-for="(evidence, i) in check.evidence" :key="i">依据：{{ evidence.quote }}</small></p></details>
-    <RouterLink v-if="adopted" class="review-submit" :to="{ path: '/resumes/versions', query: { id: conversation.base.resumeId } }">查看已保存版本 →</RouterLink>
+    <RouterLink v-if="adopted && conversation.adoption?.versionId" class="review-submit" :to="{ path: '/resumes/versions', query: { id: conversation.base.resumeId, versionId: conversation.adoption.versionId } }">查看已保存版本 →</RouterLink>
     <button v-else-if="canConfirm" class="review-submit" :disabled="busy || !selected.length" @click="() => save()">{{ busy ? '正在核对并保存…' : pending ? '重试本次确认保存' : `确认采纳 ${selected.length} 项并保存简历` }}</button>
     <button v-if="downloadVersion && !receiptUnavailable" class="review-submit download-button" :disabled="busy" @click="download">下载已保存简历 PDF ↓</button>
     <RouterLink v-if="canConfirm && !pending && !busy" class="advanced-edit" :to="{ path: '/resumes/editor', query: { id: conversation.base.resumeId, conversationId: conversation.id } }">进入完整工作台审核 →</RouterLink>

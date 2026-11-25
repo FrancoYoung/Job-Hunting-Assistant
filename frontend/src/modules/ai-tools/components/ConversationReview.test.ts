@@ -11,7 +11,7 @@ const epoch = ref(1)
 vi.mock('@/modules/account', () => ({ useAccountSession: () => ({ epoch }) }))
 vi.mock('@/modules/resume', () => ({ confirmResume: vi.fn(), getResume: vi.fn(), getResumePdf: vi.fn() }))
 vi.mock('../api/copilot', () => ({ getConversation: vi.fn() }))
-vi.mock('vue-router', () => ({ RouterLink: { props: ['to'], template: '<a><slot /></a>' } }))
+vi.mock('vue-router', () => ({ RouterLink: { props: ['to'], template: '<a :data-version="to.query.versionId"><slot /></a>' } }))
 
 function conversation(): CopilotConversation {
   const base = { resumeId: 'r', versionId: 'v1', revision: 'rev', language: 'zh-CN' as const, targetId: '', targetRevision: '', profileRevision: 'p',
@@ -112,4 +112,11 @@ it('部分采纳读正式回执；旧回执缺明细或状态未知时只显示�
   ui.current.value = {...record, adoption: {...receipt, status: 'UNAVAILABLE'}}
   await nextTick()
   expect(ui.boxes()).toHaveLength(0); expect(renderedText(ui.root)).toContain('暂时无法确认采纳状态')
+})
+
+it('历史入口总是定位到该任务的采纳版本', () => {
+  const view = conversation()
+  view.adoption = { ...view.adoption!, status: 'ADOPTED', versionId: 'historical-v2', currentVersion: false }
+  const ui = mount(view)
+  expect(elements(ui.root, 'a').find(link => renderedText(link).includes('查看已保存版本'))?.props['data-version']).toBe('historical-v2')
 })
