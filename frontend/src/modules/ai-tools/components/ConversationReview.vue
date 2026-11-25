@@ -14,6 +14,8 @@ const ownerEpoch = ref(account.epoch.value)
 let serial = 0, alive = true
 const result = computed(() => props.conversation.result)
 const adopted = computed(() => props.conversation.adoption?.status === 'ADOPTED')
+const adoptedSections = computed(() => adopted.value ? props.conversation.adoption?.selectedSectionIds ?? null :
+  saved.value ? selected.value : null)
 const formal = computed(() => props.conversation.source === 'MODULE_SNAPSHOT')
 const receiptUnavailable = computed(() => formal.value && (props.conversation.adoption?.status === 'UNAVAILABLE' ||
   (!props.conversation.adoption && !saved.value)))
@@ -104,7 +106,18 @@ onUnmounted(() => { alive = false; serial++ })
     <span class="review-kicker">本轮修改建议</span><h2 id="suggestions-title">{{ title }}</h2>
     <ul><li v-for="change in result.proposal.changes" :key="change">{{ change }}</li></ul>
     <p v-for="conflict in result.proposal.conflicts" :key="conflict" class="review-conflict">{{ conflict }}</p>
-    <details v-if="result.proposal.candidate" open><summary>选择要采纳的修改并查看对比</summary><article v-for="section in changed" :key="section.sectionId"><h3><label><input v-model="selected" type="checkbox" :value="section.sectionId" :disabled="busy || !canConfirm || !!pending"> {{ section.title }}</label></h3><div class="review-compare"><div><small>修改前</small><p>{{ conversation.base.sections.find(s => s.sectionId === section.sectionId)?.content || '当前简历尚未使用此经历' }}</p></div><div><small>修改建议</small><p>{{ section.content }}</p></div></div></article></details>
+    <details v-if="result.proposal.candidate" open>
+      <summary>{{ canConfirm ? '选择要采纳的段落并查看对比' : adopted ? '查看本轮候选与实际采纳范围' : '查看候选内容对比' }}</summary>
+      <p v-if="adopted && !adoptedSections" class="review-note">这份历史回执未记录逐段采纳范围。</p>
+      <article v-for="section in changed" :key="section.sectionId">
+        <h3>
+          <label v-if="canConfirm"><input v-model="selected" type="checkbox" :value="section.sectionId" :disabled="busy || !!pending"> {{ section.title }}</label>
+          <label v-else-if="adoptedSections && !receiptUnavailable"><input type="checkbox" disabled :checked="adoptedSections.includes(section.sectionId)"> {{ section.title }} · {{ adoptedSections.includes(section.sectionId) ? '已采纳' : '未采纳' }}</label>
+          <template v-else>{{ section.title }}</template>
+        </h3>
+        <div class="review-compare"><div><small>修改前</small><p>{{ conversation.base.sections.find(s => s.sectionId === section.sectionId)?.content || '当前简历尚未使用此经历' }}</p></div><div><small>修改建议</small><p>{{ section.content }}</p></div></div>
+      </article>
+    </details>
     <details><summary>查看事实依据与核对结果</summary><p v-for="check in result.checks" :key="check.sectionId">{{ check.status === 'SUPPORTED' ? '✓' : '待核对' }} {{ check.reason }}<small v-for="(evidence, i) in check.evidence" :key="i">依据：{{ evidence.quote }}</small></p></details>
     <RouterLink v-if="adopted" class="review-submit" :to="{ path: '/resumes/versions', query: { id: conversation.base.resumeId } }">查看已保存版本 →</RouterLink>
     <button v-else-if="canConfirm" class="review-submit" :disabled="busy || !selected.length" @click="() => save()">{{ busy ? '正在核对并保存…' : pending ? '重试本次确认保存' : `确认采纳 ${selected.length} 项并保存简历` }}</button>

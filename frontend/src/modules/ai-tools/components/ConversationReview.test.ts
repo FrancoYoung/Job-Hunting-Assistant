@@ -99,3 +99,17 @@ it('采纳结果不可查询时只读；明确自动失败后能手动选择', a
   ui.current.value={...base,autoAdoption:{state:'FAILED',message:'复核未通过'}};await nextTick()
   expect(renderedText(ui.root)).toContain('复核未通过');expect(ui.submit()).toBeDefined();expect(confirmResume).not.toHaveBeenCalled()
 })
+
+it('部分采纳读正式回执；旧回执缺明细或状态未知时只显示候选文本', async () => {
+  const record = conversation()
+  const receipt = {...record.adoption!, status: 'ADOPTED' as const, versionId: 'v2', selectedSectionIds: ['a']}
+  const ui = mount({...record, adoption: receipt})
+  expect(ui.boxes().map(box => box.props.checked)).toEqual([true, false])
+  expect(renderedText(ui.root)).toContain('b · 未采纳')
+  ui.current.value = {...record, adoption: {...receipt, selectedSectionIds: null}}
+  await nextTick()
+  expect(ui.boxes()).toHaveLength(0); expect(renderedText(ui.root)).toContain('未记录逐段采纳范围')
+  ui.current.value = {...record, adoption: {...receipt, status: 'UNAVAILABLE'}}
+  await nextTick()
+  expect(ui.boxes()).toHaveLength(0); expect(renderedText(ui.root)).toContain('暂时无法确认采纳状态')
+})

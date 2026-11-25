@@ -26,7 +26,7 @@ export interface CopilotConversation {
   analysis?: { gaps: { requirement: string; status: 'COVERED' | 'AVAILABLE' | 'MISSING'; factIds: string[]; reason: string; question: string }[] } | null
   scoreOrigin?: { scoreId: string; suggestionId: string; sectionId: string; dimension: string; target: import('@/modules/jobs').JobTarget | null } | null
   adoption?: { status: 'ADOPTED' | 'NOT_ADOPTED' | 'UNAVAILABLE'; resumeId: string; versionId: string | null;
-    versionNumber: number; label: string | null; savedAt: string | null; currentVersion: boolean } | null
+    versionNumber: number; label: string | null; savedAt: string | null; currentVersion: boolean; selectedSectionIds?: string[] | null } | null
   autoAdoption?: { state: 'PENDING' | 'RUNNING' | 'FAILED' | 'DONE'; message: string | null } | null
   assistantIntent?: 'DISCUSS' | 'CLARIFY' | 'EDIT'
   questions?: { id: string; prompt: string; options: string[]; kind?: 'FACT' | 'PREFERENCE' | null }[]
