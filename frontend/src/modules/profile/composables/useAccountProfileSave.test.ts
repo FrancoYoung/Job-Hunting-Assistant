@@ -84,7 +84,7 @@ describe('保存到账号', () => {
       const { action, api, draft, identity } = setup()
       api.preview.mockImplementation(async guest => ({ guest, account: { ...emptyProfile(), revision: 7 }, conflict: true }))
       await action.save()
-      if (change === 'draft') { draft.touch() } else identity(2)
+      if (change === 'draft') { draft.state.document.basics.name = '另一个虚构姓名'; draft.touch() } else identity(2)
       await action.confirm('REPLACE')
       expect(api.save).not.toHaveBeenCalled(); expect(action.message.value).toBe(''); expect(action.error.value).not.toBe('')
     }

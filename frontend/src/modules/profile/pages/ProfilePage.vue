@@ -27,6 +27,7 @@ watch(() => [route.query.targetId, account.epoch.value], async () => {
 onBeforeUnmount(() => { targetRequest++ })
 const category = ref<LibraryFilter>('ALL'), review = ref<ReviewFilter>('ALL'), query = ref('')
 const editing = ref<Experience | null>(null), isNew = ref(false), removing = ref<Experience | null>(null)
+const editor = ref<InstanceType<typeof ExperienceEditor> | null>(null)
 const editorTrigger = ref<HTMLElement | null>(null), serverDraftBusy = ref(false), expandedId = ref<string | null>(null)
 const basicOpen = ref(false), removed = ref<Experience | null>(null)
 const draftActions = ref<InstanceType<typeof DraftActions> | null>(null)
@@ -105,7 +106,7 @@ onMounted(() => {
 })
 </script>
 <template>
-  <ProfileLayout title="我的经历" description="把教育、实习和项目经历整理在一起，写简历时随时选用。" :pending-content="serverDraftBusy || !!editing">
+  <ProfileLayout title="我的经历" description="把教育、实习和项目经历整理在一起，写简历时随时选用。" :pending-content="serverDraftBusy || editor?.modified === true">
     <template #actions>
       <button type="button" class="primary-button" :disabled="state.busy" @click="add()"><span aria-hidden="true">＋</span> 添加经历</button>
       <RouterLink class="secondary-button" :to="importLocation">导入简历 <span aria-hidden="true">↗</span></RouterLink>
@@ -216,7 +217,7 @@ onMounted(() => {
         </section>
       </aside>
     </div>
-    <ExperienceEditor v-if="editing" :key="editing.factId" :entry="editing" :is-new="isNew" @complete="complete" @close="closeEditor" />
+    <ExperienceEditor v-if="editing" :key="editing.factId" ref="editor" :entry="editing" :is-new="isNew" @complete="complete" @close="closeEditor" />
   </ProfileLayout>
 </template>
 <style scoped src="../library.css"></style>

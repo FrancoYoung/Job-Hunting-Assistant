@@ -24,22 +24,21 @@ const pendingLeave = shallowRef<((leave: boolean) => void) | null>(null)
 function decideLeave(leave: boolean) {
   const resolve = pendingLeave.value; pendingLeave.value = null; leaveDialog.value?.close(); resolve?.(leave)
 }
-function leavingWouldLoseImport() { return props.pendingContent || state.busy }
+function needsDraftBackup() { return state.dirty && !sync.synced.value }
 onBeforeRouteLeave(async to => {
   const leavingModule = !['/profile', '/profile/preferences', '/profile/import', '/profile/continuation'].includes(to.path)
-  if (!props.pendingContent && !sync.reader.preview.value && !sync.preview.value && (state.dirty || sync.busy.value)) {
+  if (!props.pendingContent && needsDraftBackup() && !sync.reader.preview.value && !sync.preview.value) {
     clearTimeout(saveTimer)
-    if (await sync.flush()) return true
+    await sync.flush()
   }
-  if (leavingWouldLoseImport() || ((state.dirty || (!sync.synced.value && state.saved)) && leavingModule))
-    return new Promise<boolean>(resolve => {
-      pendingLeave.value?.(false); pendingLeave.value = resolve
-      void nextTick(() => leaveDialog.value?.showModal())
-    })
-  return true
+  if (!props.pendingContent && (!leavingModule || !needsDraftBackup())) return true
+  return new Promise<boolean>(resolve => {
+    pendingLeave.value?.(false); pendingLeave.value = resolve
+    void nextTick(() => leaveDialog.value?.showModal())
+  })
 })
 function beforeUnload(event: BeforeUnloadEvent) {
-  if (!state.dirty && !leavingWouldLoseImport()) return
+  if (!props.pendingContent && !needsDraftBackup()) return
   event.preventDefault(); event.returnValue = ''
 }
 function storageChanged(event: StorageEvent) { if (event.key === guestStorageKey || event.key === null) inspectStorage() }
@@ -67,7 +66,7 @@ onUnmounted(() => { clearTimeout(saveTimer); decideLeave(false); window.removeEv
     </div>
     <dialog ref="leaveDialog" aria-labelledby="profile-leave-title" @cancel.prevent="decideLeave(false)">
       <h2 id="profile-leave-title">仍有未保存的内容</h2>
-      <p>页面上还有未保存修改、未导入的文字或正在处理的操作。可以先留在此页保存或导出备份。</p>
+      <p>离开可能丢失尚未保存的修改或正在导入的内容。你可以留在此页继续处理。</p>
       <div class="actions"><button type="button" class="secondary-button" autofocus @click="decideLeave(false)">留在此页</button><button type="button" class="danger-button" @click="decideLeave(true)">离开此页</button></div>
     </dialog>
   </section>
