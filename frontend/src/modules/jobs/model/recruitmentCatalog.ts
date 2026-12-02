@@ -27,8 +27,7 @@ export function deadlineDate(value: string): string {
 
 interface CatalogApi {
   listPostings(kind: 'recruitments', query: Record<string, string>): Promise<Page<Resource<Posting>>>
-  profileRevision(): Promise<{ revision: string }>
-  recommend(kind: 'recruitments', revision: string, filters: RecommendationFilters): Promise<Recommendation[]>
+  recommend(kind: 'recruitments', filters: RecommendationFilters, options: { includeAlternatives: true }): Promise<Recommendation[]>
 }
 /** Both sorting modes share cancellation, filters and error semantics. */
 export function useRecruitmentCatalog(api: CatalogApi) {
@@ -42,9 +41,9 @@ export function useRecruitmentCatalog(api: CatalogApi) {
     mode.value = recommended ? 'recommended' : 'latest'
     try {
       if (recommended) {
-        const profile = await api.profileRevision()
-        if (ticket !== serial) return
-        const result = await api.recommend('recruitments', profile.revision, { keyword: filters.keyword, city: filters.city, education: filters.education, categoryId: filters.categoryId, directionId: '' })
+        const result = await api.recommend('recruitments', {
+          keyword: filters.keyword, city: filters.city, education: filters.education, categoryId: filters.categoryId, directionId: '',
+        }, { includeAlternatives: true })
         if (ticket !== serial) return
         ranked.value = result; items.value = result.map(r => r.posting); total.value = result.length
       } else {

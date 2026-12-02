@@ -15,10 +15,17 @@ export interface Draft { rawText: string; status: string; parser: string; candid
 export interface Snapshot { sourceType: string; sourceId: string; sourceRevision: number; target: Posting }
 export interface Assessment { snapshotId: string; result: MatchResult }
 export interface Run { source: string; status: string; received: number; created: number; skipped: number; errorCode: string; startedAt: string; finishedAt: string | null }
-export interface Recommendation { posting: Resource<Posting>; match: MatchResult; conditions: { field: string; expected: string; actual: string; status: string }[] }
+export interface Recommendation {
+  posting: Resource<Posting>
+  match: MatchResult | null
+  conditions: { field: string; expected: string; actual: string; status: string }[]
+  basis?: 'EXPERIENCE' | 'PREFERENCE' | 'DISCOVERY'
+  experienceTitles?: Record<string, string>
+}
 export interface Capabilities { storage: string; aiConfigured: boolean; sourceConfigured: boolean }
 export type ProfileStatus = 'LOGIN_REQUIRED' | 'NOT_READY' | 'EMPTY' | 'READY' | 'UNAVAILABLE'
 export interface RecommendationFilters { keyword: string; categoryId: string; city: string; directionId: string; education?: string }
+type RecommendationOptions = { expectedProfileRevision: string; includeAlternatives?: false } | { expectedProfileRevision?: string; includeAlternatives: true }
 export const emptyPosting = (): Posting => ({ title: '', categoryId: '', directionId: '', company: '', responsibilities: '', rawJd: '', requirements: [], conditions: { city: '', education: '', grade: '' }, status: 'DRAFT', source: 'MANUAL', sourceUrl: '', sourceKey: '', validUntil: null })
 const root = '/api/jobs'
 const encode = encodeURIComponent
@@ -50,7 +57,8 @@ export async function analyzeTarget(sourceType: string, sourceId: string, source
   return { snapshot, assessment }
 }
 export const latestMatch = (sourceType: string, sourceId: string) => request<{ assessment: Resource<Assessment>; stale: boolean }>(`${root}/matches/latest?${new URLSearchParams({ sourceType, sourceId })}`)
-export const recommend = (kind: Kind, expectedProfileRevision: string, filters: RecommendationFilters) => write<Recommendation[]>(kind === 'profiles' ? '/recommendations' : '/recruitment-recommendations', 'POST', { expectedProfileRevision, ...filters })
+export const recommend = (kind: Kind, filters: RecommendationFilters, options: RecommendationOptions) =>
+  write<Recommendation[]>(kind === 'profiles' ? '/recommendations' : '/recruitment-recommendations', 'POST', { ...filters, ...options })
 export const collectionRuns = () => request<Resource<Run>[]>(root + '/admin/collection-runs')
 export interface CampusSource { id: string; name: string; scope: string; url: string }
 export interface CampusResult { source: string; status: string; scanned: number; received: number; created: number; updated: number; preserved: number; skipped: number; bounded: boolean; errorCode: string }

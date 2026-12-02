@@ -12,7 +12,7 @@ import { useJobsAvailability } from '../model/useJobsAvailability'
 const route = useRoute()
 const router = useRouter()
 const account = useAccountSession()
-const { capabilities, checking, availabilityError, signedIn, isAdmin, matchingMessage, canMatch, refreshAvailability } = useJobsAvailability()
+const { capabilities, profileStatus, checking, signedIn, isAdmin, recommendationMessage, canRecommend, refreshAvailability } = useJobsAvailability()
 const catalog = useRecruitmentCatalog(api)
 const preview = computed(() => route.query.preview === '1')
 const filters = computed(() => recruitmentFilters(route.query))
@@ -29,12 +29,12 @@ const items = computed(() => exampleResults.value?.items ?? catalog.items.value)
 const total = computed(() => exampleResults.value?.total ?? catalog.total.value)
 const loading = computed(() => !preview.value && catalog.loading.value)
 const error = computed(() => preview.value ? '' : catalog.error.value)
-const recommended = computed(() => !preview.value && catalog.mode.value === 'recommended')
+const recommended = computed(() => !preview.value && route.query.sort === 'recommended')
 const matchStatus = computed(() => {
-  if (checking.value) return '正在检查个人经历与匹配服务…'
-  if (availabilityError.value) return availabilityError.value
-  if (!signedIn.value) return '登录并确认个人经历后，可以查看适合你的职位。'
-  return matchingMessage.value || '经历已就绪，可以开始匹配。'
+  if (checking.value) return '正在检查个人经历…'
+  if (recommendationMessage.value) return recommendationMessage.value
+  if (profileStatus.value === 'EMPTY') return '你可以先看符合求职偏好或值得探索的职位，确认经历后会优先展示有依据的推荐。'
+  return '优先推荐与你的已确认经历匹配的职位，也可以看看其他机会。'
 })
 let metadataSerial = 0
 
@@ -48,24 +48,28 @@ async function metadata() {
     if (ticket === metadataSerial) categoryError.value = '岗位分类暂时无法读取。'
   }
 }
-function loadPositions(match = false) {
-  if (!preview.value) void catalog.load(filters.value, match)
+function loadPositions() {
+  if (route.path !== '/jobs' || preview.value || (recommended.value && !canRecommend.value)) {
+    catalog.cancel()
+    return
+  }
+  void catalog.load(filters.value, recommended.value)
 }
 function syncRoute() {
   if (route.path !== '/jobs') return
   Object.assign(form, filters.value)
-  if (preview.value) catalog.cancel()
-  else loadPositions()
+  loadPositions()
 }
 function syncCategories() {
   if (route.path !== '/jobs') return
   if (!preview.value) void metadata()
   else { metadataSerial++; categoryError.value = '' }
 }
-async function search(page = 1, criteria = form) {
+async function search(page = 1, criteria = form, wantsRecommendations = recommended.value) {
   const next = recruitmentFilters({ ...criteria, page: String(page) })
   const query = recruitmentQuery(next)
   if (preview.value) query.preview = '1'
+  else if (wantsRecommendations) query.sort = 'recommended'
   if (router.resolve({ path: '/jobs', query }).fullPath === route.fullPath) loadPositions()
   else await router.push({ path: '/jobs', query })
 }
@@ -79,11 +83,14 @@ function reset() {
   void search()
 }
 function refresh() {
-  loadPositions(recommended.value)
+  loadPositions()
   if (categoryError.value) void metadata()
 }
-function recommend() {
-  if (canMatch.value && !loading.value) loadPositions(true)
+async function recommend() {
+  if (!canRecommend.value || loading.value) return
+  await search(1, filters.value, true)
+  resultsHeading.value?.focus({ preventScroll: true })
+  resultsHeading.value?.scrollIntoView({ block: 'start' })
 }
 function focusSearch(event: KeyboardEvent) {
   const target = event.target
@@ -94,7 +101,11 @@ function focusSearch(event: KeyboardEvent) {
 }
 watch(() => route.fullPath, syncRoute)
 watch(preview, syncCategories)
-watch(account.epoch, () => { catalog.cancel(); loadPositions() })
+watch(canRecommend, () => { if (recommended.value) loadPositions() })
+watch(account.epoch, () => {
+  catalog.cancel()
+  if (!recommended.value) loadPositions()
+})
 onMounted(() => {
   syncRoute()
   syncCategories()
@@ -137,8 +148,8 @@ onBeforeUnmount(() => {
           </form>
         </div>
 
-        <aside class="match-card" aria-label="岗位 AI 服务">
-          <h2><span class="match-icon" aria-hidden="true">✧</span>岗位匹配</h2>
+        <aside class="match-card" aria-label="岗位推荐">
+          <h2><span class="match-icon" aria-hidden="true">✧</span>岗位推荐</h2>
           <template v-if="preview">
             <p class="match-status">当前展示示例职位，匹配时使用招聘库中的职位。</p>
             <RouterLink class="account-link" :to="signedIn ? '/profile' : { path: '/account', query: { redirect: '/jobs' } }">{{ signedIn ? '查看我的经历' : '登录后匹配' }} <span aria-hidden="true">→</span></RouterLink>
@@ -147,8 +158,8 @@ onBeforeUnmount(() => {
             <p class="match-status" role="status">{{ matchStatus }}</p>
             <p v-if="capabilities?.storage === 'LOCAL_VOLATILE'" class="match-status">当前使用临时存储，重启后数据会清空。</p>
             <div class="match-actions">
-              <button class="rail-action" type="button" :disabled="!canMatch || loading" :title="matchingMessage" @click="recommend">根据我的经历推荐</button>
-              <RouterLink class="account-link" :to="signedIn ? '/profile' : { path: '/account', query: { redirect: route.fullPath } }">{{ signedIn ? '查看个人经历' : '登录后继续' }} <span aria-hidden="true">→</span></RouterLink>
+              <button class="rail-action" type="button" :disabled="!canRecommend || loading" @click="recommend">根据我的经历推荐</button>
+              <RouterLink class="account-link" :to="signedIn ? '/profile' : { path: '/account', query: { redirect: route.fullPath } }">{{ signedIn ? profileStatus === 'EMPTY' ? '补充并确认经历' : '查看个人经历' : '登录后继续' }} <span aria-hidden="true">→</span></RouterLink>
               <button class="refresh-state" type="button" aria-label="刷新功能状态" title="刷新功能状态" :disabled="checking" @click="refreshAvailability">↻</button>
             </div>
           </template>
@@ -160,22 +171,33 @@ onBeforeUnmount(() => {
     <section class="results board-frame" aria-labelledby="index-title">
       <header class="results-top">
         <div class="index-heading">
-          <h2 id="index-title" ref="resultsHeading" tabindex="-1">职位列表</h2>
-          <span v-if="!loading && !error" class="result-count" role="status">{{ preview ? `${total} 个示例职位` : `${total} 个职位` }}</span>
+          <h2 id="index-title" ref="resultsHeading" tabindex="-1">{{ recommended ? '为你推荐的职位' : '职位列表' }}</h2>
+          <span v-if="!loading && !error && (!recommended || canRecommend)" class="result-count" role="status">{{ preview ? `${total} 个示例职位` : `${total} 个职位` }}</span>
         </div>
         <div class="results-actions">
           <div v-if="!preview" class="sort-options" role="group" aria-label="职位排序">
-            <button type="button" :aria-pressed="!recommended" :disabled="loading" @click="loadPositions()">最近更新</button>
-            <button type="button" :aria-pressed="recommended" :disabled="!canMatch || loading" :title="matchingMessage" @click="recommend">为我推荐</button>
+            <button type="button" :aria-pressed="!recommended" :disabled="loading" @click="search(1, filters, false)">最近更新</button>
+            <button type="button" :aria-pressed="recommended" :disabled="!canRecommend || loading" @click="recommend">为我推荐</button>
           </div>
           <RouterLink v-if="preview" class="source-link" to="/jobs">查看真实职位 <span aria-hidden="true">↗</span></RouterLink>
-          <button v-else class="text-button" type="button" :disabled="loading" @click="refresh">刷新列表</button>
+          <button v-else-if="!recommended || canRecommend" class="text-button" type="button" :disabled="loading" @click="refresh">刷新列表</button>
           <RouterLink v-if="isAdmin" class="source-link" to="/admin/jobs">管理招聘职位</RouterLink>
         </div>
       </header>
-      <p v-if="recommended && !error" class="ranking-note">根据已确认经历排序，最多分析前 100 个候选职位。匹配度不代表录用概率。</p>
-      <div v-if="error" class="list-message" role="alert"><h3>职位加载失败</h3><p>{{ error }}</p><button class="quiet-action" type="button" @click="refresh">重新加载</button></div>
-      <div v-else-if="loading" class="list-message" role="status"><p>正在查找招聘职位…</p></div>
+      <p v-if="recommended && items.length" class="ranking-note">优先展示有经历依据的职位，其次展示符合求职偏好的职位和可探索的岗位。</p>
+      <div v-if="recommended && !canRecommend" class="list-message" role="status">
+        <p>{{ matchStatus }}</p>
+        <RouterLink v-if="!checking && !signedIn" class="quiet-action" :to="{ path: '/account', query: { redirect: route.fullPath } }">登录后继续</RouterLink>
+        <button v-else-if="!checking" class="quiet-action" type="button" @click="refreshAvailability">刷新功能状态</button>
+      </div>
+      <div v-else-if="error" class="list-message" role="alert"><h3>{{ recommended ? '暂时无法推荐职位' : '职位加载失败' }}</h3><p>{{ error }}</p><button class="quiet-action" type="button" @click="refresh">重新加载</button></div>
+      <div v-else-if="loading" class="list-message" role="status"><p>{{ recommended ? '正在查找适合你的职位…' : '正在查找招聘职位…' }}</p></div>
+      <div v-else-if="recommended && !items.length" class="list-message" role="status">
+        <h3>{{ activeFilters ? '当前筛选下没有可推荐的职位' : '暂时没有可推荐的职位' }}</h3>
+        <p>{{ activeFilters ? '可以放宽城市、学历或岗位方向等筛选条件。' : '你可以先浏览示例岗位，或分析已有的招聘描述。' }}</p>
+        <button v-if="activeFilters" class="quiet-action" type="button" @click="reset">清除筛选</button>
+        <RouterLink v-else class="quiet-action" to="/jobs?preview=1">浏览示例岗位 <span aria-hidden="true">↗</span></RouterLink>
+      </div>
       <div v-else-if="!items.length" class="list-message" role="status">
         <h3>{{ total ? '本页没有职位' : activeFilters ? '没有符合条件的职位' : '暂时没有可浏览的招聘职位' }}</h3>
         <p>{{ total ? '返回第一页继续浏览。' : activeFilters ? '可以试试只保留城市，或者换一个岗位关键词。' : '你可以先浏览示例岗位，或粘贴已有的招聘描述开始分析。' }}</p>

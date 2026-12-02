@@ -129,6 +129,7 @@
 | `backend/src/main/java/com/jobassistant/modules/jobs/service/JobsService.java` | 目标岗位快照，当前调用明确返回未实现错误 |
 | `backend/src/main/java/com/jobassistant/modules/jobs/service/MarketHome.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/jobs/service/MatchingService.java` | 基于证据和版本化规则计算匹配度，预留业务实现位置 |
+| `backend/src/main/java/com/jobassistant/modules/jobs/service/RecommendationEvidence.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/jobs/service/RecommendationService.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/jobs/service/RecruitmentService.java` | 职位采集、标准化、去重与手工维护，预留业务实现位置 |
 | `backend/src/main/java/com/jobassistant/modules/jobs/web/CampusCollectionController.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
@@ -173,6 +174,7 @@
 | `frontend/src/modules/jobs/components/MatchResultPanel.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/jobs/components/PositionIndex.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/jobs/components/PostingEditor.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/jobs/components/RecommendationEvidence.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/jobs/components/RecruitmentCard.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/jobs/components/RequirementEvidenceList.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/jobs/components/TargetSavedNotice.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |

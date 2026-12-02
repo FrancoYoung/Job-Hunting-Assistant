@@ -5,17 +5,24 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import JobsPage from './JobsPage.vue'
 import JdAnalysisPage from './JdAnalysisPage.vue'
 import JobAdminPage from './JobAdminPage.vue'
+import PositionIndex from '../components/PositionIndex.vue'
+import { emptyPosting, type ProfileStatus, type Recommendation } from '../api/business'
+import { recommendationBlocker } from '../model/availability'
 import { useJobsAvailability } from '../model/useJobsAvailability'
 
 vi.mock('../model/useJobsAvailability', () => ({ useJobsAvailability: vi.fn() }))
 let signedIn = ref(false)
+let profileStatus = ref<ProfileStatus>('NOT_READY')
 beforeEach(() => {
   signedIn = ref(false)
+  profileStatus = ref<ProfileStatus>('NOT_READY')
+  const recommendationMessage = computed(() => recommendationBlocker(signedIn.value, profileStatus.value))
   vi.mocked(useJobsAvailability).mockReturnValue({
     signedIn: computed(() => signedIn.value), isAdmin: computed(() => signedIn.value), checking: ref(false), availabilityError: ref(''),
     capabilities: ref({ storage: 'MYSQL', aiConfigured: false, sourceConfigured: false }),
-    profileStatus: ref('NOT_READY' as const), matchingMessage: computed(() => signedIn.value ? '个人经历服务尚未接入' : '登录后可保存 JD 和岗位目标'),
-    canMatch: computed(() => false), refreshAvailability: vi.fn(async () => {}),
+    profileStatus, matchingMessage: computed(() => signedIn.value ? '个人经历服务尚未接入' : '登录后可保存 JD 和岗位目标'),
+    canMatch: computed(() => false), recommendationMessage, canRecommend: computed(() => !recommendationMessage.value),
+    refreshAvailability: vi.fn(async () => {}),
   })
 })
 async function render(component: typeof JobsPage | typeof JdAnalysisPage | typeof JobAdminPage, path: string) {
@@ -29,11 +36,93 @@ describe('岗位页面的功能门槛与下一步', () => {
     expect(html).toContain('/account?redirect=/jobs')
     expect(html).toMatch(/<button[^>]*disabled[^>]*>根据我的经历推荐/)
     expect(html).toContain('招聘职位')
-    expect(html).toContain('岗位 AI 服务')
+    expect(html).toContain('岗位推荐')
     expect(html).toContain('暂时没有可浏览的招聘职位')
     expect(html).not.toContain('HR')
     expect(html).not.toContain('aria-label="岗位模块导航"')
     expect(html).not.toContain('登录已过期')
+  })
+  it('无岗位 AI 配置也可以从已确认经历开启推荐', async () => {
+    signedIn.value = true
+    profileStatus.value = 'READY'
+    const html = await render(JobsPage, '/jobs')
+    expect(html).toMatch(/<button(?![^>]*disabled)[^>]*>根据我的经历推荐/)
+  })
+  it('推荐链接保留模式，经历未确认也可以推荐并引导补充', async () => {
+    signedIn.value = true
+    profileStatus.value = 'EMPTY'
+    const html = await render(JobsPage, '/jobs?sort=recommended&city=杭州')
+    expect(html).toContain('为你推荐的职位')
+    expect(html).toContain('补充并确认经历')
+    expect(html).toContain('可以先看符合求职偏好')
+    expect(html).toMatch(/<button(?![^>]*disabled)[^>]*>根据我的经历推荐/)
+    expect(html).toContain('当前筛选下没有可推荐的职位')
+    expect(html).toContain('可以放宽城市、学历或岗位方向等筛选条件。')
+  })
+  it('在折叠职位详情时仍显示匹配理由和真实引用', async () => {
+    const posting = { id: 'job-1', revision: 1, updatedAt: '2026-12-02', value: { ...emptyPosting(), title: '前端开发实习生' } }
+    const recommendation: Recommendation = {
+      posting,
+      match: {
+        profileId: 'test-profile', profileRevision: '1', targetId: posting.id, targetRevision: '1',
+        normalizationVersion: 'test', rule: { version: 'test', corePercent: 80, bonusPercent: 20 },
+        status: 'CALCULATED', score: 80, evidenceCoverage: 100, rejectedEvidence: [],
+        items: [{
+          requirement: { id: 'req-vue', key: 'vue', label: 'Vue 开发', group: 'CORE', weight: 1, requiredLevel: null, sourceQuote: '', learningAdvice: '' },
+          status: 'MATCHED', reason: 'SUPPORTED', credit: 1, action: 'USE_EVIDENCE', nextStep: '',
+          evidence: [
+            { key: 'vue', factId: 'fact-project', quote: '用 Vue 编写课程项目。', level: null, explicitlyAbsent: false },
+            { key: 'vue', factId: 'fact-campus', quote: '用 Vue 做了活动报名页。', level: null, explicitlyAbsent: false },
+            { key: 'vue', factId: 'fact-legacy', quote: '用 Vue 做了练习。', level: null, explicitlyAbsent: false },
+          ],
+        }],
+      },
+      conditions: [{ field: '学历', expected: '本科', actual: '', status: 'UNKNOWN' }],
+      experienceTitles: { 'fact-project': '课程选课系统', 'fact-campus': '校园活动报名' },
+    }
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/jobs', component: JobsPage },
+        { path: '/jobs/positions/:id', name: 'JobDetailPage', component: JobsPage },
+      ],
+    })
+    await router.push('/jobs?sort=recommended')
+    const html = await renderToString(createSSRApp(PositionIndex, {
+      items: [posting], categories: new Map(), ranked: [recommendation], returnTo: '/jobs?sort=recommended',
+    }).use(router))
+    expect(html).toMatch(/aria-expanded="false"[\s\S]*推荐理由[\s\S]*课程选课系统[\s\S]*用 Vue 编写课程项目。[\s\S]*class="row-drawer"/)
+    expect(html).toMatch(/<details[\s\S]*校园活动报名[\s\S]*用 Vue 做了活动报名页。[\s\S]*>已确认经历原文<[\s\S]*用 Vue 做了练习。[\s\S]*<\/details>/)
+    expect(html).toContain('学历（本科） · 待核对')
+    expect(html).toContain('returnTo=/jobs?sort=recommended')
+  })
+  it('标注两类补充岗位并保留详情回链', async () => {
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/jobs', component: JobsPage },
+        { path: '/jobs/positions/:id', name: 'JobDetailPage', component: JobsPage },
+      ],
+    })
+    await router.push('/jobs?city=杭州&sort=recommended')
+    const ranked: Recommendation[] = [{
+      posting: { id: 'preferred', revision: 1, updatedAt: '2026-12-02', value: { ...emptyPosting(), title: '数据分析实习生' } },
+      basis: 'PREFERENCE',
+      match: null,
+      conditions: [{ field: '城市偏好', expected: '杭州', actual: '杭州', status: 'MATCHED' }],
+    }, {
+      posting: { id: 'discovery', revision: 1, updatedAt: '2026-12-02', value: { ...emptyPosting(), title: '前端开发实习生' } },
+      basis: 'DISCOVERY',
+      match: null,
+      conditions: [],
+    }]
+    const html = await renderToString(createSSRApp(PositionIndex, {
+      items: ranked.map(result => result.posting), categories: new Map(), ranked, returnTo: router.currentRoute.value.fullPath,
+    }).use(router))
+    expect(html).toMatch(/数据分析实习生[\s\S]*符合求职偏好[\s\S]*工作城市 杭州[\s\S]*前端开发实习生[\s\S]*可先看看/)
+    expect(html).not.toMatch(/recommendation-quote|match-score/)
+    expect(html).toContain('returnTo=/jobs?city=')
+    expect(html).toContain('%26sort=recommended')
   })
   it('预览按链接筛选示例公司，保留返回真实职位的入口', async () => {
     const html = await render(JobsPage, '/jobs?preview=1&keyword=山序&city=杭州')

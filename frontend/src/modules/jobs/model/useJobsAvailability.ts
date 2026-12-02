@@ -1,7 +1,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useAccountSession } from '@/modules/account'
 import * as api from '../api/business'
-import { matchingBlocker } from './availability'
+import { matchingBlocker, recommendationBlocker } from './availability'
 
 export function useJobsAvailability() {
   const session = useAccountSession()
@@ -12,6 +12,8 @@ export function useJobsAvailability() {
   const isAdmin = computed(() => signedIn.value && session.user.value?.role === 'ADMIN')
   const matchingMessage = computed(() => matchingBlocker(signedIn.value, profileStatus.value, capabilities.value?.aiConfigured === true))
   const canMatch = computed(() => !checking.value && !availabilityError.value && !matchingMessage.value)
+  const recommendationMessage = computed(() => recommendationBlocker(signedIn.value, profileStatus.value))
+  const canRecommend = computed(() => !checking.value && !recommendationMessage.value)
   let generation = 0
   async function refreshAvailability() {
     const current = ++generation
@@ -25,5 +27,5 @@ export function useJobsAvailability() {
   }
   onMounted(() => { void refreshAvailability() })
   watch(session.epoch, () => { void refreshAvailability() })
-  return { capabilities, profileStatus, checking, availabilityError, signedIn, isAdmin, matchingMessage, canMatch, refreshAvailability }
+  return { capabilities, profileStatus, checking, availabilityError, signedIn, isAdmin, matchingMessage, canMatch, recommendationMessage, canRecommend, refreshAvailability }
 }

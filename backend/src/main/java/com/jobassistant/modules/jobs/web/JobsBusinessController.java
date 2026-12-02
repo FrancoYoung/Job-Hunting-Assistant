@@ -25,7 +25,8 @@ public class JobsBusinessController {
     public record Revision(long baseRevision) {}
     public record Selection(String sourceType, String sourceId, long sourceRevision) {}
     public record MatchInput(String snapshotId, String expectedProfileRevision) {}
-    public record RecommendationInput(String expectedProfileRevision, String city, String directionId, String keyword, String categoryId, String education) {}
+    public record RecommendationInput(String expectedProfileRevision, String city, String directionId, String keyword,
+                                      String categoryId, String education, Boolean includeAlternatives) {}
     @GetMapping("/capabilities") public ApiResponse<?> capabilities() {
         return ApiResponse.ok(Map.of("storage", records.store().mode(), "aiConfigured", ai.configured(), "sourceConfigured", source.configured()));
     }
@@ -80,7 +81,8 @@ public class JobsBusinessController {
     @PostMapping({"/recommendations", "/recruitment-recommendations"}) public ApiResponse<?> recommend(jakarta.servlet.http.HttpServletRequest request,
             @RequestBody RecommendationInput input) {
         return ApiResponse.ok(recommendations.recommend(request.getRequestURI().contains("recruitment") ? Kind.RECRUITMENT : Kind.PROFILE,
-                input.expectedProfileRevision(), input.city(), input.directionId(), input.keyword(), input.categoryId(), input.education()));
+                input.expectedProfileRevision(), input.city(), input.directionId(), input.keyword(), input.categoryId(), input.education(),
+                Boolean.TRUE.equals(input.includeAlternatives())));
     }
     @PostMapping("/admin/collection-runs") public ApiResponse<?> collect() { return ApiResponse.ok(recruitment.collect()); }
     @GetMapping("/admin/collection-runs") public ApiResponse<?> runs() { return ApiResponse.ok(recruitment.runs()); }

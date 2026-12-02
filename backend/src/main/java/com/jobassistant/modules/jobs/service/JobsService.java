@@ -7,6 +7,7 @@ import com.jobassistant.modules.jobs.api.JobTargetDetails;
 import com.jobassistant.modules.jobs.domain.*;
 import com.jobassistant.modules.jobs.domain.JobModels.*;
 import com.jobassistant.modules.profile.api.ProfileApi;
+import com.jobassistant.shared.error.ModuleApiException;
 import com.jobassistant.shared.error.ModuleNotReadyException;
 import java.util.*;
 
@@ -97,9 +98,11 @@ public class JobsService implements JobsApi {
             var profile = profiles.getConfirmedSnapshot(access.owner());
             if (profile == null || profile.facts() == null || profile.revision() == null || profile.revision().isBlank())
                 return new ProfileReadiness("UNAVAILABLE");
-            return new ProfileReadiness(profile.facts().stream().anyMatch(f -> f != null && f.confirmed()) ? "READY" : "EMPTY");
+            return new ProfileReadiness(RecommendationEvidence.hasUsableFacts(profile) ? "READY" : "EMPTY");
         } catch (ModuleNotReadyException e) {
             return new ProfileReadiness("NOT_READY");
+        } catch (ModuleApiException e) {
+            return new ProfileReadiness("PROFILE_NOT_FOUND".equals(e.errorCode()) ? "EMPTY" : "UNAVAILABLE");
         } catch (RuntimeException e) {
             return new ProfileReadiness("UNAVAILABLE");
         }

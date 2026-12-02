@@ -2,6 +2,7 @@
 import { computed, ref, useId, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import CompanyLogo from './CompanyLogo.vue'
+import RecommendationEvidence from './RecommendationEvidence.vue'
 import type { Posting, Recommendation, Resource } from '../api/business'
 import { getCompanyProfile } from '../model/companyCatalog'
 import { deadlineDate, postingDate } from '../model/recruitmentCatalog'
@@ -31,12 +32,11 @@ watch([() => props.preview, () => props.items.map(item => item.id)], ([preview, 
 const showDeadlines = computed(() => props.items.some(item => item.value.validUntil))
 const dateLabel = computed(() => showDeadlines.value ? '截止日期' : '本站更新')
 const rows = computed(() => {
-  const scoreLabels = new Map(props.ranked?.map(({ posting, match }) => [
-    posting.id,
-    match.score === null ? '暂无可计算的匹配分数' : `能力匹配 ${match.score.toFixed(1)} 分`,
-  ]))
+  const recommendations = new Map(props.ranked?.map(value => [value.posting.id, value]))
   return props.items.map(item => {
     const job = item.value
+    const recommendation = recommendations.get(item.id)
+    const score = recommendation?.match?.score
     const date = showDeadlines.value
       ? job.validUntil && deadlineDate(job.validUntil)
       : postingDate(item.updatedAt)
@@ -47,7 +47,8 @@ const rows = computed(() => {
       brand: getCompanyProfile(job.company)?.logo,
       city: job.sourceEvidence?.cities?.filter(Boolean).join('、') || job.conditions.city,
       kind: job.sourceEvidence?.employmentType || job.conditions.grade,
-      score: scoreLabels.get(item.id),
+      score: score === undefined ? '' : score === null ? '暂无可计算的匹配分数' : `能力匹配 ${score.toFixed(1)} 分`,
+      recommendation,
       panelId: `${indexId}-posting-${encodeURIComponent(item.id)}`,
       category: props.categories.get(job.categoryId),
       core: job.requirements.filter(requirement => requirement.group === 'CORE'),
@@ -97,6 +98,7 @@ function toggle(id: string) {
             <span class="indicator" aria-hidden="true"></span>
           </button>
         </h3>
+        <RecommendationEvidence v-if="row.recommendation" class="row-evidence" :recommendation="row.recommendation" />
         <div :id="row.panelId" class="row-drawer" :inert="expandedId !== row.item.id" :aria-hidden="expandedId !== row.item.id">
           <div class="drawer-clip"><div class="drawer-inner">
             <ul v-if="row.category || row.conditions.length" class="conditions" aria-label="岗位信息">
@@ -217,6 +219,7 @@ function toggle(id: string) {
 .company-line,.row-city,.row-date,.row-kind { color: var(--subtle); font-size: 13px; font-weight: 400; line-height: 1.5; overflow-wrap: anywhere; }
 .company-line { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 12px; font-size: 12px; }
 .match-score,.detail-link { color: var(--accent); }
+.row-evidence { margin-inline: var(--side); }
 .row-date,.updated { font-variant-numeric: tabular-nums; }
 .kind-tag { display: inline-block; border: 1px solid #cbdeef; border-radius: 7px; padding: 2px 8px; background: #eff6fe; color: #375e83; font-size: 12px; }
 .indicator {

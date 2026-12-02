@@ -17,7 +17,7 @@
 | 招聘管理 | 手工录入、修改、归档，分页与关键词／方向／城市筛选；过期职位不进入有效列表 |
 | JD 分析 | 原文保存；可配置 AI 提取；候选人工编辑确认；原文引用校验；失败记录与重试 |
 | 匹配 | 读取 B 的确认档案；AI 提取证据，纯规则算分；检查事实引文、修订与冲突；输出补充提示或学习建议 |
-| 推荐 | 对当前筛选后的最多100个候选算分并稳定排序；缺失学历和年级事实保持 UNKNOWN |
+| 推荐 | 在当前筛选下优先展示有已确认经历依据的有效职位及其原文。结果不足 5 条时，依次补充符合求职偏好的职位和近期更新的职位，并标明推荐依据。 |
 | 快照 | 三种来源 CATALOG/JD/RECRUITMENT；选定时保存完整内容；同用户同来源修订幂等；来源变化不改旧快照 |
 | 最近结果 | 每个用户每个目标来源覆盖保存最近结果；保存事实、规范化证据、目标、规则版本；读取时核对修订与职位过期状态 |
 | 采集 | 腾讯音乐／网易／联想官方来源异步一键采集更新，分来源结果、限频、人工修订保护、7天复核；另保留自定义 JSON 草稿导入 |
@@ -33,7 +33,7 @@
 - JD 分析采用有超时的同步调用，先创建草稿，再显式解析和确认。FAILED 记录的 HTTP 响应表示已保存失败状态，不代表解析成功。
 - 后台在线采集仍采用部署者配置的规范化 JSON 适配器；本次另提供 C 范围的腾讯音乐官方公开接口采集／本地导入脚本，并实际导入首批数据。未启用定时采集或跨站合并；采集摘要与人工修改的保护规则见公开数据接入文档。
 - 已通过 A 的 `currentActor()` 区分登录用户和游客。游客可浏览公开岗位，私有 JD、快照与匹配暂要求登录；游客请求私有操作返回 403 `JOBS_LOGIN_REQUIRED`，不再用 401 触发全局“登录已过期”。游客持有和迁移 C 数据仍待 A/C 对齐所有者与编排契约，不从请求参数推断身份。
-- B 当前仅有事实与修订，缺少结构化学历、年级和偏好。因此推荐中的相关条件显示待核对；不宣称已完成这些硬条件的自动筛选。
+- 推荐读取 B 公开接口提供的已确认经历和求职偏好。页面筛选用于限定候选，已确认偏好用于排序。学历和年级缺少可核对的数据时显示待核对。
 - 暂未自动清理游客数据或采集日志，不承诺设计草案中的保留期限已生效。
 
 ## API 与权限
@@ -67,7 +67,7 @@
 | GET /profile-readiness | 只读前置检查，区分 LOGIN_REQUIRED、NOT_READY、EMPTY、READY、UNAVAILABLE；不返回经历内容 |
 | POST /matches | `{ snapshotId, expectedProfileRevision }`，从服务端读取档案并计算 |
 | GET /matches/latest?sourceType=…&sourceId=… | `{ assessment, stale }` |
-| POST /recommendations、/recruitment-recommendations | `{ expectedProfileRevision, city, directionId, keyword?, categoryId? }`；可选新字段保留旧客户端兼容 |
+| POST /recommendations、/recruitment-recommendations | `{ expectedProfileRevision, city, directionId, keyword?, categoryId?, education?, includeAlternatives? }`，无需外部 AI。`includeAlternatives: true` 时可省略修订，由服务端读取当前资料。有经历依据的结果标为 `EXPERIENCE`。补充结果标为 `PREFERENCE` 或 `DISCOVERY`，`match` 为空。 |
 | POST /admin/collection-runs | 对部署配置中的自定义 JSON 来源执行一次草稿采集 |
 | GET /admin/public-collection/sources | 三个内置官方来源目录，ADMIN |
 | GET /admin/public-collection/runs | 官方采集任务与分来源结果，ADMIN |
@@ -84,7 +84,7 @@
 - `JOBS_AI_MODEL`：模型名称。
 - `JOBS_AI_KEY`：密钥，仅放本地环境变量，不进入 Git。
 
-服务发送 JSON 格式约束，要求返回结构化岗位要求或事实证据。未配置时使用 `JOBS_AI_NOT_CONFIGURED`，不生成样例结果。适配器尚未连接真实模型完成验收；不同服务的兼容性需按选定服务验证。
+JD AI 解析和单岗 AI 匹配使用模型提取结构化岗位要求或事实证据。未配置时返回 `JOBS_AI_NOT_CONFIGURED`。岗位列表的「根据我的经历推荐」在本地按规则匹配。登录后没有已确认经历也可以查看补充职位，保存并确认经历后可以查看更多有依据的匹配。
 
 岗位和事实文本均作为数据传入，不作为系统指令。引用校验只能证明引文在已确认事实中，不能独立证明模型的能力归类一定正确。规范化步骤必须保留上下文，不截掉否定词；高风险或有歧义的证据应由用户核对。不得把客户端自报证据、用户ID或分数作为可信服务端输入。
 

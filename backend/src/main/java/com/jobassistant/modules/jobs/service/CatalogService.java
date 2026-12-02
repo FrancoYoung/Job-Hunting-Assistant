@@ -70,8 +70,14 @@ public class CatalogService {
                                         String education, boolean admin, int page, int size) {
         if (page < 1 || size < 1 || size > 100) throw JobsException.invalid("分页参数不合法");
         if (admin) access.admin();
+        var values = filteredPostings(kind, keyword, category, direction, city, education, admin);
+        return new Page<>(values.stream().skip((long)(page - 1) * size).limit(size).toList(), values.size(), page, size);
+    }
+    List<Resource<Posting>> filteredPostings(Kind kind, String keyword, String category, String direction, String city,
+                                             String education, boolean admin) {
         String query = keyword == null ? "" : keyword.strip().toLowerCase(Locale.ROOT);
-        var values = records.list(kind, Posting.class).stream().map(this::effective)
+        var postings = admin ? records.list(kind, Posting.class) : publicRecords(kind, Posting.class);
+        return postings.stream().map(this::effective)
                 .filter(p -> admin || (kind == Kind.PROFILE ? "PUBLISHED".equals(p.value().status()) : "ACTIVE".equals(p.value().status())))
                 .filter(p -> query.isBlank() || (p.value().title() + " " + p.value().company()).toLowerCase(Locale.ROOT).contains(query))
                 .filter(p -> category == null || category.isBlank() || category.equals(p.value().categoryId()))
@@ -80,7 +86,6 @@ public class CatalogService {
                 .filter(p -> education == null || education.isBlank() || (p.value().conditions() != null
                         && Objects.toString(p.value().conditions().education(), "").contains(education.strip())))
                 .sorted(Comparator.<Resource<Posting>, Instant>comparing(Resource::updatedAt).reversed().thenComparing(Resource::id)).toList();
-        return new Page<>(values.stream().skip((long)(page - 1) * size).limit(size).toList(), values.size(), page, size);
     }
     public Resource<Posting> effective(Resource<Posting> value) {
         var p = value.value();

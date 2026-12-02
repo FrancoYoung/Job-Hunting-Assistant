@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
 import { jobsReturnLocation, recruitmentFilters, recruitmentQuery, sourceLink, useRecruitmentCatalog } from './recruitmentCatalog'
-import { emptyPosting, type Page, type Posting, type Resource } from '../api/business'
+import { emptyPosting, type Page, type Posting, type Recommendation, type Resource } from '../api/business'
 const filters = recruitmentFilters({ keyword: ' Vue ', city: '杭州', education: '本科', categoryId: 'dev', page: '2' })
 const posting: Resource<Posting> = { id: 'job-1', revision: 1, updatedAt: '2026-11-03', value: emptyPosting() }
 const page = (items: Resource<Posting>[]): Page<Resource<Posting>> => ({ items, total: items.length, page: 1, size: 20 })
-function mockApi() { return { listPostings: vi.fn().mockResolvedValue(page([])), profileRevision: vi.fn().mockResolvedValue({ revision: 'facts-1' }), recommend: vi.fn().mockResolvedValue([]) } }
+function mockApi() { return { listPostings: vi.fn().mockResolvedValue(page([])), recommend: vi.fn().mockResolvedValue([]) } }
 describe('recruitment catalog', () => {
   it('normalizes URL filters and keeps valid filter state across a detail round trip', () => {
     expect(filters).toEqual({ keyword: 'Vue', city: '杭州', education: '本科', categoryId: 'dev', page: 2 })
@@ -23,10 +23,15 @@ describe('recruitment catalog', () => {
     expect(state.total.value).toBe(0)
     expect(api.recommend).not.toHaveBeenCalled()
   })
-  it('preserves education in AI recommendations without sending a page or inventing results', async () => {
+  it('requests supplementary recommendations without a profile revision or page and preserves education', async () => {
     const api = mockApi(), state = useRecruitmentCatalog(api)
+    const result: Recommendation = { posting, match: null, basis: 'PREFERENCE', conditions: [] }
+    api.recommend.mockResolvedValueOnce([result])
     await state.load(filters, true)
-    expect(api.recommend).toHaveBeenCalledWith('recruitments', 'facts-1', { keyword: 'Vue', city: '杭州', education: '本科', categoryId: 'dev', directionId: '' })
+    expect(api.recommend).toHaveBeenCalledWith('recruitments', { keyword: 'Vue', city: '杭州', education: '本科', categoryId: 'dev', directionId: '' }, { includeAlternatives: true })
+    expect(state.ranked.value).toEqual([result])
+    expect(state.items.value).toEqual([posting])
+    await state.load(filters, true)
     expect(state.ranked.value).toEqual([])
   })
   it('ignores a stale response after new filters, navigation or an identity change', async () => {
