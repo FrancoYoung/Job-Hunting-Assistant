@@ -196,6 +196,31 @@ class JobsWorkflowTest {
         assertThatThrownBy(() -> jobs.select("JD", parsed.id(), parsed.revision())).isInstanceOf(JobsException.class);
     }
 
+    @Test void aiJdResponsibilitiesArrayPreservesEachDuty() {
+        var duties = List.of("参与订单服务的接口开发与维护。", "编写接口测试。");
+        var draft = jd.create(String.join("\n", duties) + "\n岗位要求：Java 使用经验。");
+        when(ai.extract(anyString(), any())).thenReturn(mapper.writeValueAsString(Map.of(
+                "title", "Java 后端实习生", "responsibilities", duties, "requirements", List.of(requirement()),
+                "conditions", new Conditions("", "", ""))));
+
+        var parsed = jd.parse(draft.id(), draft.revision()).value();
+        assertThat(parsed.status()).isEqualTo("NEEDS_CONFIRMATION");
+        assertThat(parsed.candidate().responsibilities()).isEqualTo("参与订单服务的接口开发与维护。\n编写接口测试。");
+        assertThat(parsed.candidate().requirements()).containsExactly(requirement());
+    }
+
+    @Test void aiJdRejectsNonTextResponsibilitiesInArray() {
+        var draft = jd.create("参与订单服务的接口开发与维护。");
+        when(ai.extract(anyString(), any())).thenReturn(mapper.writeValueAsString(Map.of(
+                "title", "Java 后端实习生", "responsibilities", List.of("参与订单服务的接口开发与维护。", 4),
+                "requirements", List.of(), "conditions", new Conditions("", "", ""))));
+
+        var parsed = jd.parse(draft.id(), draft.revision()).value();
+        assertThat(parsed.status()).isEqualTo("FAILED");
+        assertThat(parsed.errorCode()).isEqualTo("JOBS_AI_INVALID_OUTPUT");
+        assertThat(parsed.candidate()).isEqualTo(draft.value().candidate());
+    }
+
     @Test void evidenceNormalizationAcceptsOnlyRequestedKeysAndEmptyFactsNeedNoAi() {
         var extractor = new EvidenceNormalizer(ai, mapper);
         var p = new ProfileSnapshot("p1", "v1", List.of(new ProfileSnapshot.Fact("f1", "skills", "我有 Java 使用经验", true)));
