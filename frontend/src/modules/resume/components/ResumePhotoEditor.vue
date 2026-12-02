@@ -76,5 +76,62 @@ onBeforeUnmount(() => { generation++; release(); dialog.value?.close(); emit('pr
   </section>
 </template>
 <style scoped>
-.photo-editor{margin:22px 0;padding:18px;border:1px solid #dce6e0;border-radius:10px;background:#f8faf8}.photo-editor h3{font-size:16px;margin:0 0 8px}.photo-editor p{font-size:12px;line-height:1.8;color:#647b6b;margin:8px 0}.photo-current{display:flex;align-items:center;gap:18px;margin:16px 0}.photo-current>img{width:64px;height:90px;object-fit:contain;background:#fff}.photo-current strong{font-size:13px}.photo-upload{display:inline-flex!important;align-items:center!important;position:relative;overflow:hidden;cursor:pointer;border:1px solid #b7cbbf;border-radius:6px;padding:8px 12px;font-size:12px!important;background:#fff;color:#285b40}.photo-upload input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;padding:0!important}.photo-upload:focus-within{outline:2px solid #27704b;outline-offset:2px}.remove-photo{border:0;background:transparent;font-size:12px;color:#89604e;padding:8px}.photo-editor small{font-size:11px;line-height:1.8;color:#708477}.photo-editor .photo-error{color:#a33333}.crop-dialog{width:min(660px,calc(100vw - 32px));box-sizing:border-box;max-height:90vh;overflow:auto;border:1px solid #c4d7ca;border-radius:14px;padding:26px;color:#294436}.crop-dialog::backdrop{background:rgb(15 38 27 / 48%)}.crop-dialog h2{margin:0 0 12px;font-size:22px}.crop-layout{display:grid;grid-template-columns:220px minmax(0,1fr);gap:24px;margin:22px 0}.crop-stage{display:flex;align-items:center;justify-content:center;min-height:250px;background:#e8eeea;padding:14px;border-radius:9px}.crop-stage canvas{display:block;max-width:100%;max-height:320px;width:auto;height:auto;box-shadow:0 2px 10px #173c2520}.crop-controls{display:flex;flex-direction:column;gap:16px}.crop-controls label{display:flex;flex-direction:column;gap:8px;font-size:13px}.crop-controls select,.crop-controls input[type=number]{box-sizing:border-box;width:100%;font:inherit;padding:9px;border:1px solid #c3d3c8;border-radius:6px;color:#294436;background:#fff}.crop-controls input[type=range]{width:100%;padding:0}.custom-size{display:grid;grid-template-columns:1fr 1fr;gap:12px}.crop-controls .crop-size{margin:0;font-size:11px}.crop-actions{display:flex;justify-content:flex-end;gap:10px;padding-top:16px;border-top:1px solid #e4ece6}.crop-actions button{padding:10px 16px;border:1px solid #bfd1c5;border-radius:7px;background:#fff;color:#285b40;cursor:pointer}.crop-actions .confirm-photo{background:#1d6b50;color:#fff;border-color:#1d6b50}.crop-actions button:disabled{opacity:.5;cursor:default}@media(max-width:600px){.crop-dialog{padding:20px}.crop-layout{grid-template-columns:1fr;gap:18px}.crop-stage{min-height:180px}.crop-stage canvas{max-height:220px}.photo-current{gap:12px}}
+.photo-editor {
+  margin: 18px 0; padding: 16px; border: 1px solid var(--studio-line); border-radius: 12px;
+  background: var(--studio-wash); color: var(--studio-ink);
+}
+.photo-editor h3 { margin: 0; font-size: 16px; }
+.photo-editor p, .photo-editor small { color: var(--studio-muted); font-size: 13px; line-height: 1.65; }
+.photo-editor p { margin: 6px 0; }
+.photo-editor small { display: block; font-size: 12px; }
+.photo-current { display: flex; align-items: center; gap: 16px; margin: 14px 0; }
+.photo-current > img {
+  width: 64px; height: 90px; object-fit: contain; border: 1px solid #ccdced; border-radius: 4px; background: #fff;
+}
+.photo-current strong { font-size: 14px; }
+.photo-upload, .crop-actions button {
+  display: inline-flex; align-items: center; justify-content: center; padding: 7px 12px;
+  border: 1px solid #aac3df; border-radius: 8px; background: #ffffffb8; color: var(--studio-accent);
+  font: 550 13px/1.5 var(--jh-sans); cursor: pointer;
+}
+.photo-upload { position: relative; overflow: hidden; }
+.photo-upload input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
+.photo-upload:has(input:disabled) { opacity: .65; cursor: default; }
+.photo-upload:hover:not(:has(input:disabled)), .crop-actions button:hover:enabled { background: #fff; border-color: var(--studio-accent); }
+.photo-upload:focus-within, .photo-editor :is(button, select, input):focus-visible { outline: 2px solid var(--studio-accent); outline-offset: 2px; }
+.remove-photo { margin-left: 6px; padding: 7px; border: 0; background: transparent; color: #90463d; font-size: 13px; }
+.remove-photo:hover:enabled { text-decoration: underline; text-underline-offset: 3px; }
+.photo-editor .photo-error { color: #923f36; }
+
+.crop-dialog {
+  width: min(660px, calc(100vw - 64px)); max-height: calc(100dvh - 48px); overflow: auto; padding: 24px;
+  border: 1px solid var(--glass-rim, #ffffffd9); border-radius: 18px; color: var(--studio-ink);
+  background: linear-gradient(125deg, #f8fcfff2, #eaf3ffed); box-shadow: inset 0 1px 1px #fff, 0 20px 65px #25476936;
+  -webkit-backdrop-filter: var(--studio-blur); backdrop-filter: var(--studio-blur);
+}
+.crop-dialog::backdrop { background: rgb(28 49 76 / 32%); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+.crop-dialog h2 { margin: 0; font-size: 22px; line-height: 1.4; }
+.crop-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 24px; margin: 18px 0; }
+.crop-stage {
+  display: grid; place-items: center; min-height: 250px; padding: 14px;
+  border: 1px solid var(--studio-line); border-radius: 12px; background: #dfeaf7;
+}
+.crop-stage canvas { display: block; max-width: 100%; max-height: 320px; width: auto; height: auto; box-shadow: 0 2px 10px #17304e24; }
+.crop-controls { display: grid; align-content: start; gap: 14px; }
+.crop-controls label { display: grid; gap: 5px; font-size: 13px; font-weight: 550; }
+.crop-controls select, .crop-controls input[type="number"] {
+  width: 100%; padding: 8px 10px; border: 1px solid #b6cbe0; border-radius: 8px;
+  background: #ffffffcf; color: var(--studio-ink); font: inherit;
+}
+.crop-controls input[type="range"] { width: 100%; margin: 4px 0; padding: 0; accent-color: var(--studio-accent); }
+.custom-size { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.crop-controls .crop-size { margin: 0; font-size: 12px; font-variant-numeric: tabular-nums; }
+.crop-actions { display: flex; justify-content: flex-end; gap: 10px; padding-top: 16px; border-top: 1px solid var(--studio-line); }
+.crop-actions .confirm-photo { color: #fff; background: linear-gradient(#3979ed, #2255be); border-color: #396bce; }
+.crop-actions .confirm-photo:hover:enabled { color: #fff; background: #2255be; }
+.crop-actions button:disabled { opacity: .6; cursor: default; }
+@media (prefers-reduced-transparency: reduce) {
+  .crop-dialog { background: #f5f9ff; }
+  .crop-dialog::backdrop { -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
 </style>

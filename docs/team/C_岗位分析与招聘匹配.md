@@ -177,6 +177,7 @@
 | `frontend/src/modules/jobs/components/RequirementEvidenceList.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/jobs/components/TargetSavedNotice.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/jobs/index.ts` | 本模块唯一跨模块公开入口 |
+| `frontend/src/modules/jobs/jobsWorkspace.css` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/jobs/model/availability.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/jobs/model/availability.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/jobs/model/companyCatalog.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |

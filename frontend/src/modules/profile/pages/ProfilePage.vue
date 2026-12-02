@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { useAccountSession } from '@/modules/account'
 import { getTargetDetails, type JobTargetDetails } from '@/modules/jobs'
@@ -85,6 +85,24 @@ function locate(field: string) {
   else add(field === 'education' ? 'EDUCATION' : 'PROJECT')
 }
 function saveLocation() { document.getElementById('profile-sync')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); document.getElementById('profile-sync')?.querySelector('button')?.focus({ preventScroll: true }) }
+// The account dossier links directly to a saved section, or to its empty editor.
+onMounted(() => {
+  let handled: string | null = null
+  watch([() => route.query.section, sync.ready, account.epoch], ([section, ready, epoch]) => {
+    if (typeof section !== 'string' || !account.isAuthenticated.value) { handled = null; return }
+    if (!ready || handled === `${epoch}/${section}`) return
+    handled = `${epoch}/${section}`
+    if (section === 'basics' || section === 'contact') { locate(section); return }
+    if (!Object.hasOwn(moduleLabels, section) || editing.value) return
+    const module = section as ExperienceModule
+    const entries = state.document.experiences.filter(entry => entry.module === module)
+    if (!entries.length) { add(module); return }
+    showArchive('ALL')
+    category.value = module
+    expandedId.value = entries[0].factId
+    if (entries.length === 1) open(entries[0])
+  }, { immediate: true, flush: 'post' })
+})
 </script>
 <template>
   <ProfileLayout title="我的经历" description="把教育、实习和项目经历整理在一起，写简历时随时选用。" :pending-content="serverDraftBusy || !!editing">

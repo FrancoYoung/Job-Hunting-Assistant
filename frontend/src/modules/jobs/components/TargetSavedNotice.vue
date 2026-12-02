@@ -14,7 +14,19 @@ watch(() => props.id, id => { if (id) journey.target(id) }, { immediate: true })
   </section>
 </template>
 <style scoped>
-.saved-target { padding: 16px; margin: 18px 0; border: 1px solid #aac4b8; border-radius: 8px; background: #edf5f0; }
-p { line-height: 1.7; } code { overflow-wrap: anywhere; } summary { cursor: pointer; }
-.links{display:flex;gap:20px;flex-wrap:wrap;margin:12px 0}.links a{color:#285c40}
+.saved-target {
+  padding: 16px; margin: 18px 0; border: 1px solid var(--detail-line, #aac4b8);
+  border-radius: 8px; background: var(--detail-wash, #edf5f0);
+}
+p { line-height: 1.7; }
+code { overflow-wrap: anywhere; }
+summary { cursor: pointer; }
+.links { display: flex; gap: 20px; flex-wrap: wrap; margin: 12px 0; }
+.links a { color: var(--detail-accent, #285c40); }
+.jobs-workspace .saved-target { margin: 16px 0 0; border-radius: 12px; font-size: 13px; }
+.jobs-workspace .saved-target strong { color: var(--detail-ink); font-size: 14px; }
+.jobs-workspace .saved-target p { margin: 7px 0; color: var(--detail-muted); }
+.jobs-workspace .links { gap: 8px 16px; }
+.jobs-workspace .links a { text-underline-offset: 3px; }
+.jobs-workspace summary { color: var(--detail-muted); }
 </style>

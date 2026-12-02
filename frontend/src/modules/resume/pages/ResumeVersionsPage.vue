@@ -40,11 +40,53 @@ watch(account.epoch, () => { serial++; view.value = null; selectedId.value = '';
 onBeforeUnmount(() => { serial++ })
 </script>
 <template>
-  <ResumeLayout><template #title>每一份简历，都有迹可循</template><template #description>查看历史版本、恢复内容，或导出指定版本的 PDF。</template>
-    <p v-if="error" role="alert" class="error">{{ error }}</p><p v-if="notice" class="success" role="status">{{ notice }}</p><p v-if="busy" class="muted" role="status">正在处理…</p>
-    <section v-if="!id" class="card empty-state"><h2>请选择要查看的简历</h2><RouterLink to="/resumes">返回我的简历 →</RouterLink></section>
+  <ResumeLayout>
+    <template #title>简历版本</template>
+    <template #description>查看已保存的版本，核对内容或下载对应的 PDF。</template>
+    <p v-if="error" role="alert" class="error">{{ error }}</p>
+    <p v-if="notice" role="status" class="success">{{ notice }}</p>
+    <p v-if="busy" role="status" class="muted">正在处理…</p>
+    <section v-if="!id" class="card empty-state">
+      <h2>请选择要查看的简历</h2>
+      <RouterLink to="/resumes">返回我的简历 →</RouterLink>
+    </section>
     <RouterLink v-if="view && !selected" :to="{ path: '/resumes/versions', query: { id: view.id } }">查看这份简历的当前版本</RouterLink>
-    <div v-if="view && selected" class="editor-grid"><section class="card"><h2>{{ view.name }}</h2><p class="muted">手动保存更新当前版本的修订；AI 确认和历史恢复创建新版本。</p><label>选择版本<select v-model="selectedId" :disabled="busy"><option v-for="(version, i) in [...view.versions].reverse()" :key="version.id" :value="version.id">{{ view.versions.length - i }} · {{ version.label }}{{ version.id === view.currentVersionId ? '（当前）' : '' }}</option></select></label><p class="muted">创建于 {{ new Date(selected.createdAt).toLocaleString('zh-CN') }}<br>模板：{{ selected.design.templateId }} v{{ selected.design.templateVersion }}<br>事实修订：{{ selected.snapshot.profileRevision }}</p><div class="actions"><button class="primary" :disabled="busy || selected.id === view.currentVersionId" @click="restore">恢复为新版本</button><button :disabled="busy" @click="download">下载此版本 PDF</button><RouterLink :to="{ path: '/resumes/editor', query: { id: view.id } }">编辑当前简历 →</RouterLink></div><p class="muted">恢复使用当时的内容与模板，不会静默改写为最新经历。继续 AI 优化前，请在编辑器核对并刷新经历依据。</p></section><div class="paper-scroll"><ResumePreview :version="selected" /></div></div>
+    <div v-if="view && selected" class="editor-grid">
+      <section class="card">
+        <h2>{{ view.name }}</h2>
+        <label>选择版本
+          <select v-model="selectedId" :disabled="busy">
+            <option v-for="(version, i) in [...view.versions].reverse()" :key="version.id" :value="version.id">
+              {{ view.versions.length - i }} · {{ version.label }}{{ version.id === view.currentVersionId ? '（当前）' : '' }}
+            </option>
+          </select>
+        </label>
+        <dl class="version-facts">
+          <dt>创建时间</dt><dd>{{ new Date(selected.createdAt).toLocaleString('zh-CN') }}</dd>
+          <dt>简历模板</dt><dd>{{ selected.design.templateId }} v{{ selected.design.templateVersion }}</dd>
+          <dt>经历依据修订</dt><dd>{{ selected.snapshot.profileRevision }}</dd>
+        </dl>
+        <div class="actions">
+          <button :disabled="busy" @click="download">下载此版本 PDF</button>
+          <button :disabled="busy || selected.id === view.currentVersionId" @click="restore">恢复为新版本</button>
+          <RouterLink :to="{ path: '/resumes/editor', query: { id: view.id } }">编辑当前简历 →</RouterLink>
+        </div>
+        <p class="muted version-help">手动保存会更新当前版本。采纳 AI 修改或恢复历史内容会生成新版本。恢复时沿用当时的内容和模板，继续 AI 优化前请在工作台核对经历依据。</p>
+      </section>
+      <section class="card version-preview" aria-labelledby="version-preview-title">
+        <h2 id="version-preview-title">版本预览</h2>
+        <div class="paper-scroll"><ResumePreview :version="selected" /></div>
+      </section>
+    </div>
   </ResumeLayout>
 </template>
 <style scoped src="../workspace.css"></style>
+<style scoped>
+.version-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 14px; padding-block: 16px; border-block: 1px solid var(--studio-line); font-size: 13px; line-height: 1.65; }
+.version-facts dt { color: var(--studio-muted); }
+.version-facts dd { margin: 0; overflow-wrap: anywhere; }
+.version-help { margin: 16px 0 0; }
+.version-preview { padding: 16px; }
+.version-preview h2 { font-size: 16px; margin-bottom: 12px; }
+.version-preview .paper-scroll { max-height: calc(100dvh - 145px); }
+</style>

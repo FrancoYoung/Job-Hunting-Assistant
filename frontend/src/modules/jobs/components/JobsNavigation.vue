@@ -9,10 +9,10 @@ defineProps<{ admin?: boolean; subnavigation?: boolean }>()
     'jobs-index-navigation': subnavigation && route.name === 'JobsPage',
   }">
     <div class="jobs-navigation-inner">
-    <RouterLink to="/jobs" :class="{ 'is-position-active': route.path.startsWith('/jobs/positions/') }" :aria-current="route.path === '/jobs' || route.path.startsWith('/jobs/positions/') ? 'page' : undefined">职位</RouterLink>
-    <RouterLink to="/jobs/jd">粘贴 JD 分析</RouterLink>
-    <RouterLink to="/jobs/recruitment">公司</RouterLink>
-    <RouterLink v-if="admin" to="/admin/jobs">管理岗位数据</RouterLink>
+      <RouterLink to="/jobs" :aria-current="route.path === '/jobs' || route.path.startsWith('/jobs/positions/') ? 'page' : undefined">职位</RouterLink>
+      <RouterLink to="/jobs/jd">粘贴 JD 分析</RouterLink>
+      <RouterLink to="/jobs/recruitment">公司</RouterLink>
+      <RouterLink v-if="admin" to="/admin/jobs">管理岗位数据</RouterLink>
     </div>
   </nav>
 </template>
@@ -21,13 +21,24 @@ defineProps<{ admin?: boolean; subnavigation?: boolean }>()
 .jobs-navigation-inner { display: flex; flex-wrap: wrap; gap: 12px; }
 a { padding: 8px 12px; border: 1px solid #aac4b8; border-radius: 6px; color: #244e3c; background: white; text-decoration: none; }
 a.router-link-exact-active { background: #244e3c; color: white; }
-.jobs-subnavigation { position: sticky; top: 0; z-index: 20; flex-shrink: 0; width: 100%; margin: 0; background: #fff; border-bottom: 1px solid #dce5de; box-shadow: 0 2px 6px rgb(25 61 44 / 5%); }
-.jobs-subnavigation .jobs-navigation-inner { align-items: center; flex-wrap: nowrap; gap: 28px; max-width: 1440px; margin: 0 auto; padding: 0 32px; overflow-x: auto; }
-.jobs-subnavigation a { flex-shrink: 0; padding: 16px 2px 13px; border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: transparent; color: #657b6c; font-size: 14px; white-space: nowrap; }
-.jobs-subnavigation a:hover { color: #1d6b50; }
-.jobs-subnavigation a.router-link-exact-active,.jobs-subnavigation a.is-position-active { border-bottom-color: #1d6b50; color: #1d6b50; font-weight: 600; }
-@media(max-width:800px) { .jobs-subnavigation .jobs-navigation-inner { padding: 0 24px; } }
-@media(max-width:600px) { .jobs-subnavigation .jobs-navigation-inner { gap: 24px; padding: 0 16px; } .jobs-subnavigation a { padding-top: 14px; padding-bottom: 11px; font-size: 13px; } }
+.jobs-subnavigation {
+  position: sticky; top: 0; z-index: 20; flex-shrink: 0; width: 100%; margin: 0;
+  border-bottom: 1px solid var(--glass-rim);
+  background: linear-gradient(110deg, #f6fbffdb, #edf5ffbd);
+  box-shadow: 0 2px 10px #526f990c;
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+}
+.jobs-subnavigation .jobs-navigation-inner {
+  width: var(--header-frame); margin-inline: auto; align-items: center; flex-wrap: nowrap; gap: 28px;
+}
+.jobs-subnavigation a {
+  flex-shrink: 0; padding: 12px 0 10px; border: 0; border-bottom: 2px solid transparent; border-radius: 0;
+  color: #47617b; background: transparent; font-size: 14px; white-space: nowrap;
+}
+.jobs-subnavigation a:hover { color: var(--header-accent); }
+.jobs-subnavigation a[aria-current="page"] { border-color: var(--header-accent); color: var(--header-accent); font-weight: 600; }
+.jobs-subnavigation a:focus-visible { outline: 2px solid var(--header-accent); outline-offset: -2px; }
+
 .jobs-index-navigation {
   top: 8px;
   width: fit-content;
@@ -40,6 +51,7 @@ a.router-link-exact-active { background: #244e3c; color: white; }
   backdrop-filter: blur(14px);
 }
 .jobs-index-navigation .jobs-navigation-inner {
+  width: auto;
   padding: 3px;
   gap: 2px;
 }
@@ -55,5 +67,7 @@ a.router-link-exact-active { background: #244e3c; color: white; }
 }
 .jobs-index-navigation a:hover { background: #ffffff85; color: #214ca6; }
 .jobs-index-navigation a.router-link-exact-active { background: #fffffff2; color: #1c50bc; box-shadow: 0 1px 5px #577a9b29; }
-.jobs-index-navigation a:focus-visible { outline: 2px solid #285fda; outline-offset: -2px; }
+@media (prefers-reduced-transparency: reduce) {
+  .jobs-subnavigation { background: #f1f7ff; }
+}
 </style>

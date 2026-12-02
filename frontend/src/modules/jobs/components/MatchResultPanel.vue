@@ -37,16 +37,19 @@ const result = computed(() => props.view.state === 'ready' ? props.view.result :
 </template>
 
 <style scoped>
-.match-panel { margin-top: 24px; border: 1px solid #dce7e3; padding: 24px; border-radius: 14px; background: #fff; }
+.match-panel:not(.jobs-glass-card) { margin-top: 24px; border: 1px solid #dce7e3; padding: 24px; border-radius: 14px; background: #fff; }
 h2 { margin: 0 0 18px; font-size: 21px; }
 .metrics { display: flex; flex-wrap: wrap; gap: 20px 48px; }
-.metrics span { display: block; color: #536963; font-size: 14px; }
-.metrics strong { display: block; margin-top: 8px; color: #235a48; font-size: 32px; }
+.metrics span { display: block; color: var(--detail-muted, #536963); font-size: 14px; }
+.metrics strong { display: block; margin-top: 8px; color: var(--detail-accent, #235a48); font-size: 32px; font-variant-numeric: tabular-nums; }
 .metrics small { font-size: 15px; font-weight: 400; }
-.explanation { color: #536963; line-height: 1.7; margin: 20px 0; }
+.explanation { color: var(--detail-muted, #536963); line-height: 1.7; margin: 20px 0; }
 .stale { background: #fff2d8; color: #6f4d00; padding: 12px; border-radius: 8px; }
-.basis { margin-top: 20px; color: #536963; overflow-wrap: anywhere; }
-summary { cursor: pointer; } dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; }
-dd { margin: 0; } summary:focus-visible { outline: 3px solid #397e6f; outline-offset: 3px; }
-@media (max-width: 600px) { .match-panel { padding: 16px; } dl { display: block; } dd { margin: 4px 0 12px; } }
+.jobs-glass-card > p[role="alert"]:not(.stale) { color: #923f36; }
+.basis { margin-top: 20px; color: var(--detail-muted, #536963); overflow-wrap: anywhere; }
+summary { cursor: pointer; }
+dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; }
+dd { margin: 0; }
+summary:focus-visible { outline: 3px solid var(--detail-accent, #397e6f); outline-offset: 3px; }
+@media (max-width: 600px) { .match-panel:not(.jobs-glass-card) { padding: 16px; } dl { display: block; } dd { margin: 4px 0 12px; } }
 </style>

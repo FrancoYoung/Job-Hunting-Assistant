@@ -14,7 +14,17 @@ async function render(role: CurrentUser['role'] | null, path = '/jobs?keyword=vu
   account.session = { status: ref<SessionStatus>(role ? 'AUTHENTICATED' : 'GUEST'), user: ref(role ? { userId: 'test', username: 'fictional_user', role } : null),
     busy: ref(null), isAuthenticated: ref(Boolean(role)), initialize: vi.fn() }
   const component = { template: '<div>页面内容</div>' }
-  const router = createRouter({ history: createMemoryHistory(), routes: ['/', '/account', '/profile', '/jobs', '/jobs/jd', '/jobs/recruitment', '/resumes', '/resumes/editor', '/resumes/versions', '/ai-tools', '/admin/users', '/admin/jobs', '/admin/deletion-jobs'].map(path => ({ path, name: path === '/account' ? 'AccountPage' : path, component: path === '/' ? { render: () => null } : component })) })
+  const paths = [
+    ['/', 'HomePage'], ['/account', 'AccountPage'], ['/profile', 'ProfilePage'],
+    ['/jobs', 'JobsPage'], ['/jobs/positions/:id', 'JobDetailPage'], ['/jobs/jd', 'JdAnalysisPage'], ['/jobs/recruitment', 'RecruitmentPage'],
+    ['/resumes', 'ResumeListPage'], ['/resumes/editor', 'ResumeEditorPage'], ['/resumes/versions', 'ResumeVersionsPage'],
+    ['/ai-tools', 'AiToolsPage'], ['/ai-tools/photo', 'PhotoPage'], ['/ai-tools/translate', 'TranslationPage'],
+    ['/admin/users', 'UserAdminPage'], ['/admin/jobs', 'JobAdminPage'], ['/admin/deletion-jobs', 'DeletionJobsPage'],
+  ]
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: paths.map(([path, name]) => ({ path, name, component })),
+  })
   await router.push(path); await router.isReady()
   return renderToString(createSSRApp(App).use(router))
 }
@@ -29,20 +39,25 @@ describe('product navigation', () => {
     const html = await render('STUDENT')
     expect(html).toContain('fictional_user，账号设置'); expect(html).not.toContain('管理中心'); expect(html).not.toContain('登录 / 注册')
   })
-  it('uses the glass account settings layout after sign-in and the entry layout for guests', async () => {
-    expect(await render('STUDENT', '/account')).toContain('glass-shell')
-    expect(await render('ADMIN', '/account')).toContain('glass-shell')
-    expect(await render(null, '/account')).not.toContain('glass-shell')
+  it('uses the dedicated account shell only for an authenticated account page', async () => {
+    const accountPage = await render('STUDENT', '/account')
+    expect(accountPage).toContain('account-shell')
+    expect(accountPage).not.toContain('glass-shell')
+    expect(await render('ADMIN', '/account')).toContain('account-shell')
+    expect(await render(null, '/account')).not.toContain('account-shell')
+    expect(await render('STUDENT', '/profile')).not.toContain('account-shell')
   })
   it('places one jobs subnavigation between the header and main content for all public jobs pages', async () => {
     for (const role of [null, 'STUDENT'] as const) {
-      for (const [path, label] of [['/jobs', '职位'], ['/jobs/jd', '粘贴 JD 分析'], ['/jobs/recruitment', '公司']]) {
+      for (const [path, label] of [['/jobs', '职位'], ['/jobs/positions/sample', '职位'], ['/jobs/jd', '粘贴 JD 分析'], ['/jobs/recruitment', '公司']]) {
         const html = await render(role, path)
         const nav = html.match(/<nav[^>]*aria-label="岗位模块导航"[\s\S]*?<\/nav>/)?.[0] ?? ''
+        expect(html).toContain('glass-shell')
         expect(html.match(/aria-label="岗位模块导航"/g)).toHaveLength(1)
         expect(html.indexOf(nav)).toBeGreaterThan(html.indexOf('</header>'))
         expect(html.indexOf(nav)).toBeLessThan(html.indexOf('<main'))
         expect(nav).toContain('jobs-subnavigation')
+        expect(nav.match(/aria-current="page"/g)).toHaveLength(1)
         expect(nav).toMatch(new RegExp(`aria-current="page"[^>]*>${label}</a>`))
         expect(nav).not.toContain('管理岗位数据')
       }
@@ -75,16 +90,29 @@ describe('product navigation', () => {
       expect(navigation).not.toContain('AI 定向优化')
     }
   })
-  it('lets the independent AI workspace own navigation while preserving normal product navigation elsewhere', async () => {
-    const targeted = await render('STUDENT', '/ai-tools?workspace=resume')
-    expect(targeted).not.toContain('aria-label="简历导航"')
-    const primary = targeted.match(/<nav[^>]*aria-label="求职功能"[\s\S]*?<\/nav>/)?.[0] ?? ''
-    expect(primary).toBe('')
-    expect(targeted).toContain('ai-workspace-main')
-    const standalone = await render('STUDENT', '/ai-tools')
-    expect(standalone).not.toContain('aria-label="简历导航"')
-    expect(standalone).toContain('ai-workspace-main')
-    expect(await render('STUDENT', '/profile')).toContain('aria-label="求职功能"')
+  it.each([
+    ['/', '首页'], ['/profile', '我的经历'], ['/jobs', '找岗位'], ['/jobs/jd', '找岗位'],
+    ['/resumes', '我的简历'], ['/resumes/editor?id=demo', '我的简历'],
+    ['/ai-tools', 'AI 工具'], ['/ai-tools/photo', 'AI 工具'], ['/ai-tools/translate', 'AI 工具'],
+    ['/account', null],
+  ] as const)('renders the shared header and the correct current item on %s', async (path, current) => {
+    const html = await render('STUDENT', path)
+    const header = html.match(/<header\b[^>]*>[\s\S]*?<\/header>/)?.[0] ?? ''
+    const navigation = header.match(/<nav[^>]*aria-label="求职功能"[\s\S]*?<\/nav>/)?.[0] ?? ''
+    expect(html.match(/aria-label="求职功能"/g)).toHaveLength(1)
+    expect(header).toContain('fictional_user，账号设置')
+    expect([...navigation.matchAll(/<a\b[^>]*>([^<]+)<\/a>/g)].map(match => match[1])).toEqual([
+      '首页', '我的经历', '找岗位', '我的简历', 'AI 工具',
+    ])
+    expect(navigation.match(/aria-current="page"/g) ?? []).toHaveLength(current ? 1 : 0)
+    if (current) expect(navigation).toMatch(new RegExp(`aria-current="page"[^>]*>${current}</a>`))
+  })
+  it('retains the AI workspace layout when entering directly or from a résumé', async () => {
+    for (const path of ['/ai-tools', '/ai-tools?workspace=resume']) {
+      const html = await render('STUDENT', path)
+      expect(html).toContain('ai-workspace-main')
+      expect(html).not.toContain('aria-label="简历导航"')
+    }
     expect(await render(null, '/resumes')).not.toContain('aria-label="简历导航"')
   })
 })

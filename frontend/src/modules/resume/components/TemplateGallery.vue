@@ -35,7 +35,20 @@ const previews = Object.fromEntries(templates.map(item => [item.id, templatePrev
   </div>
 </template>
 <style scoped>
-.templates{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.template{min-width:0;text-align:left;border:1px solid #d9e2dc;border-radius:10px;padding:12px;background:#fff;cursor:pointer;color:#293e33}.template:hover{border-color:#648671}.template.active{border-color:#2c6b4f;box-shadow:0 0 0 1px #2c6b4f;background:#f6faf7}.template:disabled{opacity:.6;cursor:default}.miniature{display:block;width:78px;height:100px;margin:0 auto 13px;padding:12px 10px;box-sizing:border-box;background:white;box-shadow:0 2px 7px #183b2420;border:1px solid #e1e6e2}.miniature i{display:block;height:3px;background:#cdd9d1;margin:4px 0}.miniature .head{width:40%;height:5px;background:#527963}.miniature .sub{width:70%;height:2px}.columns{display:flex;gap:5px}.columns>span{flex:1}.miniature .heading{background:#809c8c;width:65%;margin-top:8px}.campus .head{margin-left:auto;margin-right:auto}.campus .sub{width:100%;background:#527963}.technical{border-left:4px solid #527963}.technical .heading{background:#527963}.business{border-top:7px solid #527963}.sidebar{background:linear-gradient(90deg,#e9efeb 34%,white 34%)}.sidebar .columns>span:first-child{flex:2}.english .head{background:#28352c;width:65%;height:3px}.english i{height:2px}.template-name{display:flex;justify-content:space-between;align-items:center;gap:4px;font-size:13px;font-weight:600}.template-name>span{font-size:10px;color:#61806b;font-weight:400}small{display:block;margin-top:6px;font-size:11px;line-height:1.6;color:#728075}@media(max-width:480px){.templates{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.templates { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
+.template {
+  min-width: 0; padding: 12px 10px; text-align: left; border: 1px solid #c6d8e9; border-radius: 10px;
+  background: #ffffffad; color: var(--studio-ink); font: inherit; cursor: pointer;
+}
+.template:hover:enabled { border-color: #92b2d5; background: #ffffffdc; }
+.template.active { border-color: var(--studio-accent); background: #edf4ffdc; box-shadow: inset 0 0 0 1px var(--studio-accent); }
+.template:focus-visible { outline: 2px solid var(--studio-accent); outline-offset: 2px; }
+.template:disabled { opacity: .65; cursor: default; }
+.miniature{display:block;width:78px;height:100px;margin:0 auto 13px;padding:12px 10px;box-sizing:border-box;background:white;box-shadow:0 2px 7px #183b2420;border:1px solid #e1e6e2}.miniature i{display:block;height:3px;background:#cdd9d1;margin:4px 0}.miniature .head{width:40%;height:5px;background:#527963}.miniature .sub{width:70%;height:2px}.columns{display:flex;gap:5px}.columns>span{flex:1}.miniature .heading{background:#809c8c;width:65%;margin-top:8px}.campus .head{margin-left:auto;margin-right:auto}.campus .sub{width:100%;background:#527963}.technical{border-left:4px solid #527963}.technical .heading{background:#527963}.business{border-top:7px solid #527963}.sidebar{background:linear-gradient(90deg,#e9efeb 34%,white 34%)}.sidebar .columns>span:first-child{flex:2}.english .head{background:#28352c;width:65%;height:3px}.english i{height:2px}
+.template-name { display: block; font-size: 13px; line-height: 1.5; font-weight: 650; }
+.template-name > span { display: block; margin-top: 3px; color: var(--studio-muted); font-size: 11px; font-weight: 450; }
+.template.active .template-name > span { color: var(--studio-accent); font-weight: 650; }
+.template small { display: block; margin-top: 5px; color: var(--studio-muted); font-size: 12px; line-height: 1.55; }
 </style>
 <style scoped>
 .catalog-categories { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
@@ -81,6 +94,5 @@ const previews = Object.fromEntries(templates.map(item => [item.id, templatePrev
 .catalog-tag { padding: 3px 7px; border-radius: 6px; background: #edf4fc; color: #355577; }
 </style>
 <style scoped>
-.template-name{display:block;white-space:nowrap}.template-name>span{display:block;line-height:1.7;margin-top:3px}
 .miniature{position:relative}.mini-photo{position:absolute;right:6px;top:7px;width:15px;height:21px;border:1px dashed #9db7a5;background:#f0f6f1;color:#5b7a65;display:grid;place-items:center;font-size:6px}
 </style>

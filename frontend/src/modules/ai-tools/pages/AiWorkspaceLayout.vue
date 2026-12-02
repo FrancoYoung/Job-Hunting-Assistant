@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { RouterLink, RouterView, useRoute } from 'vue-router'
-import { AccountAvatar, useAccountSession, useJobJourney } from '@/modules/account'
+import { useAccountSession, useJobJourney } from '@/modules/account'
 import { provideWorkspace } from '../composables/useWorkspace'
 import { groupConversations, conversationStateLabel } from '../model/workspace'
 import '@/styles/hero-scenery.css'
@@ -56,26 +56,14 @@ onUnmounted(() => window.removeEventListener('resize', resize))
   <section class="ai-studio" aria-label="AI 工具工作区" @keydown.esc="mobileOpen = false">
     <div class="hero-scenery studio-scenery" aria-hidden="true"></div>
     <header class="studio-toolbar" :inert="mobileOpen || undefined">
-      <div class="studio-brand-area">
-        <button ref="sidebarToggle" class="mobile-menu" type="button" aria-label="展开简历与会话侧栏"
-          :aria-expanded="mobileOpen" aria-controls="ai-history" @click="mobileOpen = true">☰</button>
-        <RouterLink to="/" class="studio-brand" aria-label="见机 JobHunting 首页">
-          <img src="@/shared/assets/jianji-logo.svg" width="126" height="42" alt="见机 JobHunting">
-        </RouterLink>
-      </div>
+      <button ref="sidebarToggle" class="mobile-menu" type="button" aria-label="展开简历与会话侧栏"
+        :aria-expanded="mobileOpen" aria-controls="ai-history" @click="mobileOpen = true">☰</button>
       <nav aria-label="AI 工具栏" class="studio-tools">
         <RouterLink v-for="tool in toolLinks" :key="tool.path" :to="{ path: tool.path, query: navigationQuery }"
           exact-active-class="tool-active">{{ tool.name }}</RouterLink>
       </nav>
-      <div class="toolbar-account">
-        <RouterLink v-if="activeResume" :to="{ path: '/resumes/editor', query: { id: activeResume.id } }"
-          class="return-resume" :title="activeResume.name">返回这份简历 <span aria-hidden="true">↗</span></RouterLink>
-        <RouterLink v-else to="/resumes" class="return-resume">我的简历 <span aria-hidden="true">↗</span></RouterLink>
-        <RouterLink v-if="account.user.value" to="/account" class="account-link"
-          :aria-label="account.user.value.username + '，账号设置'" :title="account.user.value.username + ' · 账号设置'">
-          <AccountAvatar :username="account.user.value.username" />
-        </RouterLink>
-      </div>
+      <RouterLink v-if="activeResume" :to="{ path: '/resumes/editor', query: { id: activeResume.id } }"
+        class="return-resume" :title="activeResume.name">返回这份简历 <span aria-hidden="true">↗</span></RouterLink>
     </header>
 
     <div class="workspace-body">
@@ -133,11 +121,6 @@ onUnmounted(() => window.removeEventListener('resize', resize))
             <p v-if="workspace.connectionMessage.value" role="status">{{ workspace.connectionMessage.value }}</p>
             <small v-else-if="workspace.info.value?.configured === false">AI 服务尚未配置</small>
           </div>
-          <nav class="workspace-return" aria-label="求职功能">
-            <RouterLink to="/profile">我的经历</RouterLink>
-            <RouterLink to="/jobs">找岗位</RouterLink>
-            <RouterLink v-if="activeResume" to="/resumes">简历库</RouterLink>
-          </nav>
         </footer>
       </aside>
       <div class="studio-main" :inert="mobileOpen || undefined">

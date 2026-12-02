@@ -1,8 +1,11 @@
 <script setup lang="ts">
+import '../jobsWorkspace.css'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAccountSession } from '@/modules/account'
 import * as api from '../api/business'
+import CompanyLogo from '../components/CompanyLogo.vue'
+import { getCompanyProfile } from '../model/companyCatalog'
 import JobsAvailabilityNotice from '../components/JobsAvailabilityNotice.vue'
 import TargetSavedNotice from '../components/TargetSavedNotice.vue'
 import MatchResultPanel from '../components/MatchResultPanel.vue'
@@ -18,6 +21,16 @@ const active = computed(() => item.value?.value.status === 'ACTIVE')
 const source = computed(() => sourceLink(item.value?.value.sourceUrl ?? ''))
 const core = computed(() => item.value?.value.requirements.filter(r => r.group === 'CORE') ?? [])
 const bonus = computed(() => item.value?.value.requirements.filter(r => r.group === 'BONUS') ?? [])
+const facts = computed(() => {
+  if (!item.value) return []
+  const { conditions, sourceEvidence } = item.value.value
+  return [
+    { label: '工作地点', value: conditions.city },
+    { label: '学历要求', value: conditions.education },
+    { label: '年级要求', value: conditions.grade },
+    { label: '招聘类型', value: sourceEvidence?.employmentType },
+  ].filter(fact => fact.value)
+})
 let serial = 0
 async function load() {
   const ticket = ++serial; loading.value = true; error.value = ''; actionError.value = ''; busy.value = false; item.value = null; snapshotId.value = ''; matchView.value = { state: 'idle' }
@@ -54,18 +67,152 @@ onMounted(() => { window.scrollTo({ top: 0, behavior: 'auto' }) })
 onBeforeUnmount(() => { serial++ })
 </script>
 <template>
-  <section class="position-detail"><RouterLink class="back-link" :to="back">{{ back.startsWith('/jobs/recruitment') ? '返回公司详情' : '返回职位列表' }}</RouterLink>
-    <div v-if="loading" class="detail-panel" role="status">正在读取职位详情…</div>
-    <div v-else-if="error" class="detail-panel detail-error" role="alert"><h1>暂时无法查看该职位</h1><p>{{ error }}</p><button type="button" @click="load">重试</button></div>
-    <template v-else-if="item"><header class="detail-panel position-heading"><div><p class="company-name">{{ item.value.company || '公司未说明' }}</p><h1>{{ item.value.title }}</h1><div class="detail-tags"><span v-if="item.value.conditions.city">{{ item.value.conditions.city }}</span><span v-if="item.value.conditions.education">{{ item.value.conditions.education }}</span><span v-if="item.value.conditions.grade">{{ item.value.conditions.grade }}</span><span v-if="item.value.sourceEvidence?.employmentType">{{ item.value.sourceEvidence.employmentType }}</span></div><p class="update-date">更新于 {{ postingDate(item.updatedAt) }}</p></div><span class="position-state">{{ active ? '招聘中' : item.value.status === 'RECHECK' ? '待复核' : '已过期' }}</span></header>
-      <p v-if="!active" class="inactive-notice" role="status">该职位已过期或需要复核，请到来源页面核对当前招聘状态。</p>
-      <div class="detail-grid"><div class="detail-content"><section class="detail-panel"><h2>岗位职责</h2><p class="preserve-text">{{ item.value.responsibilities || '来源未提供单独的职责说明，请结合岗位描述核对。' }}</p><h2>任职要求</h2><ul v-if="core.length"><li v-for="r in core" :key="r.id">{{ r.label }}</li></ul><p v-else>来源未提供结构化的核心要求。</p><template v-if="bonus.length"><h2>加分项</h2><ul><li v-for="r in bonus" :key="r.id">{{ r.label }}</li></ul></template><template v-if="item.value.rawJd"><h2>岗位描述</h2><p class="preserve-text">{{ item.value.rawJd }}</p></template></section>
-        <section class="detail-panel source-panel"><h2>招聘来源</h2><p>{{ item.value.source || '管理员维护' }}</p><template v-if="item.value.sourceEvidence"><p>最近核验：{{ postingDate(item.value.sourceEvidence.retrievedAt) }}</p><p v-if="item.value.sourceEvidence.publishedDate">来源标注日期：{{ item.value.sourceEvidence.publishedDate }}</p></template><p>招聘截止：{{ item.value.validUntil ? deadlineDate(item.value.validUntil) : '来源未披露，请以官方信息为准' }}</p><a v-if="source" :href="source" target="_blank" rel="noopener noreferrer">查看原始招聘信息</a><p class="source-caution">本站内容为整理摘要，完整要求与投递状态请到官方来源核对。</p></section>
-        <MatchResultPanel v-if="matchView.state !== 'idle'" :view="matchView" @supplement="router.push('/profile')" />
-      </div><aside class="detail-sidebar"><section class="detail-panel"><h2>岗位 AI 服务</h2><JobsAvailabilityNotice :signed-in="signedIn" :checking="checking" :message="matchingMessage" :error="availabilityError" :storage="capabilities?.storage" @refresh="refreshAvailability" /><div class="detail-actions"><button type="button" class="primary-action" :disabled="busy || !canMatch || !active" :title="matchingMessage" @click="action('match')">分析经历匹配</button><button type="button" :disabled="busy || !signedIn" @click="action('latest')">查看最近分析</button><button type="button" :disabled="busy || !signedIn || !active" @click="action('select')">保存为岗位目标</button></div><p v-if="busy" role="status">正在处理…</p><p v-if="actionError" class="detail-error" role="alert">{{ actionError }}</p><p class="action-help">保存目标后，可带入简历工作台或 AI 优化工具。</p><TargetSavedNotice :id="snapshotId" :title="item.value.title" /></section></aside></div>
-    </template>
-  </section>
+  <div class="jobs-workspace position-detail">
+    <div class="jobs-workspace-frame detail-frame">
+      <RouterLink class="back-link" :to="back">
+        <span aria-hidden="true">←</span>{{ back.startsWith('/jobs/recruitment') ? '返回公司详情' : '返回职位列表' }}
+      </RouterLink>
+      <div v-if="loading" class="jobs-glass-card detail-panel state-panel" role="status">正在读取职位详情…</div>
+      <section v-else-if="error" class="jobs-glass-card detail-panel state-panel" role="alert">
+        <h1>暂时无法查看该职位</h1><p class="detail-error">{{ error }}</p>
+        <button type="button" class="action-button" @click="load">重试</button>
+      </section>
+
+      <template v-else-if="item">
+        <header class="jobs-glass-card detail-panel position-heading">
+          <div class="heading-row">
+            <CompanyLogo v-if="item.value.company" :name="item.value.company" :brand="getCompanyProfile(item.value.company)?.logo" aria-hidden="true" />
+            <div class="position-title">
+              <p class="company-name">{{ item.value.company || '公司未说明' }}</p>
+              <h1>{{ item.value.title }}</h1>
+            </div>
+            <div class="posting-status">
+              <span class="position-state" :class="{ inactive: !active }">
+                {{ active ? '招聘中' : item.value.status === 'RECHECK' ? '待复核' : '已过期' }}
+              </span>
+              <p class="update-date">更新于 {{ postingDate(item.updatedAt) }}</p>
+            </div>
+          </div>
+          <dl v-if="facts.length" class="position-facts">
+            <div v-for="fact in facts" :key="fact.label"><dt>{{ fact.label }}</dt><dd>{{ fact.value }}</dd></div>
+          </dl>
+        </header>
+        <p v-if="!active" class="inactive-notice" role="status">该职位已过期或需要复核，请到来源页面核对当前招聘状态。</p>
+
+        <div class="detail-grid">
+          <div class="detail-content">
+            <article class="jobs-glass-card detail-panel description-panel">
+              <section>
+                <h2>岗位职责</h2>
+                <p class="preserve-text">{{ item.value.responsibilities || '来源未提供单独的职责说明，请结合岗位描述核对。' }}</p>
+              </section>
+              <section>
+                <h2>任职要求</h2>
+                <ul v-if="core.length"><li v-for="r in core" :key="r.id">{{ r.label }}</li></ul>
+                <p v-else>来源未提供结构化的核心要求。</p>
+              </section>
+              <section v-if="bonus.length">
+                <h2>加分项</h2>
+                <ul><li v-for="r in bonus" :key="r.id">{{ r.label }}</li></ul>
+              </section>
+              <section v-if="item.value.rawJd">
+                <h2>岗位描述</h2><p class="preserve-text">{{ item.value.rawJd }}</p>
+              </section>
+            </article>
+            <section class="jobs-glass-card detail-panel source-panel">
+              <div class="section-heading">
+                <h2>招聘来源</h2>
+                <a v-if="source" :href="source" target="_blank" rel="noopener noreferrer">查看原始招聘信息 <span aria-hidden="true">↗</span></a>
+              </div>
+              <dl class="source-facts">
+                <div><dt>信息来源</dt><dd>{{ item.value.source || '管理员维护' }}</dd></div>
+                <template v-if="item.value.sourceEvidence">
+                  <div><dt>最近核验</dt><dd>{{ postingDate(item.value.sourceEvidence.retrievedAt) }}</dd></div>
+                  <div v-if="item.value.sourceEvidence.publishedDate"><dt>来源标注日期</dt><dd>{{ item.value.sourceEvidence.publishedDate }}</dd></div>
+                </template>
+                <div><dt>招聘截止</dt><dd>{{ item.value.validUntil ? deadlineDate(item.value.validUntil) : '来源未披露，请以官方信息为准' }}</dd></div>
+              </dl>
+              <p class="source-caution">本站内容为整理摘要，完整要求与投递状态请到官方来源核对。</p>
+            </section>
+            <MatchResultPanel v-if="matchView.state !== 'idle'" class="jobs-glass-card detail-panel" :view="matchView" @supplement="router.push('/profile')" />
+          </div>
+
+          <aside class="detail-sidebar" aria-labelledby="detail-service-title">
+            <section class="jobs-glass-card detail-panel service-panel">
+              <h2 id="detail-service-title"><span class="service-icon" aria-hidden="true">✧</span>岗位 AI 服务</h2>
+              <JobsAvailabilityNotice :signed-in="signedIn" :checking="checking" :message="matchingMessage" :error="availabilityError"
+                :storage="capabilities?.storage" @refresh="refreshAvailability" />
+              <div class="detail-actions">
+                <button type="button" class="action-button primary-action" :disabled="busy || !canMatch || !active" :title="matchingMessage" @click="action('match')">分析经历匹配</button>
+                <button type="button" class="action-button" :disabled="busy || !signedIn" @click="action('latest')">查看最近分析</button>
+                <button type="button" class="action-button save-action" :disabled="busy || !signedIn || !active" @click="action('select')">保存为岗位目标</button>
+              </div>
+              <p v-if="busy" role="status">正在处理…</p>
+              <p v-if="actionError" class="detail-error" role="alert">{{ actionError }}</p>
+              <p class="action-help">保存目标后，可带入简历工作台或 AI 优化工具。</p>
+              <TargetSavedNotice :id="snapshotId" :title="item.value.title" />
+            </section>
+          </aside>
+        </div>
+      </template>
+    </div>
+  </div>
 </template>
+
 <style scoped>
-.position-detail{color:#30473a}.back-link{display:inline-block;color:#3f7b59;font-size:14px;margin:0 0 22px;text-decoration:none}.detail-panel{padding:28px;background:#fff;border-radius:12px;margin-bottom:20px;overflow-wrap:anywhere}.position-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:22px}.company-name{font-size:16px;color:#627368;margin:0 0 8px}.position-heading h1{font-size:28px;line-height:1.5;margin:0 0 16px}.detail-tags{display:flex;gap:10px;flex-wrap:wrap}.detail-tags span{font-size:13px;background:#f1f6f3;padding:5px 10px;color:#627368;border-radius:5px}.position-state{white-space:nowrap;color:#26875d;font-size:13px;background:#edf7f1;padding:7px 12px;border-radius:5px}.update-date{font-size:12px;color:#627368;margin:16px 0 0}.detail-grid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:22px}.detail-content{min-width:0}.detail-panel h2{font-size:18px;margin:26px 0 14px}.detail-panel h2:first-child{margin-top:0}.detail-panel p,.detail-panel li{font-size:14px;line-height:1.95}.preserve-text{white-space:pre-wrap}.detail-panel ul{padding-left:22px}.detail-panel li{margin-bottom:10px}.detail-sidebar{position:sticky;top:78px;align-self:start;min-width:0}.detail-sidebar .detail-panel{padding:22px}.detail-actions{display:grid;gap:10px;margin-top:16px}.position-detail button{font:inherit;font-size:14px;padding:10px 15px;border:1px solid #bed3c6;border-radius:7px;background:#fff;color:#36684c;cursor:pointer}.detail-actions .primary-action{background:#256b4c;color:#fff;border-color:#256b4c}.position-detail button:disabled{opacity:.5;cursor:default}.detail-error{color:#a33333}.inactive-notice{padding:14px 18px;background:#fff7e9;border-radius:8px;color:#8e6a28;font-size:14px}.source-panel p{margin:8px 0;color:#627368}.source-panel a{display:inline-block;margin:12px 0;color:#297951}.source-panel .source-caution,.action-help{font-size:12px;color:#627368;line-height:1.8}@media(max-width:900px){.detail-grid{grid-template-columns:1fr}.detail-sidebar{position:static}}@media(max-width:520px){.detail-panel{padding:20px}.position-heading{flex-direction:column;gap:16px}.position-heading h1{font-size:23px}}
+.detail-frame { padding: 17px 0 48px; }
+.back-link { display: inline-flex; align-items: center; gap: 8px; margin-bottom: 14px; padding: 4px 0; font-size: 14px; }
+.back-link, .section-heading a { color: var(--detail-accent); text-decoration: none; }
+.back-link:hover, .section-heading a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.detail-panel { padding: 24px 28px; }
+.position-heading { background: linear-gradient(110deg, #ffffffbf, #f0f8ffa8 60%, #e4f0ff80); }
+.heading-row { display: flex; align-items: center; gap: 17px; }
+.position-title { min-width: 0; flex: 1; }
+.company-name, .update-date { margin: 0; color: var(--detail-muted); font-size: 14px; }
+.position-title h1 { margin: 2px 0 0; font-size: clamp(27px, 2.25vw, 35px); line-height: 1.28; letter-spacing: -.035em; }
+.heading-row :deep(.company-logo) { border-color: #c7d9eb; border-radius: 13px; background: #ffffffb8; }
+.heading-row :deep(.brand-mark) { background: #e4effc; color: #325882; }
+.heading-row :deep(.brand-mark-tme) { background: #f2f7ff; color: #255dbd; font-style: italic; }
+.posting-status { align-self: flex-start; display: grid; justify-items: end; gap: 7px; }
+.position-state { display: inline-flex; align-items: center; gap: 7px; border-radius: 14px; padding: 3px 11px; border: 1px solid #c1d6ed; background: #eaf3ffb8; color: #27558b; font-size: 13px; font-weight: 600; }
+.position-state::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.position-state.inactive, .inactive-notice { background: #fff3de; color: #775019; border-color: #e8d2ac; }
+.update-date { font-size: 12px; font-variant-numeric: tabular-nums; }
+.position-facts { display: flex; flex-wrap: wrap; gap: 16px 0; margin: 20px 0 0; padding-top: 15px; border-top: 1px solid var(--detail-line); }
+.position-facts > div { max-width: 100%; padding-inline: 26px; border-left: 1px solid var(--detail-line); }
+.position-facts > div:first-child { padding-left: 0; border: 0; }
+.position-facts dt, .source-facts dt { color: var(--detail-muted); font-size: 12px; }
+.position-facts dd { margin: 3px 0 0; font-size: 14px; line-height: 1.6; font-weight: 550; }
+.inactive-notice { padding: 12px 18px; border: 1px solid #e8d2ac; border-radius: 10px; font-size: 14px; }
+
+.detail-grid { display: grid; grid-template-columns: minmax(0, 2.15fr) minmax(300px, 1fr); gap: 18px; align-items: start; margin-top: 16px; }
+.detail-content { display: grid; min-width: 0; gap: 16px; }
+.detail-panel h2 { margin: 0; font-size: 20px; line-height: 1.45; letter-spacing: -.025em; }
+.description-panel section + section { margin-top: 19px; padding-top: 19px; border-top: 1px solid var(--detail-line); }
+.description-panel p, .description-panel ul { margin: 10px 0 0; font-size: 15px; line-height: 1.85; color: #304861; }
+.description-panel ul { padding-left: 1.35em; }
+.description-panel li + li { margin-top: 4px; }
+.description-panel li::marker { color: #6185b5; }
+.preserve-text { white-space: pre-wrap; }
+.section-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.section-heading a { font-size: 14px; }
+.source-facts { display: grid; gap: 8px; margin: 16px 0 0; font-size: 14px; }
+.source-facts > div { display: grid; grid-template-columns: 6em 1fr; align-items: baseline; gap: 12px; }
+.source-facts dd { margin: 0; }
+.source-caution, .action-help { margin: 15px 0 0; color: var(--detail-muted); font-size: 13px; line-height: 1.7; }
+.detail-sidebar { min-width: 0; position: sticky; top: 60px; }
+.service-panel { padding: 22px; }
+.service-panel h2 { display: flex; align-items: center; gap: 10px; }
+.service-icon { display: grid; place-items: center; width: 30px; height: 30px; color: var(--detail-accent); background: #f5faffbe; border: 1px solid #fff; border-radius: 9px; font: 25px/1 Georgia, serif; }
+.detail-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+.action-button { padding: 8px 10px; border: 1px solid #aec6e2; border-radius: 9px; color: #345473; background: #ffffffa8; font: 550 14px/1.45 var(--jh-sans); }
+.primary-action { grid-column: 1 / -1; padding-block: 10px; color: white; border-color: #396bce; background: linear-gradient(#3979ed, #2255be); }
+.save-action { color: var(--detail-accent); }
+.action-button:hover:not(:disabled) { filter: brightness(.96); }
+.action-button:disabled { opacity: 1; border-color: #c9d7e6; background: #e2ebf69c; color: #5d7086; cursor: default; }
+.detail-error { color: #963d32; }
+.state-panel h1 { margin: 0; font-size: 22px; }
+@media (prefers-reduced-transparency: reduce) {
+  .position-heading { background: var(--detail-glass); }
+}
 </style>
