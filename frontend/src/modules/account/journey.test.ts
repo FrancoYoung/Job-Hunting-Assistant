@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { createJourneyStore, journeyProgress, readJourney } from './journey'
+import { journeyProfileEditLink } from './journeyProfileLink'
 
 function fixture() {
   const values = new Map<string, string>()
   const store = createJourneyStore(() => ({ getItem: key => values.get(key) ?? null, setItem: (key, value) => { values.set(key, value) } }))
   return { store, values }
 }
-const ready = { profileLoaded: true, usableFacts: 2, targetId: 'target-a', loadedTargetId: 'target-a', resumeId: 'resume-a',
+const ready = { completeness: { complete: true, missing: [] }, targetId: 'target-a', loadedTargetId: 'target-a', resumeId: 'resume-a',
   versionId: 'version-a', resumeTargetId: 'target-a', sections: 2, exported: null }
 describe('guided application journey', () => {
   it('isolates each account, preserves progress on reload, and keeps no content or credentials', () => {
@@ -41,10 +42,19 @@ describe('guided application journey', () => {
     expect(journeyProgress({ ...ready, exported, resumeTargetId: 'target-b' })).toEqual([true, true, false, false])
     expect(journeyProgress({ ...ready, exported, loadedTargetId: '' })).toEqual([true, false, false, false])
   })
-  it('does not complete based on clicked steps, local facts or empty resume shells', () => {
-    expect(journeyProgress({ ...ready, profileLoaded: false, sections: 0 })).toEqual([false, true, false, false])
-    expect(journeyProgress({ ...ready, usableFacts: 0 })).toEqual([false, true, true, false])
+  it('keeps the first step pending until the saved profile passes its required-field check', () => {
+    expect(journeyProgress({ ...ready, completeness: null, sections: 0 })).toEqual([false, true, false, false])
+    const missing = [{ field: 'contact' as const, message: '填写并确认至少一种联系方式' }]
+    expect(journeyProgress({ ...ready, completeness: { complete: false, missing } })).toEqual([false, true, true, false])
+    expect(journeyProgress({ ...ready, completeness: { complete: true, missing } })[0]).toBe(false)
     expect(journeyProgress(ready)).toEqual([true, true, true, false])
+  })
+  it('returns to the available profile editor with the goal still selected when completing a missing field', () => {
+    expect(journeyProfileEditLink('preferences', 'job-a')).toEqual({ path: '/profile/preferences', query: { targetId: 'job-a' } })
+    for (const field of ['basics', 'contact', 'education', 'experience'] as const) {
+      expect(journeyProfileEditLink(field, 'job-a')).toEqual({ path: '/profile', query: { targetId: 'job-a' } })
+    }
+    expect(journeyProfileEditLink('contact')).toEqual({ path: '/profile' })
   })
   it('a new saved version clears export completion; loading old AI history cannot undo a current export', () => {
     const { store } = fixture(); store.bindOwner('alice'); store.start(); store.target('target-a'); store.resume('resume-a', 'v1')

@@ -1,22 +1,34 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { RouterLink, useRouter, type RouteLocationRaw } from 'vue-router'
-import { loadProfile, usableExperience } from '@/modules/profile'
-import { getTargetDetails, type JobTargetDetails } from '@/modules/jobs'
-import { getResume, listResumes, type ResumeSummary, type ResumeView } from '@/modules/resume'
-import { loadCopilotAvailability, loadCopilotReview, type CopilotConversation } from '@/modules/ai-tools'
+import { usableExperience } from '@/modules/profile'
+import { useJourneyResources } from '../useJourneyResources'
+import { journeyProfileEditLink } from '../journeyProfileLink'
 import { useAccountSession } from '../session'
 import { journeyProgress, journeySteps, useJobJourney, type JourneyStep } from '../journey'
 
 const account = useAccountSession(), journey = useJobJourney(), router = useRouter(), state = journey.state
-const busy = ref(false), factsLoaded = ref(false), facts = ref(0), resumes = ref<ResumeSummary[]>([])
-const target = ref<JobTargetDetails | null>(null), resume = ref<ResumeView | null>(null)
-const conversation = ref<CopilotConversation | null>(null), aiConfigured = ref<boolean | null>(null)
-const errors = ref<string[]>([]), selectedResume = ref('')
-const stepNavigation = ref<HTMLElement | null>(null), stepPanel = ref<HTMLElement | null>(null)
-let generation = 0
+watch([account.status, () => account.user.value?.userId], () => {
+  journey.bindOwner(account.isAuthenticated.value ? account.user.value?.userId ?? null : null)
+}, { immediate: true, flush: 'sync' })
+const resources = useJourneyResources(account, state)
+const { profile, completeness, target: targetRead, resume: resumeRead, conversation: chatRead, resumes: listRead, availability } = resources
+const target = computed(() => targetRead.data)
+const resume = computed(() => resumeRead.data)
+const conversation = computed(() => chatRead.data)
+const resumes = computed(() => listRead.data ?? [])
+const aiConfigured = computed(() => availability.data?.configured)
+const factsSummary = computed(() => {
+  if (!account.isAuthenticated.value) return '登录后读取'
+  if (profile.state === 'ready' && profile.data) return `${profile.data.experiences.filter(usableExperience).length} 条可用经历`
+  return profile.state === 'error' ? '暂时无法读取' : '正在读取…'
+})
+const selectedResume = ref('')
+watch(() => resume.value?.id, id => { selectedResume.value = id ?? '' })
+const stepNavigation = ref<HTMLElement | null>(null)
+const stepPanel = ref<HTMLElement | null>(null)
 const version = computed(() => resume.value?.versions.find(value => value.id === resume.value?.currentVersionId))
-const done = computed(() => journeyProgress({ profileLoaded: factsLoaded.value, usableFacts: facts.value,
+const done = computed(() => journeyProgress({ completeness: completeness.state === 'ready' ? completeness.data : null,
   targetId: state.value.targetId, loadedTargetId: target.value?.target.targetId ?? '', resumeId: resume.value?.id ?? '',
   versionId: version.value?.id ?? '', resumeTargetId: version.value?.snapshot.targetId ?? '',
   sections: version.value?.snapshot.sections.length ?? 0, exported: state.value.exported }))
@@ -27,36 +39,6 @@ const conversationMatches = computed(() => !!conversation.value && conversation.
   conversation.value.base.versionId === version.value?.id && conversation.value.base.targetId === state.value.targetId)
 const reviewReady = computed(() => conversationMatches.value && conversation.value?.state === 'ENDED' && conversation.value.result?.status === 'READY')
 
-async function refresh() {
-  const ticket = ++generation, identity = account.epoch.value, refs = { ...state.value }
-  errors.value = []; factsLoaded.value = false; facts.value = 0; resumes.value = []; target.value = null; resume.value = null
-  conversation.value = null; aiConfigured.value = null
-  if (!account.isAuthenticated.value) { busy.value = false; return }
-  busy.value = true
-  const results = await Promise.allSettled([loadProfile(), listResumes(), loadCopilotAvailability(),
-    refs.targetId ? getTargetDetails(refs.targetId) : Promise.resolve(null),
-    refs.resumeId ? getResume(refs.resumeId) : Promise.resolve(null),
-    refs.conversationId ? loadCopilotReview(refs.conversationId) : Promise.resolve(null)] as const)
-  if (ticket !== generation || identity !== account.epoch.value) return
-  const [profileResult, listResult, aiResult, targetResult, resumeResult, conversationResult] = results
-  if (profileResult.status === 'fulfilled') { facts.value = profileResult.value.experiences.filter(usableExperience).length; factsLoaded.value = true }
-  else errors.value.push('账号经历读取失败，请刷新重试。')
-  if (listResult.status === 'fulfilled') resumes.value = listResult.value
-  else errors.value.push('简历列表读取失败，请刷新重试。')
-  if (aiResult.status === 'fulfilled') aiConfigured.value = aiResult.value.configured
-  else errors.value.push('AI 服务状态暂时无法读取，仍可手动编辑简历。')
-  if (targetResult.status === 'fulfilled') target.value = targetResult.value
-  else errors.value.push('上次选择的岗位目标无法读取，请重新选择。')
-  if (resumeResult.status === 'fulfilled') resume.value = resumeResult.value
-  else errors.value.push('上次选择的简历无法读取，请从已有简历重新选择。')
-  if (conversationResult.status === 'fulfilled') conversation.value = conversationResult.value
-  else errors.value.push('上次的 AI 对话无法读取，可在 AI 工具中查看历史记录。')
-  selectedResume.value = resume.value?.id ?? ''; busy.value = false
-}
-watch([account.status, () => account.user.value?.userId], () => journey.bindOwner(account.isAuthenticated.value ? account.user.value?.userId ?? null : null), { immediate: true })
-watch([account.epoch, account.status, () => state.value.targetId, () => state.value.resumeId, () => state.value.versionId,
-  () => state.value.conversationId], refresh, { immediate: true })
-onBeforeUnmount(() => { generation += 1 })
 function selectStep(step: JourneyStep) {
   journey.step(step)
   void nextTick(() => { stepPanel.value?.focus({ preventScroll: true }); stepNavigation.value?.scrollIntoView({ block: 'start', behavior: 'smooth' }) })
@@ -68,30 +50,48 @@ function createResume() { go(3, { path: '/resumes', query: { new: '1', ...jobQue
 function editResume(review = false) { go(state.value.step === 4 ? 4 : 3, editor(review)) }
 function optimize() { go(4, { path: '/ai-tools', query: { resumeId: resume.value?.id, versionId: version.value?.id, ...jobQuery(), ...(conversationMatches.value ? { conversationId: state.value.conversationId } : {}) } }) }
 function chooseResume() { const chosen = resumes.value.find(value => value.id === selectedResume.value); if (chosen) { journey.start(3); journey.resume(chosen.id, chosen.currentVersionId) } }
-function restart() { if (window.confirm('重新开始一轮向导？账号中的经历、岗位和简历都会保留。')) { journey.reset(); void refresh() } }
+function restart() { if (window.confirm('重新开始一轮向导？账号中的经历、岗位和简历都会保留。')) { journey.reset(); selectedResume.value = '' } }
 </script>
 
 <template>
-  <section class="job-guide" aria-labelledby="guide-title" :aria-busy="busy">
-    <header class="guide-heading"><div><p class="eyebrow">求职向导</p><h1 id="guide-title">从经历到简历，四步完成</h1><p class="lead">先整理真实经历，再为目标岗位准备一份能直接投递的简历。</p></div><button class="quiet" :disabled="busy || !account.isAuthenticated.value" @click="refresh">{{ busy ? '检查进度中…' : '刷新进度' }}</button></header>
+  <section class="job-guide" aria-labelledby="guide-title">
+    <header class="guide-heading"><div><p class="eyebrow">求职向导</p><h1 id="guide-title">从经历到简历，四步完成</h1><p class="lead">先整理真实经历，再为目标岗位准备一份能直接投递的简历。</p></div><button v-if="account.isAuthenticated.value" class="quiet" @click="resources.refreshAll">刷新全部进度</button></header>
     <nav ref="stepNavigation" class="guide-progress" aria-label="求职四步进度">
       <button v-for="step in journeySteps" :key="step.id" :class="{ current: state.step === step.id, complete: done[step.id - 1] }" :aria-current="state.step === step.id ? 'step' : undefined" @click="selectStep(step.id)"><span class="step-number">{{ step.id }}</span><span class="step-text"><strong>{{ step.title }}</strong><small>{{ done[step.id - 1] ? '已完成 · 可返回查看' : step.detail }}</small></span></button>
     </nav>
     <div v-if="!account.isAuthenticated.value" class="guide-notice"><div><strong>先看看岗位，再决定是否登录</strong><span>岗位可以直接浏览；登录后才能保存经历、简历和求职进度。</span></div><div class="guide-notice-actions"><RouterLink class="secondary-link" to="/jobs">浏览岗位</RouterLink><RouterLink class="primary-link" :to="{ path: '/account', query: { redirect: '/' } }">登录 / 注册</RouterLink></div></div>
-    <div v-if="errors.length || journey.storageError.value" class="guide-warning" role="status"><p v-for="message in errors" :key="message">{{ message }}</p><p v-if="journey.storageError.value">{{ journey.storageError.value }}</p></div>
+    <p v-if="journey.storageError.value" class="guide-warning" role="status">{{ journey.storageError.value }}</p>
     <div class="guide-layout">
       <article ref="stepPanel" class="step-panel" tabindex="-1" :aria-label="`第 ${state.step} 步：${active.title}`">
         <div class="panel-kicker"><span>第 {{ state.step }} 步 / 共 4 步</span><span v-if="done[state.step - 1]" class="done-label">本步已完成</span><span v-else>按自己的节奏，随时回来继续</span></div>
         <template v-if="state.step === 1">
           <h2>先把做过的事，变成简历素材</h2><p class="step-description">不必一开始就写得漂亮。先记录项目、实习或校园经历，再核对事实，后面可以反复用于不同简历。</p>
-          <div class="step-status"><strong>{{ factsLoaded ? `账号中有 ${facts} 条可用经历` : account.isAuthenticated.value ? busy ? '正在读取账号经历' : '账号经历读取失败' : '从一段真实经历开始' }}</strong><p>本步完成条件：至少一条已确认的经历，并已保存到账号。本机尚未保存的修改不计入进度。</p></div>
+          <div v-if="account.isAuthenticated.value" class="step-status" aria-live="polite">
+            <strong v-if="done[0]">已完成必填项自检</strong>
+            <template v-else-if="completeness.state === 'ready' && completeness.data?.missing.length">
+              <strong>还有 {{ completeness.data.missing.length }} 项资料待补齐</strong>
+              <ul class="missing-fields">
+                <li v-for="item in completeness.data.missing" :key="item.field">
+                  <RouterLink :to="journeyProfileEditLink(item.field, state.targetId)" @click="journey.start(1)">{{ item.message }} →</RouterLink>
+                </li>
+              </ul>
+              <p>求职偏好可直接填写，其他资料在经历库的“资料准备度”中逐项核对。</p>
+            </template>
+            <p v-else-if="completeness.state === 'error'" role="alert">必填项自检暂时无法读取。<button class="inline-action" @click="completeness.retry()">重试自检</button></p>
+            <p v-else>{{ completeness.state === 'loading' ? '正在核对已保存的必填项…' : '尚未确认资料完整度。' }}</p>
+          </div>
           <div class="entry-options"><button class="entry-option" @click="go(1, { path: '/profile/import', query: jobQuery() })"><span>已经有简历</span><strong>导入已有简历 <b>↗</b></strong><small>上传或粘贴内容，提取后逐项核对。</small></button><button class="entry-option" @click="go(1, { path: '/profile', query: jobQuery() })"><span>还没有简历</span><strong>从一段经历开始 <b>→</b></strong><small>课程项目、社团活动也值得记录。</small></button></div>
           <div class="step-tip"><strong>下一步会用到什么？</strong><p>已确认的原始经历将作为简历和 AI 优化的事实依据，避免生成没有做过的内容。</p></div>
-          <footer><span>已有素材可以直接检查并接着往下走。</span><button class="primary" @click="done[0] ? selectStep(2) : go(1, '/profile')">{{ done[0] ? '继续选择目标岗位 →' : '前往整理经历 →' }}</button></footer>
+          <footer><span>核对并保存必填资料后，可继续选岗。</span><button class="primary" @click="done[0] ? selectStep(2) : go(1, '/profile')">{{ done[0] ? '继续选择目标岗位 →' : '前往整理经历 →' }}</button></footer>
         </template>
         <template v-else-if="state.step === 2">
           <h2>这份简历，准备投向哪里？</h2><p class="step-description">选择一个具体机会，把岗位要求保存为目标。之后写简历和使用 AI 时，都围绕同一份要求展开。</p>
-          <div v-if="target" class="step-status"><span class="done-label">已保存岗位目标</span><h3>{{ target.target.title }}</h3><p>{{ target.company || '由已核对的岗位描述建立' }} · {{ target.target.coreRequirements.length }} 项核心要求</p></div><div v-else class="step-status"><strong>还没有选择本轮目标</strong><p>进入下面任一入口，核对要求后点击“保存岗位目标”，再返回向导。</p></div>
+          <div v-if="targetRead.state === 'loading'" class="step-status" role="status">正在读取已选岗位…</div>
+          <div v-else-if="targetRead.state === 'error'" class="step-status" role="alert">
+            <strong>{{ targetRead.unavailable ? '原岗位已失效或当前账号无法访问，请重新选择。' : '暂时无法读取已选岗位。你的选择已保留。' }}</strong>
+            <button class="inline-action" @click="targetRead.retry()">重试岗位</button>
+          </div>
+          <div v-else-if="target" class="step-status"><span class="done-label">已保存岗位目标</span><h3>{{ target.target.title }}</h3><p>{{ target.company || '由已核对的岗位描述建立' }} · {{ target.target.coreRequirements.length }} 项核心要求</p></div><div v-else class="step-status"><strong>还没有选择本轮目标</strong><p>进入下面任一入口，核对要求后点击“保存岗位目标”，再返回向导。</p></div>
           <div class="job-entries"><button @click="go(2, '/jobs')"><strong>浏览招聘职位 →</strong><small>从现有招聘信息中挑选机会</small></button><button @click="go(2, '/jobs/recruitment')"><strong>先看看公司 →</strong><small>按公司查看其招聘信息</small></button><button @click="go(2, '/jobs/jd')"><strong>粘贴岗位 JD →</strong><small>已有招聘描述，核对后保存目标</small></button></div>
           <div class="step-tip"><strong>一个目标，对应一份有重点的简历</strong><p>之后更换目标也没关系。向导会提示你重新检查简历，原有简历版本仍会保留。</p></div>
           <footer><span>保存目标后，再核对简历是否面向本次申请。</span><button class="primary" :disabled="!done[1]" @click="selectStep(3)">继续生成简历 →</button></footer>
@@ -99,20 +99,26 @@ function restart() { if (window.confirm('重新开始一轮向导？账号中的
         <template v-else-if="state.step === 3">
           <h2>为这个目标，组织一份简历</h2><p class="step-description">先挑选喜欢的模板，进入工作台后添加真实经历、调整顺序和排版，再填写名称保存。</p>
           <div v-if="resume" class="step-status"><strong>{{ resume.name }}</strong><p>{{ done[2] ? '已保存内容，且已关联本轮岗位目标。' : mismatched ? '这份简历尚未保存本轮目标。进入工作台确认目标并保存后，本步才会完成。' : '进入工作台添加经历、关联岗位目标并保存。' }}</p><button class="inline-action" @click="editResume()">继续编辑这份简历 →</button></div>
-          <div class="resume-options"><button class="create-option" @click="createResume"><strong>选择模板，创建简历 →</strong><span>空白草稿在首次添加内容并确认名称后才保存。</span></button><div class="existing-option"><label for="guide-resume">或接着使用已有简历</label><div><select id="guide-resume" v-model="selectedResume" :disabled="!resumes.length"><option value="">{{ resumes.length ? '选择一份已保存的简历' : '暂无已保存的简历' }}</option><option v-for="item in resumes" :key="item.id" :value="item.id">{{ item.name }}</option></select><button class="quiet" :disabled="!selectedResume" @click="chooseResume">使用</button></div></div></div>
-          <div v-if="!done[0] || !done[1]" class="step-tip"><strong>还差一点准备</strong><p v-if="!done[0]">先到经历库确认并保存素材，工作台才能补入真实经历。</p><p v-if="!done[1]">本轮还没有可读取的岗位目标。可以先做简历，之后返回第 2 步补选。</p></div>
+          <div class="resume-options"><button class="create-option" @click="createResume"><strong>选择模板，创建简历 →</strong><span>空白草稿在首次添加内容并确认名称后才保存。</span></button><div class="existing-option"><label for="guide-resume">或接着使用已有简历</label>
+            <p v-if="listRead.state === 'error'" role="alert">暂时无法读取简历列表。<button class="inline-action" @click="listRead.retry()">重试列表</button></p><div><select id="guide-resume" v-model="selectedResume" :disabled="!resumes.length"><option value="">{{ listRead.state === 'loading' ? '正在读取简历…' : listRead.state === 'error' ? '列表暂不可用' : resumes.length ? '选择一份已保存的简历' : '暂无已保存的简历' }}</option><option v-for="item in resumes" :key="item.id" :value="item.id">{{ item.name }}</option></select><button class="quiet" :disabled="!selectedResume" @click="chooseResume">使用</button></div></div></div>
+          <div v-if="!done[0] || !done[1]" class="step-tip"><strong>还差一点准备</strong><p v-if="!done[0]">回到第一步查看必填项的自检结果。</p><p v-if="!done[1]">本轮还没有可读取的岗位目标。可以先做简历，之后返回第 2 步补选。</p></div>
           <footer><span>以已保存、包含经历且关联本轮目标的简历为准。</span><button class="primary" :disabled="!done[2]" @click="selectStep(4)">继续优化与导出 →</button></footer>
         </template>
         <template v-else>
           <h2>{{ done[3] ? '这份简历，已经准备好带走了' : '让重点更清楚，再由你确认' }}</h2><p class="step-description">AI 可以结合岗位要求与你对话，整理修改建议。每一项都由你核对事实、决定是否采纳，最后回到工作台导出。</p>
           <div v-if="done[3]" class="step-status"><span class="done-label">本轮已完成 PDF 导出</span><h3>{{ resume?.name }}</h3><p>记录对应当前保存版本。以后修改内容或更换目标，需要重新检查并导出。</p></div>
           <div v-else-if="!done[2]" class="step-status"><strong>先准备一份面向本轮目标的简历</strong><p>请在第 3 步添加经历、关联目标并保存，再继续优化与导出。</p><button class="inline-action" @click="selectStep(3)">返回生成简历 →</button></div>
-          <template v-else><div class="step-status"><strong>{{ aiConfigured ? 'AI 定向优化可用' : aiConfigured === false ? 'AI 服务尚未配置' : '暂时无法确认 AI 服务状态' }}</strong><p>{{ aiConfigured ? '进入后选择当前简历与目标，确认使用 AI，再开始对话。结束后审核修改候选。' : '你仍可在工作台手动调整、检查 PDF 并下载，完成这一轮准备。' }}</p><button v-if="aiConfigured" class="primary" @click="optimize">{{ conversationMatches ? '继续本轮 AI 优化 →' : '开始 AI 定向优化 →' }}</button></div><div v-if="conversation" class="conversation-note"><strong>{{ !conversationMatches ? '原对话基于旧版本，请基于当前简历重新优化' : conversation.adoption?.status === 'ADOPTED' ? '这轮建议已有采纳记录' : reviewReady ? '修改候选已生成，等待你审核' : '已有本轮对话记录' }}</strong><p>对话和建议不会自动覆盖简历。结束对话后，可回到工作台逐项审核。</p><button v-if="reviewReady" class="inline-action" @click="editResume(true)">前往工作台审核候选 →</button></div></template>
+          <template v-else><div class="step-status">
+            <p v-if="availability.state === 'error'" role="alert">AI 服务状态读取失败。<button class="inline-action" @click="availability.retry()">重试 AI 状态</button></p>
+            <p v-else-if="availability.state === 'loading'" role="status">正在查询 AI 服务状态…</p>
+            <strong v-else>{{ aiConfigured ? 'AI 定向优化可用' : aiConfigured === false ? 'AI 服务尚未配置' : '暂时无法确认 AI 服务状态' }}</strong><p>{{ aiConfigured ? '进入后选择当前简历与目标，确认使用 AI，再开始对话。结束后审核修改候选。' : '你仍可在工作台手动调整、检查 PDF 并下载，完成这一轮准备。' }}</p><button v-if="aiConfigured" class="primary" @click="optimize">{{ conversationMatches ? '继续本轮 AI 优化 →' : '开始 AI 定向优化 →' }}</button></div><p v-if="chatRead.state === 'loading'" role="status">正在读取已有对话…</p>
+            <p v-if="chatRead.state === 'error'" role="alert">{{ chatRead.unavailable ? '原对话已失效或当前账号无法访问。' : '暂时无法读取已有对话。' }} <button class="inline-action" @click="chatRead.retry()">重试对话</button></p>
+            <div v-if="conversation" class="conversation-note"><strong>{{ !conversationMatches ? '原对话基于旧版本，请基于当前简历重新优化' : conversation.adoption?.status === 'ADOPTED' ? '这轮建议已有采纳记录' : reviewReady ? '修改候选已生成，等待你审核' : '已有本轮对话记录' }}</strong><p>对话和建议不会自动覆盖简历。结束对话后，可回到工作台逐项审核。</p><button v-if="reviewReady" class="inline-action" @click="editResume(true)">前往工作台审核候选 →</button></div></template>
           <div class="step-tip"><strong>完成标准：检查并下载 PDF</strong><p>只开启对话、生成建议或采纳修改都不会直接完成本步。在工作台确认保存，再点击“下载 PDF”。</p></div>
           <footer><span>是否使用 AI，由你决定。</span><button class="primary" :disabled="!done[2]" @click="editResume()">{{ done[3] ? '查看已完成的简历 →' : '前往工作台导出 PDF →' }}</button></footer>
         </template>
       </article>
-      <aside class="guide-summary" aria-label="本轮求职准备摘要"><div class="summary-heading"><span>本轮准备</span><strong>{{ completed }}<small> / 4 步</small></strong><progress :value="completed" max="4" aria-label="已完成步骤" /><p>{{ completed === 4 ? '四步已完成，可以开始准备下一次申请。' : `当前：${active.title}` }}</p></div><dl><div><dt>真实经历</dt><dd>{{ factsLoaded ? `${facts} 条可用于简历` : account.isAuthenticated.value ? busy ? '读取中…' : '读取失败' : '登录后读取账号资料' }}</dd></div><div><dt>目标岗位</dt><dd>{{ target?.target.title || (state.targetId ? '目标待重新读取' : '尚未选择') }}</dd><small v-if="target?.company">{{ target.company }}</small></div><div><dt>当前简历</dt><dd>{{ resume?.name || (state.resumeId ? '简历待重新读取' : '尚未选择') }}</dd><small v-if="resume">{{ mismatched ? '待关联本轮目标' : done[2] ? '已保存，可继续优化' : '待补充内容或目标' }}</small></div></dl><p class="local-note">向导在当前浏览器按账号记住步骤和引用；经历、岗位与简历以账号保存的内容为准。</p><button v-if="state.targetId || state.resumeId" class="inline-action restart" @click="restart">开始另一轮准备</button></aside>
+      <aside class="guide-summary" aria-label="本轮求职准备摘要"><div class="summary-heading"><span>本轮准备</span><strong>{{ completed }}<small> / 4 步</small></strong><progress :value="completed" max="4" aria-label="已完成步骤" /><p>{{ completed === 4 ? '四步已完成，可以开始准备下一次申请。' : `当前：${active.title}` }}</p></div><dl><div><dt>真实经历</dt><dd>{{ factsSummary }}</dd><button v-if="profile.state === 'error'" class="inline-action" @click="profile.retry()">重试经历数量</button></div><div><dt>目标岗位</dt><dd>{{ target?.target.title || (state.targetId ? '目标待重新读取' : '尚未选择') }}</dd><small v-if="target?.company">{{ target.company }}</small></div><div><dt>当前简历</dt><dd>{{ resume?.name || (resumeRead.unavailable ? '原简历已失效或当前账号无法访问' : state.resumeId ? '简历待重新读取' : '尚未选择') }}</dd><button v-if="resumeRead.state === 'error'" class="inline-action" @click="resumeRead.retry()">重试当前简历</button><small v-if="resume">{{ mismatched ? '待关联本轮目标' : done[2] ? '已保存，可继续优化' : '待补充内容或目标' }}</small></div></dl><p class="local-note">向导在当前浏览器按账号记住步骤和引用；经历、岗位与简历以账号保存的内容为准。</p><button v-if="state.targetId || state.resumeId" class="inline-action restart" @click="restart">开始另一轮准备</button></aside>
     </div><p class="guide-bottom">四个步骤都可以返回调整。熟悉流程后，也可以直接使用顶部的业务入口。</p>
   </section>
 </template>
@@ -122,6 +128,8 @@ function restart() { if (window.confirm('重新开始一轮向导？账号中的
 </style>
 
 <style scoped>
+.missing-fields { display: grid; gap: 8px; padding-left: 20px; }
+.missing-fields a { color: #246543; }
 .guide-notice { align-items: center; }
 .guide-notice > div:first-child { display: grid; gap: 3px; }
 .guide-notice strong { color: #2b5f43; font-size: 14px; }

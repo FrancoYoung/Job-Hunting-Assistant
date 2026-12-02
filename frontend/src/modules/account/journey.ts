@@ -1,4 +1,5 @@
 import { readonly, ref } from 'vue'
+import type { MissingField } from '@/modules/profile'
 
 export type JourneyStep = 1 | 2 | 3 | 4
 export const journeySteps = [
@@ -77,9 +78,9 @@ export function createJourneyStore(storage: () => JourneyStorage | null) {
 const journey = createJourneyStore(() => typeof window === 'undefined' ? null : window.localStorage)
 export const useJobJourney = () => journey
 
-export function journeyProgress(input: { profileLoaded: boolean; usableFacts: number; targetId: string; loadedTargetId: string;
+export function journeyProgress(input: { completeness: { complete: boolean; missing: readonly MissingField[] } | null; targetId: string; loadedTargetId: string;
   resumeId: string; versionId: string; resumeTargetId: string; sections: number; exported: JourneyState['exported'] }) {
-  const profile = input.profileLoaded && input.usableFacts > 0
+  const profile = input.completeness?.complete === true && input.completeness.missing.length === 0
   const target = !!input.targetId && input.targetId === input.loadedTargetId
   const resume = target && !!input.resumeId && !!input.versionId && input.sections > 0 && input.resumeTargetId === input.targetId
   const exported = resume && input.exported?.resumeId === input.resumeId && input.exported.versionId === input.versionId && input.exported.targetId === input.targetId
