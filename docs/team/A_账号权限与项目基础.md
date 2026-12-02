@@ -257,6 +257,8 @@
 | `frontend/src/modules/account/avatar.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/avatar.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/components/AccountAvatar.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/account/components/AccountProfileSections.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/account/components/AccountWorkspace.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/components/AppNavigation.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/components/AvatarSettings.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/components/DeletionJobPanel.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
@@ -292,6 +294,8 @@
 | `frontend/src/modules/account/routes.ts` | 本模块路由，可独立增加页面 |
 | `frontend/src/modules/account/session.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/session.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/account/useAccountProfileOverview.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/account/useAccountProfileOverview.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/validation.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/validation.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/workflowLabels.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |

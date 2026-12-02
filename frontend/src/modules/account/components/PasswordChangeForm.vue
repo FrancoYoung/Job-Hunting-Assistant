@@ -39,14 +39,13 @@ async function submit() {
 </script>
 
 <template>
-  <section class="password-settings" aria-labelledby="password-settings-title">
+  <section class="password-settings account-glass-panel" aria-labelledby="password-settings-title">
     <header class="password-heading">
-      <span class="lock-tile" aria-hidden="true"><i></i></span>
       <h2 id="password-settings-title">修改密码</h2>
     </header>
     <form ref="form" novalidate :aria-busy="session.busy.value === 'PASSWORD'" @submit.prevent="submit">
       <div class="password-fields">
-        <div class="full-width">
+        <div>
           <label for="settings-current-password">当前密码</label>
           <input id="settings-current-password" v-model="currentPassword" type="password" autocomplete="current-password"
             required :disabled="Boolean(session.busy.value)" :aria-invalid="Boolean(errors.currentPassword)"
@@ -83,34 +82,45 @@ async function submit() {
 <style scoped>
 .password-settings {
   min-width: 0;
-  padding: clamp(21px, 2vw, 30px);
-  border: 1px solid #ffffffed;
-  border-radius: 21px;
-  background: linear-gradient(118deg, #ffffffd9, #f3f9ffcc);
-  box-shadow: inset 0 1px 1px #fff, 0 6px 24px #547fba16;
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
-  color: #152e49;
+  padding: 26px 30px;
+  color: #182f49;
 }
-.password-heading { display: flex; gap: 12px; align-items: center; margin-bottom: 22px; }
-.password-heading h2 { margin: 0; font-size: 23px; line-height: 1.3; letter-spacing: -.04em; }
-.lock-tile { display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid #bdd7fb; border-radius: 11px; background: linear-gradient(145deg, #f9fdff, #deedff); color: #3570cf; }
-.lock-tile i { position: relative; width: 15px; height: 11px; margin-top: 5px; border: 1.6px solid currentColor; border-radius: 3px; }
-.lock-tile i::before { position: absolute; left: 2px; right: 2px; bottom: 100%; height: 7px; border: 1.6px solid currentColor; border-bottom: 0; border-radius: 6px 6px 0 0; content: ''; }
-.lock-tile i::after { position: absolute; left: 50%; top: 2px; width: 2px; height: 4px; background: currentColor; border-radius: 2px; transform: translateX(-50%); content: ''; }
-.password-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 20px; }
-.full-width { grid-column: 1 / -1; }
-label { display: block; margin: 0 0 7px; font-size: 14px; line-height: 1.5; font-weight: 600; }
-input { width: 100%; height: 40px; padding: 7px 12px; border: 1px solid #c4d7ea; border-radius: 9px; background: #ffffffcf; color: #19364f; font: inherit; }
-input:focus-visible { outline: 2px solid #5986d9; outline-offset: 1px; }
-input[aria-invalid="true"] { border-color: #b45850; }
-.field-hint, .field-error { margin: 6px 0 0; font-size: 12px; line-height: 1.5; }
-.field-hint, .password-submit p { color: #4a627b; }
-.field-error, .request-error { color: #963c35; }
-.request-error { margin: 14px 0 0; padding: 10px 12px; border-radius: 9px; background: #fff1ef; font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
-.password-submit { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-top: 18px; border-top: 1px solid #d6e4f1; padding-top: 16px; }
-.password-submit p { margin: 0; font-size: 13px; line-height: 1.6; }
-.password-submit button { min-height: 40px; padding: 8px 15px; border: 1px solid #457cf8; border-radius: 10px; color: white; background: linear-gradient(#337aff, #1d53dc); box-shadow: inset 0 1px 1px #ffffff66, 0 2px 6px #4779c91f; font: 600 14px/1.5 var(--jh-sans); }
-.password-submit button:hover:not(:disabled) { background: #1e52cf; }
-.password-submit button:focus-visible { outline: 2px solid #3974d7; outline-offset: 3px; }
+.password-heading { margin-bottom: 23px; padding-bottom: 16px; border-bottom: 1px solid #a9c2db88; }
+.password-heading h2 { margin: 0; font: 650 19px/1.4 var(--jh-sans); }
+.password-fields { display: grid; gap: 19px; max-width: 570px; }
+.password-fields > div { display: grid; grid-template-columns: 94px minmax(0, 1fr); align-items: baseline; }
+label { padding-right: 10px; font-size: 14px; line-height: 1.5; font-weight: 550; }
+input {
+  min-width: 0;
+  width: 100%;
+  height: 40px;
+  padding: 7px 12px;
+  border: 1px solid #8fa6be;
+  border-radius: 7px;
+  background: #ffffffba;
+  box-shadow: inset 0 1px 2px #244a7010;
+  color: #172d41;
+  font: inherit;
+}
+input:focus-visible { border-color: #3163ad; outline: 2px solid #346dc2; outline-offset: 1px; background: #fbfdff; }
+input[aria-invalid="true"] { border-color: #ae463c; }
+.field-hint, .field-error { grid-column: 2; margin: 5px 0 0; font-size: 12px; line-height: 1.5; }
+.field-hint, .password-submit p { color: #465e75; }
+.field-error, .request-error { color: #9d382f; }
+.request-error { margin: 16px 0 0; padding: 10px 12px; border-radius: 5px; background: #fff1ee; font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
+.password-submit { display: grid; justify-items: start; gap: 12px; margin: 20px 0 0 94px; }
+.password-submit p { margin: 0; font-size: 13px; line-height: 1.65; }
+.password-submit button {
+  min-height: 39px;
+  padding: 8px 17px;
+  border: 1px solid #2151a7;
+  border-radius: 7px;
+  color: white;
+  background: linear-gradient(#336bc5, #2155ab);
+  box-shadow: inset 0 1px #ffffff38, 0 2px 5px #274d7c14;
+  font: 600 14px/1.5 var(--jh-sans);
+}
+.password-submit button:hover:not(:disabled) { background: #194d9d; }
+.password-submit button:focus-visible { outline: 2px solid #3974c2; outline-offset: 3px; }
+.password-submit button:disabled { opacity: .6; cursor: default; }
 </style>

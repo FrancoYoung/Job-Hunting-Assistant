@@ -9,8 +9,8 @@ const route = useRoute()
 const canShowPage = computed(() => canAccessRoute(route, session))
 const isResumeWorkspace = computed(() => /^\/resumes(?:\/|$)/.test(route.path))
 const isResumeLibrary = computed(() => route.path === '/resumes' && route.query.new !== '1')
-const usesGlassShell = computed(() => ['HomePage', 'ProfilePage', 'JobsPage', 'ResumeListPage'].includes(String(route.name))
-  || (route.name === 'AccountPage' && session.isAuthenticated.value))
+const usesGlassShell = computed(() => ['HomePage', 'ProfilePage', 'JobsPage', 'ResumeListPage'].includes(String(route.name)))
+const usesAccountShell = computed(() => route.name === 'AccountPage' && session.isAuthenticated.value)
 const usesPageFrame = computed(() => usesGlassShell.value || ['JourneyPage', 'AccountPage'].includes(String(route.name)) ||
   /^\/profile(?:\/|$)/.test(route.path))
 const isJobsWorkspace = computed(() => /^\/jobs(?:\/|$)/.test(route.path))
@@ -33,7 +33,7 @@ const links = [{ to: '/', title: '首页' },
 { to: '/ai-tools', title: 'AI 工具' }]
 </script>
 <template>
-  <div class="app-shell" :class="{ 'index-shell': usesPageFrame, 'glass-shell': usesGlassShell }">
+  <div class="app-shell" :class="{ 'index-shell': usesPageFrame, 'glass-shell': usesGlassShell, 'account-shell': usesAccountShell }">
     <header v-if="!isAiWorkspace" class="site-header"><div class="topbar">
       <RouterLink to="/" class="brand" aria-label="见机 JobHunting 首页"><img src="@/shared/assets/jianji-logo.svg" width="126" height="42" alt="见机 JobHunting"></RouterLink>
       <nav aria-label="求职功能" class="primary-navigation">
@@ -42,7 +42,7 @@ const links = [{ to: '/', title: '首页' },
         </RouterLink>
       </nav>
       <div class="identity-control" aria-live="polite">
-        <template v-if="isAuthenticated && user"><RouterLink to="/account" class="identity-name" :aria-label="`${user.username}，账号设置`" :title="`${user.username} · 账号设置`"><AccountAvatar :username="user.username" /></RouterLink></template>
+        <template v-if="isAuthenticated && user"><RouterLink to="/account" class="identity-name" :aria-label="`${user.username}，账号设置`" :title="`${user.username} · 账号设置`"><span>个人账户</span><AccountAvatar :username="user.username" /></RouterLink></template>
         <span v-else-if="status === 'LOADING'" class="badge">正在确认身份…</span>
         <template v-else-if="status === 'ERROR'"><span class="identity-warning">身份暂不可用</span><button type="button" @click="session.retry()">重试</button></template>
         <template v-else><span class="badge">{{ status === 'EXPIRED' ? '登录已过期' : status === 'DISABLED' ? '账号受限' : status === 'GUEST' ? '游客' : '未登录' }}</span><RouterLink :to="loginLocation">登录 / 注册</RouterLink><button v-if="status === 'GUEST'" type="button" :disabled="Boolean(busy)" @click="signOut">{{ busy === 'LOGOUT' ? '正在退出…' : '退出游客' }}</button></template>
@@ -112,4 +112,25 @@ const links = [{ to: '/', title: '首页' },
 .glass-shell .primary-navigation a.is-active::after { content: ''; position: absolute; bottom: -5px; height: 3px; border-radius: 3px; background: #3066f0; left: 22%; right: 22%; }
 .glass-shell .identity-control a { font-size: 14px; color: #154fde; }
 .glass-shell .identity-name[aria-current="page"] { box-shadow: 0 0 0 2px white, 0 0 0 4px #5687e6; }
+.app-shell {
+  --header-frame: min(1160px, calc(100% - 80px));
+  --header-accent: #2056be;
+  --glass-rim: #ffffffd9;
+  --glass-blur: blur(18px) saturate(1.18);
+}
+.account-shell {
+  --account-frame: var(--header-frame);
+  --account-accent: var(--header-accent);
+  --account-muted: #485f77;
+  --account-line: #7796b746;
+  --account-rim: var(--glass-rim);
+  --account-blur: var(--glass-blur);
+  min-width: 1000px;
+  background-color: #e6effa;
+  background-image:
+    radial-gradient(ellipse 105% 54rem at 98% -36rem, transparent 81%, #f4faff91 94%, #ffffffa8 96%, #bad2ed33 96.7%, transparent 100%),
+    radial-gradient(ellipse 60rem 36rem at 98% 8rem, #b5cef5 0%, transparent 86%),
+    radial-gradient(ellipse 46rem 30rem at -8% 33rem, #c2e1f2 0%, transparent 90%),
+    linear-gradient(125deg, #e4f0fb, #eef4fe 57%, #d7e7f7);
+}
 </style>

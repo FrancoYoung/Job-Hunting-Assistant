@@ -8,10 +8,8 @@ import { resolveAccountRedirect } from '../routeAccessPolicy'
 import { isWorkflowId } from '../workflowReferences'
 import { resumePendingContinuation } from '../continuation'
 import { readPendingContinuation, usePendingContinuation } from '../pendingContinuation'
-import PasswordChangeForm from '../components/PasswordChangeForm.vue'
-import AvatarSettings from '../components/AvatarSettings.vue'
+import AccountWorkspace from '../components/AccountWorkspace.vue'
 import JobMatchAnimation from '../components/JobMatchAnimation.vue'
-import '@/styles/hero-scenery.css'
 
 const session = useAccountSession()
 const { status, user, error, notice, busy, isAuthenticated, guestAvailable } = session
@@ -26,6 +24,7 @@ const fieldErrors = ref<CredentialErrors>({})
 const formError = ref('')
 const formNotice = ref('')
 const formElement = ref<HTMLFormElement | null>(null)
+const accountTitle = ref<HTMLHeadingElement | null>(null)
 const pendingContinuation = usePendingContinuation()
 const { pending } = pendingContinuation
 const resuming = ref(false)
@@ -54,6 +53,11 @@ function resetEntry(next: 'login' | 'register'): void {
 
 function switchMode(next: 'login' | 'register'): void {
   if (!busy.value) resetEntry(next)
+}
+
+function backToTop() {
+  accountTitle.value?.focus({ preventScroll: true })
+  window.scrollTo({ top: 0 })
 }
 
 async function focusFirstError(): Promise<void> {
@@ -160,22 +164,13 @@ onBeforeUnmount(() => { password.value = ''; confirmPassword.value = ''; clearIn
 
 <template>
   <section class="account-page" :class="{ 'settings-page': isAuthenticated }" aria-labelledby="account-title">
-    <header v-if="isAuthenticated" class="settings-cover">
-      <div class="hero-scenery" aria-hidden="true"></div>
-      <div class="settings-frame settings-intro">
-        <div class="settings-heading">
-          <h1 id="account-title">账号设置</h1>
-          <p>更换头像、修改密码，管理当前登录的账号。</p>
-        </div>
-        <AvatarSettings />
-      </div>
-    </header>
+    <h1 v-if="isAuthenticated" id="account-title" ref="accountTitle" tabindex="-1" class="account-page-title">个人账户</h1>
     <header v-else class="account-heading">
       <h1 id="account-title">{{ isRegister ? '注册账号' : '账号登录' }}<span aria-hidden="true">。</span></h1>
       <p class="muted">{{ isRegister ? '创建见机账号，保存你的经历和简历。' : '登录见机，继续整理经历、准备简历。' }}</p>
     </header>
 
-    <div :class="isAuthenticated ? 'settings-frame settings-body' : 'account-grid'">
+    <div :class="isAuthenticated ? 'settings-frame' : 'account-grid'">
       <div :class="{ 'module-card account-card': !isAuthenticated }" :aria-busy="Boolean(busy) || status === 'LOADING'">
         <div v-if="pending && status !== 'LOADING' && status !== 'ERROR'" class="pending-continuation" aria-labelledby="pending-heading">
           <h2 id="pending-heading">恢复上次的经历与岗位选择</h2>
@@ -204,25 +199,7 @@ onBeforeUnmount(() => { password.value = ''; confirmPassword.value = ''; clearIn
           <p v-if="notice" class="warning-message" role="status">{{ notice }}</p>
           <p v-if="formNotice" class="success-message" role="status">{{ formNotice }}</p>
 
-          <div class="settings-columns">
-            <PasswordChangeForm />
-            <div class="settings-secondary">
-              <section class="settings-panel session-panel" aria-labelledby="session-heading">
-                <header class="panel-heading">
-                  <h2 id="session-heading">当前会话</h2>
-                  <span class="session-status"><i aria-hidden="true"></i>已登录</span>
-                </header>
-                <p>退出后，可以在此浏览器登录其他账号。</p>
-                <button class="sign-out" type="button" :disabled="Boolean(busy)" @click="signOut">{{ busy === 'LOGOUT' ? '正在退出…' : '退出登录' }}</button>
-              </section>
-              <nav class="settings-panel settings-links" aria-labelledby="links-heading">
-                <h2 id="links-heading">求职工作区</h2>
-                <RouterLink to="/profile">继续填写经历 <span aria-hidden="true">→</span></RouterLink>
-                <RouterLink to="/jobs">查看岗位匹配 <span aria-hidden="true">→</span></RouterLink>
-                <RouterLink v-if="user.role === 'ADMIN'" to="/admin/users">用户管理 <span aria-hidden="true">→</span></RouterLink>
-              </nav>
-            </div>
-          </div>
+          <AccountWorkspace :key="user.userId" :user="user" :signing-out="busy === 'LOGOUT'" :busy="Boolean(busy)" @sign-out="signOut" />
         </template>
         <template v-else-if="showEntryForm">
           <p v-if="status === 'EXPIRED'" class="warning-message" role="alert">登录已过期，请重新登录。之前的操作需要由你重新确认。</p>
@@ -267,6 +244,15 @@ onBeforeUnmount(() => { password.value = ''; confirmPassword.value = ''; clearIn
         <p v-if="notice" class="warning-message" role="status">{{ notice }}</p>
       </div>
     </div>
+    <footer v-if="isAuthenticated" class="dossier-footer">
+      <div>
+        <RouterLink to="/" aria-label="见机 JobHunting 首页"><img src="@/shared/assets/jianji-logo.svg" width="90" height="31" alt="见机 JobHunting"></RouterLink>
+        <nav aria-label="个人账户页脚">
+          <RouterLink to="/journey">求职向导</RouterLink>
+          <button type="button" @click="backToTop">回到页首 <span aria-hidden="true">↑</span></button>
+        </nav>
+      </div>
+    </footer>
   </section>
 </template>
 
