@@ -150,6 +150,8 @@ A 的完整岗位选择/生成接续仍缺 C `TargetContinuationParticipant`，D
 | `backend/src/main/java/com/jobassistant/modules/profile/service/ProfileFileAccess.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/profile/service/ProfileOriginalTransferService.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/profile/service/ProfileService.java` | 已确认事实及档案快照，当前调用明确返回未实现错误 |
+| `backend/src/main/java/com/jobassistant/modules/profile/service/ResumeImportAi.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/profile/service/ResumeTextSections.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/profile/web/ProfileContinuationController.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/profile/web/ProfileController.java` | 个人经历库 HTTP 控制器，当前仅公开开发状态 |
 | `backend/src/main/java/com/jobassistant/modules/profile/web/ProfileErrorHandler.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
@@ -175,6 +177,7 @@ A 的完整岗位选择/生成接续仍缺 C `TargetContinuationParticipant`，D
 | `backend/src/test/java/com/jobassistant/modules/profile/ProfileTestAccounts.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/test/java/com/jobassistant/modules/profile/ProfileTransactionTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/test/java/com/jobassistant/modules/profile/ProfileWriteGuardTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/test/java/com/jobassistant/modules/profile/ResumeImportAiTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/test/java/com/jobassistant/modules/profile/TextImportTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `docs/modules/profile/README.md` | 本模块接口、示例及开发说明 |
 | `docs/modules/profile/acceptance.md` | 项目文档 |
@@ -194,6 +197,8 @@ A 的完整岗位选择/生成接续仍缺 C `TargetContinuationParticipant`，D
 | `frontend/src/modules/profile/components/DraftActions.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/profile/components/ExperienceEditor.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/profile/components/GuestSync.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/profile/components/ImportCandidateReview.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/profile/components/ImportCandidateReview.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/profile/components/ProfileDocumentPreview.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/profile/components/ProfileLayout.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/profile/components/ServerGuestDraft.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
@@ -209,11 +214,13 @@ A 的完整岗位选择/生成接续仍缺 C `TargetContinuationParticipant`，D
 | `frontend/src/modules/profile/domain/draft-safety.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/profile/domain/guest-storage.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/profile/domain/import-review.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/profile/domain/import-review.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/profile/domain/library.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/profile/domain/library.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/profile/domain/login-receipt.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/profile/domain/profile.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/profile/domain/profile.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/profile/domain/resume-sections.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/profile/domain/server-continuation.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/profile/domain/server-continuation.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/profile/domain/text-import.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |

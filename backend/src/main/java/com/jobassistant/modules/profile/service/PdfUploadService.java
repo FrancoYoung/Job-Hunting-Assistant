@@ -24,6 +24,9 @@ public class PdfUploadService {
             throw invalid("PDF_INVALID", "文件不是有效 PDF，请重新选择或手工填写。");
     }
     public PdfImportResult upload(String fileName, byte[] content) {
+        return upload(fileName, content, false);
+    }
+    public PdfImportResult upload(String fileName, byte[] content, boolean useAi) {
         validateBytes(content);
         var extractor = extractors.getIfAvailable();
         if (extractor == null) throw new ModuleNotReadyException("profile PDF extractor");
@@ -39,7 +42,7 @@ public class PdfUploadService {
             warnings.add("提取文字超过 30000 字，仅保留前 30000 字供核对，其余内容请手工补充。"); partial = true;
         }
         ImportPreview preview;
-        try { preview = parser.previewText(text); }
+        try { preview = parser.previewText(text, useAi); }
         catch (ProfileException error) {
             // Retain extracted text even when candidate parsing cannot produce a safe section.
             preview = new ImportPreview(ProfileDocument.empty().basics(), List.of(), List.of("文字已提取，但未能分段，请从原文手工补充。"));
@@ -48,8 +51,8 @@ public class PdfUploadService {
         var original = originals.store(fileName, content, extraction.pageCount());
         var entries = preview.experiences().stream().map(e -> new ProfileDocument.Experience(e.factId(), e.module(), e.customModule(),
             e.title(), e.organization(), e.startDate(), e.endDate(), e.originalText(), false, e.mastery(),
-            new ProfileDocument.Source(ProfileDocument.Origin.PDF_IMPORT, e.originalText(), original.importId()))).toList();
-        return new PdfImportResult(original, text, new ImportPreview(preview.basics(), entries, preview.warnings()), partial, warnings);
+            new ProfileDocument.Source(ProfileDocument.Origin.PDF_IMPORT, e.source().excerpt(), original.importId()))).toList();
+        return new PdfImportResult(original, text, new ImportPreview(preview.basics(), entries, preview.warnings(), preview.unassigned(), preview.method()), partial, warnings);
     }
     private static ProfileException invalid(String code, String message) { return new ProfileException(HttpStatus.BAD_REQUEST, code, message); }
 }

@@ -16,11 +16,11 @@ export const loadCompleteness = () => request<ProfileCheck>('/api/profile/comple
 export const savePreferences = (preferences: Preferences, expectedRevision: number) => request<ProfileDocument>('/api/profile/preferences', json('PUT', { preferences, expectedRevision }))
 export const previewMigration = (draft: ProfileDocument) => request<MigrationPreview>('/api/profile/migration/preview', json('POST', draft))
 export const confirmMigration = (data: MigrationRequest) => request<ProfileDocument>('/api/profile/migration/confirm', json('POST', data))
-export const previewTextImport = (text: string) => request<ImportPreview>('/api/profile/imports/text/preview', json('POST', { text }))
+export const previewTextImport = (text: string, useAi = false) => request<ImportPreview>('/api/profile/imports/text/preview', json('POST', { text, useAi }))
 export const loadConfirmedProfile = () => request<ConfirmedProfile>('/api/profile/confirmed')
 export const loadConfirmedProfileAt = (revision: number) => request<ConfirmedProfile>(`/api/profile/confirmed/${revision}`)
-export const uploadPdf = (file: File) => request<PdfImportResult>('/api/profile/imports/pdf', {
-  method: 'POST', headers: { 'Content-Type': 'application/pdf', 'X-Pdf-Filename': encodeURIComponent(file.name) }, body: file,
+export const uploadPdf = (file: File, useAi = false) => request<PdfImportResult>('/api/profile/imports/pdf', {
+  method: 'POST', headers: { 'Content-Type': 'application/pdf', 'X-Pdf-Filename': encodeURIComponent(file.name), 'X-Import-Ai': String(useAi) }, body: file,
 })
 export const loadOriginals = () => request<PdfOriginal[]>('/api/profile/originals')
 export const deleteOriginal = (importId: string) => request<void>(`/api/profile/originals/${encodeURIComponent(importId)}`, json('DELETE'))

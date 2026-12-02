@@ -36,7 +36,7 @@ public class ProfileController {
 
     public record SaveRequest(@Min(0) long expectedRevision, @NotNull @Valid ProfileDocument document) {}
     public record PreferenceRequest(@Min(0) long expectedRevision, @NotNull @Valid ProfileDocument.Preferences preferences) {}
-    public record TextRequest(@NotBlank @Size(max = 30000) String text) {}
+    public record TextRequest(@NotBlank @Size(max = 30000) String text, boolean useAi) {}
 
     @GetMapping public ApiResponse<ProfileDocument> read() { return ApiResponse.ok(profiles.read()); }
     @PutMapping public ApiResponse<ProfileDocument> save(@Valid @RequestBody SaveRequest request) {
@@ -67,19 +67,20 @@ public class ProfileController {
     }
     @PostMapping("/imports/text/preview") public ApiResponse<ImportPreview> importText(@Valid @RequestBody TextRequest request) {
         originals.requireCurrentOwner();
-        return ApiResponse.ok(imports.previewText(request.text()));
+        return ApiResponse.ok(imports.previewText(request.text(), request.useAi()));
     }
     /** Raw PDF body avoids changing A-owned multipart configuration. Always bound the read. */
     @PostMapping(value = "/imports/pdf", consumes = MediaType.APPLICATION_PDF_VALUE)
     public ApiResponse<PdfImportResult> upload(HttpServletRequest request,
-            @RequestHeader(value = "X-Pdf-Filename", defaultValue = "resume.pdf") String encodedName) throws IOException {
+            @RequestHeader(value = "X-Pdf-Filename", defaultValue = "resume.pdf") String encodedName,
+            @RequestHeader(value = "X-Import-Ai", defaultValue = "false") boolean useAi) throws IOException {
         originals.requireCurrentOwner();
         if (request.getContentLengthLong() > PdfTextExtractor.MAX_BYTES)
             throw new ProfileException(HttpStatus.BAD_REQUEST, "PDF_SIZE_LIMIT", "PDF 超过 10 MiB，请压缩文件或手工填写。");
         String name;
         try { name = URLDecoder.decode(encodedName, StandardCharsets.UTF_8); }
         catch (IllegalArgumentException ex) { throw new ProfileException(HttpStatus.BAD_REQUEST, "PDF_FILENAME_INVALID", "文件名编码无效。"); }
-        return ApiResponse.ok(uploads.upload(name, request.getInputStream().readNBytes(PdfTextExtractor.MAX_BYTES + 1)));
+        return ApiResponse.ok(uploads.upload(name, request.getInputStream().readNBytes(PdfTextExtractor.MAX_BYTES + 1), useAi));
     }
     @GetMapping("/originals") public ApiResponse<List<PdfOriginal>> originals() { return ApiResponse.ok(originals.list()); }
     @GetMapping("/originals/{importId}/content") public ResponseEntity<byte[]> download(@PathVariable String importId) {
