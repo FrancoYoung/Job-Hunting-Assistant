@@ -26,7 +26,7 @@ const profiles: Record<string, CompanyProfile> = {
   '腾讯音乐娱乐集团': {
     industry: '音乐与音频娱乐', listing: 'NYSE: TME · HKEX: 1698', business: '在线音乐、在线音频、全民K歌、音乐直播与音乐 IP 服务', logo: 'tme', verifiedAt: '2026-11-15',
     overview: '腾讯音乐娱乐集团（TME）是中国的音乐与音频娱乐平台，运营 QQ 音乐、酷狗音乐、酷我音乐、全民K歌等产品，围绕音乐内容、平台服务与音乐 IP 体验开展业务。',
-    source: 'https://ir.tencentmusic.com/Overview', website: 'https://ir.tencentmusic.com/Overview',
+    source: 'https://ir.tencentmusic.com/Overview', website: 'https://join.tencentmusic.com/campus/',
   },
 }
 export interface Company {

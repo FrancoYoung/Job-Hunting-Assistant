@@ -24,9 +24,8 @@ watch([() => route.query.intentId, session.epoch, session.isAuthenticated], ([in
       <p v-if="busy" role="status" aria-live="polite">正在处理，请稍候…</p>
       <p v-if="error" class="error-message" role="alert">{{ error }}</p>
       <template v-if="!hasIntent && !busy">
-        <h3>当前没有接续入口</h3><p>此页面只查看已有任务，不会自行创建或迁移资料。请从目标岗位的生成入口发起接续。</p>
-        <p class="muted">简历模块需要接入 A 的公开接续能力，当前入口尚未完成联调。</p>
-        <ul v-if="capabilities" class="dependency-list"><li>经历资料服务：{{ capabilities.profileReady ? '可用' : '暂不可用' }}</li><li>岗位目标服务：{{ capabilities.targetReady ? '可用' : '暂不可用' }}</li></ul>
+        <h3>当前没有待处理的接续任务</h3><p>此页面用于核对从游客态发起的资料和目标岗位迁移。你可以直接前往经历库或岗位大厅继续求职准备。</p>
+        <ul v-if="capabilities" class="dependency-list"><li>经历资料服务：{{ capabilities.profileReady ? '已就绪' : '暂不可用' }}</li><li>岗位目标服务：{{ capabilities.targetReady ? '已就绪' : '暂不可用' }}</li></ul>
       </template>
       <template v-if="intent">
         <p class="status-line">{{ intentStateLabels[intent.intentState] }}</p>
@@ -69,9 +68,9 @@ watch([() => route.query.intentId, session.epoch, session.isAuthenticated], ([in
 
 <style scoped>
 .card-heading, .action-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; } .card-heading { justify-content: space-between; } .card-heading h2 { margin: 0; }
-.secondary-button { border: 1px solid #b8cdce; border-radius: 6px; background: #fff; color: #315157; padding: 9px 13px; }
-.status-line { color: #17654e; font-weight: 650; } .error-message, .warning-message { padding: 12px 14px; border-radius: 6px; font-size: 14px; line-height: 1.8; overflow-wrap: anywhere; }
+.secondary-button { border: 1px solid #bfd3e7; border-radius: 6px; background: #fff; color: #1b51c8; padding: 9px 13px; }
+.status-line { color: #1b51c8; font-weight: 650; } .error-message, .warning-message { padding: 12px 14px; border-radius: 6px; font-size: 14px; line-height: 1.8; overflow-wrap: anywhere; }
 .error-message { background: #fff0ed; color: #983831; } .warning-message { background: #fff6df; color: #71541d; } .warning-message h3 { margin-top: 0; }
-.dependency-list { padding-left: 22px; line-height: 2; } .action-row { margin-top: 20px; } .ready-card { border-color: #b8dcca; background: #eff8f2; }
-.primary-link { display: inline-block; padding: 11px 17px; color: #fff; background: #167467; border-radius: 7px; text-decoration: none; } .footer-links { font-size: 14px; }
+.dependency-list { padding-left: 22px; line-height: 2; } .action-row { margin-top: 20px; } .ready-card { border-color: #b7d2f2; background: #eef6ff; }
+.primary-link { display: inline-block; padding: 11px 17px; color: #fff; background: #1c51c9; border-radius: 7px; text-decoration: none; } .footer-links { font-size: 14px; }
 </style>

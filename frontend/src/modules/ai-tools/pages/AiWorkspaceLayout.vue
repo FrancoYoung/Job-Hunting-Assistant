@@ -76,10 +76,10 @@ onUnmounted(() => window.removeEventListener('resize', resize))
           <button ref="sidebarClose" class="mobile-sidebar-close" type="button" aria-label="收起简历与会话侧栏" @click="mobileOpen = false">×</button>
         </header>
         <RouterLink v-if="route.query.conversationId || route.path !== '/ai-tools'" class="sidebar-new"
-          :to="{ path: '/ai-tools', query: activeResume ? { resumeId: activeResume.id } : {} }">
+          :to="{ path: '/ai-tools', query: { ...(activeResume ? { resumeId: activeResume.id } : {}), ...(typeof route.query.targetId === 'string' ? { targetId: route.query.targetId } : {}) } }">
           <span aria-hidden="true">＋</span>新会话
         </RouterLink>
-        <RouterLink v-else to="/resumes?new=1" class="sidebar-new"><span aria-hidden="true">＋</span>新建简历</RouterLink>
+        <RouterLink v-else :to="{ path: '/resumes', query: { new: '1', ...(typeof route.query.targetId === 'string' ? { targetId: route.query.targetId } : {}) } }" class="sidebar-new"><span aria-hidden="true">＋</span>新建简历</RouterLink>
         <label class="sidebar-search"><i aria-hidden="true"></i><span class="sr-only">搜索简历或会话</span>
           <input v-model="search" type="search" placeholder="搜索简历或会话" aria-controls="resume-tree">
         </label>
@@ -96,11 +96,11 @@ onUnmounted(() => window.removeEventListener('resize', resize))
                 <i aria-hidden="true"></i>
               </button>
               <i v-else class="group-file" aria-hidden="true"></i>
-              <RouterLink v-if="group.available" :to="{ path: '/ai-tools', query: { resumeId: group.id } }"
+              <RouterLink v-if="group.available" :to="{ path: '/ai-tools', query: { resumeId: group.id, ...(typeof route.query.targetId === 'string' ? { targetId: route.query.targetId } : {}) } }"
                 :aria-current-value="route.query.resumeId === group.id && !route.query.conversationId ? 'page' : 'false'" :title="group.name">{{ group.name }}</RouterLink>
               <span v-else class="group-unavailable">{{ group.name }}</span>
               <RouterLink v-if="group.available" class="group-new" aria-current-value="false" :aria-label="'为' + group.name + '新建会话'" title="新建会话"
-                :to="{ path: '/ai-tools', query: { resumeId: group.id } }">＋</RouterLink>
+                :to="{ path: '/ai-tools', query: { resumeId: group.id, ...(typeof route.query.targetId === 'string' ? { targetId: route.query.targetId } : {}) } }">＋</RouterLink>
             </div>
             <div v-if="group.conversations.length && !collapsed.includes(group.id)" class="group-conversations">
               <RouterLink v-for="conversation in group.conversations" :key="conversation.id"

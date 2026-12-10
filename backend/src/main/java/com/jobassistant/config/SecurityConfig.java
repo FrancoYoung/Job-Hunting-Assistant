@@ -78,8 +78,9 @@ public class SecurityConfig {
             .requestMatchers("/api/admin/**", "/api/jobs/admin/**", "/api/profile/admin/**").hasRole("ADMIN")
             // A supplies coarse boundaries. Each data module must also verify its resource owner.
             .requestMatchers("/api/profile/**", "/api/jobs/**").hasAnyRole("GUEST", "STUDENT", "ADMIN")
-            // The photo contract is not frozen; preserve default denial for its API.
+            // Preserve denial for legacy singular /photo/** path; active photo endpoints live under /photos/**.
             .requestMatchers("/api/ai-tools/photo/**").denyAll()
+            .requestMatchers("/api/ai-tools/photos/**").hasAnyRole("STUDENT", "ADMIN")
             .requestMatchers("/api/resume/**", "/api/ai-tools/**").hasAnyRole("STUDENT", "ADMIN")
             .anyRequest().denyAll())
             .formLogin(AbstractHttpConfigurer::disable).httpBasic(AbstractHttpConfigurer::disable).logout(AbstractHttpConfigurer::disable)

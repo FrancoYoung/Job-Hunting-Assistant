@@ -50,7 +50,7 @@ function failureMessage(cause: unknown): string {
   if (cause.code === 'REVISION_CONFLICT' || cause.code === 'ACCOUNT_STATE_CONFLICT') return '账号状态已变化，请重新获取删除预览后确认。'
   if (cause.status === 403) return '当前账号无权执行这个管理操作。'
   if (cause.status === 404) return '账号或删除任务不存在，或当前账号无权查看。'
-  if (cause.status === 501) return '删除管理需要启动 MySQL 模式。'
+  if (cause.status === 501) return '账号删除服务当前不可用，请确认后端持久化存储已启用。'
   return cause.message
 }
 

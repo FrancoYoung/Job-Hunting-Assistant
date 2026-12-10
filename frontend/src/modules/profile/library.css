@@ -17,8 +17,17 @@
 .overview-metrics strong { font: 680 clamp(32px, 3vw, 46px)/1 var(--jh-sans); letter-spacing: -.055em; font-variant-numeric: tabular-nums; }
 .overview-metrics span { font-size: 13px; color: #36526c; }
 .library-layout {
-  display: grid; grid-template-columns: minmax(0, 2.35fr) minmax(275px, 1fr); align-items: start;
+  display: grid; grid-template-columns: minmax(0, 2.35fr) minmax(260px, 1fr); align-items: start;
   gap: 22px; margin-top: 16px;
+}
+.heading-tools { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.qa-list { display: grid; gap: 10px; padding: 8px 0 4px; }
+.qa-item { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; padding: 10px 12px; border: 1px solid #d5e4f2; border-radius: 10px; background: #f8fbff; }
+.qa-item strong { display: block; font-size: 13px; color: #193757; }
+.qa-item p { margin: 4px 0 0; font-size: 12px; color: #4d647c; line-height: 1.65; white-space: pre-wrap; }
+.qa-actions { display: flex; gap: 10px; flex-shrink: 0; }
+@media (max-width: 960px) {
+  .library-layout { grid-template-columns: minmax(0, 1fr); }
 }
 .library-main, .library-aside { min-width: 0; }
 .panel-heading, .next-link, .ready-count { display: flex; align-items: center; }

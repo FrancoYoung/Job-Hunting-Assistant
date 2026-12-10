@@ -6,7 +6,7 @@ import * as api from '../api/business'
 import PositionIndex from '../components/PositionIndex.vue'
 import '@/styles/hero-scenery.css'
 import { previewCategories, previewPositions } from '../model/positionPreview'
-import { recruitmentFilters, recruitmentQuery, useRecruitmentCatalog } from '../model/recruitmentCatalog'
+import { recruitmentFilters, recruitmentQuery, useRecruitmentCatalog, type RecruitmentFilters } from '../model/recruitmentCatalog'
 import { useJobsAvailability } from '../model/useJobsAvailability'
 
 const route = useRoute()
@@ -16,8 +16,9 @@ const { capabilities, profileStatus, checking, signedIn, isAdmin, recommendation
 const catalog = useRecruitmentCatalog(api)
 const preview = computed(() => route.query.preview === '1')
 const filters = computed(() => recruitmentFilters(route.query))
-const form = reactive(recruitmentFilters(route.query))
-const activeFilters = computed(() => Boolean(filters.value.keyword || filters.value.city || filters.value.education || filters.value.categoryId))
+const form = reactive({ ...recruitmentFilters(route.query), employmentType: recruitmentFilters(route.query).employmentType ?? '' })
+const activeFilters = computed(() => Boolean(filters.value.keyword || filters.value.city || filters.value.education || filters.value.categoryId || filters.value.employmentType))
+const hotCities = ['北京', '上海', '深圳', '杭州', '广州', '成都', '南京', '武汉', '苏州', '西安', '天津', '重庆', '厦门', '合肥', '长沙']
 const searchInput = ref<HTMLInputElement | null>(null)
 const resultsHeading = ref<HTMLElement | null>(null)
 const liveCategories = ref<api.Resource<api.Category>[]>([])
@@ -57,7 +58,7 @@ function loadPositions() {
 }
 function syncRoute() {
   if (route.path !== '/jobs') return
-  Object.assign(form, filters.value)
+  Object.assign(form, { employmentType: '', ...filters.value })
   loadPositions()
 }
 function syncCategories() {
@@ -65,7 +66,7 @@ function syncCategories() {
   if (!preview.value) void metadata()
   else { metadataSerial++; categoryError.value = '' }
 }
-async function search(page = 1, criteria = form, wantsRecommendations = recommended.value) {
+async function search(page = 1, criteria: RecruitmentFilters = form, wantsRecommendations = recommended.value) {
   const next = recruitmentFilters({ ...criteria, page: String(page) })
   const query = recruitmentQuery(next)
   if (preview.value) query.preview = '1'
@@ -79,7 +80,7 @@ async function changePage(page: number) {
   resultsHeading.value?.scrollIntoView({ block: 'start' })
 }
 function reset() {
-  Object.assign(form, { keyword: '', city: '', education: '', categoryId: '' })
+  Object.assign(form, { keyword: '', city: '', education: '', categoryId: '', employmentType: '' })
   void search()
 }
 function refresh() {
@@ -138,7 +139,10 @@ onBeforeUnmount(() => {
               <label class="filter-select" :class="{ chosen: form.categoryId }">
                 <span class="sr-label">岗位分类</span><select v-model="form.categoryId" :disabled="!!categoryError" @change="search()"><option value="">全部方向</option><option v-for="category in categories" :key="category.id" :value="category.id">{{ category.value.name }}</option></select>
               </label>
-              <label class="city-field" :class="{ chosen: form.city }"><span class="sr-label">城市</span><input v-model="form.city" maxlength="100" placeholder="输入城市" @change="search()"></label>
+              <label class="filter-select" :class="{ chosen: form.employmentType }">
+                <span class="sr-label">招聘类型</span><select v-model="form.employmentType" @change="search()"><option value="">全部类型</option><option value="实习">实习生</option><option value="校招">应届校招</option></select>
+              </label>
+              <label class="city-field" :class="{ chosen: form.city }"><span class="sr-label">城市</span><input v-model="form.city" list="jobs-city-suggestions" maxlength="100" placeholder="选择或输入城市" @change="search()"><datalist id="jobs-city-suggestions"><option v-for="c in hotCities" :key="c" :value="c" /></datalist></label>
               <label class="filter-select" :class="{ chosen: form.education }">
                 <span class="sr-label">学历</span><select v-model="form.education" @change="search()"><option value="">全部学历</option><option>大专</option><option>本科</option><option>硕士</option><option>博士</option></select>
               </label>
@@ -156,7 +160,7 @@ onBeforeUnmount(() => {
           </template>
           <template v-else>
             <p class="match-status" role="status">{{ matchStatus }}</p>
-            <p v-if="capabilities?.storage === 'LOCAL_VOLATILE'" class="match-status">当前使用临时存储，重启后数据会清空。</p>
+            <p v-if="capabilities?.storage === 'LOCAL_VOLATILE'" class="match-status">当前为临时演示环境。</p>
             <div class="match-actions">
               <button class="rail-action" type="button" :disabled="!canRecommend || loading" @click="recommend">根据我的经历推荐</button>
               <RouterLink class="account-link" :to="signedIn ? '/profile' : { path: '/account', query: { redirect: route.fullPath } }">{{ signedIn ? profileStatus === 'EMPTY' ? '补充并确认经历' : '查看个人经历' : '登录后继续' }} <span aria-hidden="true">→</span></RouterLink>

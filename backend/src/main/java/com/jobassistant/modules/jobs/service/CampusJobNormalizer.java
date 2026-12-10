@@ -33,7 +33,7 @@ public final class CampusJobNormalizer {
     private static Role role(String id, String label, String category, String categoryName) { return new Role(id, label, category, categoryName); }
     private record Skill(String key, String label, String regex) {}
     private static final List<Skill> SKILLS = List.of(
-            new Skill("programming", "编程语言（按原文列举选项核对）", "(?i)(?<![A-Za-z0-9_])(?:Java|Python|C\\+\\+|C#|Golang|Go|JavaScript|TypeScript|Kotlin|Swift)(?![A-Za-z0-9_])"),
+            new Skill("programming", "编程语言", "(?i)(?<![A-Za-z0-9_])(?:Java|Python|C\\+\\+|C#|Golang|Go|JavaScript|TypeScript|Kotlin|Swift)(?![A-Za-z0-9_])"),
             new Skill("sql", "SQL 与数据查询", "(?i)\\bSQL\\b|MySQL|SQL Server"),
             new Skill("linux", "Linux 系统", "(?i)Linux"),
             new Skill("data-structures", "数据结构与算法基础", "数据结构|算法基础"),
@@ -68,7 +68,7 @@ public final class CampusJobNormalizer {
         String skills = String.join("、", requirements.stream().map(Requirement::label).toList());
         String summary = vacancy.company() + "官方公开的" + vacancy.employmentType() + "职位，归入“" + role.label() + "”方向。";
         String jd = "公开招聘信息摘要（规则整理，非完整 JD）：\n岗位：" + vacancy.title() + "\n地点：" + String.join("、", vacancy.cities())
-                + "\n要求线索：" + skills + "\n具体职责、毕业范围及投递条件请到官方原文核对；未披露截止日期。";
+                + "\n要求线索：" + skills + "\n具体职责、毕业范围及投递条件请以官方原文为准。";
         var evidence = new SourceEvidence(source, now, vacancy.publishedDate(), vacancy.employmentType(), vacancy.cities(), now.plusSeconds(7 * 86400L), hash(vacancy.duties() + "\n" + vacancy.requirements()));
         return new Posting(vacancy.title(), categoryId, directionId, vacancy.company(), summary, jd, requirements,
                 new Conditions(String.join("、", vacancy.cities()), "", ""), "ACTIVE", source, vacancy.url(), vacancy.id(), DEFAULT_VALID_UNTIL, evidence);

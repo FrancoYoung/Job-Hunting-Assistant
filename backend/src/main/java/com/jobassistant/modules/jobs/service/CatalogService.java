@@ -40,8 +40,10 @@ public class CatalogService {
     }
     public synchronized void deleteCategory(String id, long revision) {
         access.admin();
-        if (categories().stream().anyMatch(c -> id.equals(c.value().parentId())) || records.list(Kind.PROFILE, Posting.class).stream()
-                .anyMatch(p -> id.equals(p.value().categoryId()))) throw JobsException.invalid("分类仍被引用，不能删除");
+        if (categories().stream().anyMatch(c -> id.equals(c.value().parentId()))
+                || records.list(Kind.PROFILE, Posting.class).stream().anyMatch(p -> id.equals(p.value().categoryId()))
+                || records.list(Kind.RECRUITMENT, Posting.class).stream().anyMatch(p -> id.equals(p.value().categoryId())))
+            throw JobsException.invalid("分类仍被引用，不能删除");
         records.store().delete(Kind.CATEGORY, id, revision);
     }
     public Resource<Posting> save(Kind kind, String id, long revision, Posting posting) {
@@ -68,14 +70,23 @@ public class CatalogService {
     }
     public Page<Resource<Posting>> list(Kind kind, String keyword, String category, String direction, String city,
                                         String education, boolean admin, int page, int size) {
+        return list(kind, keyword, category, direction, city, education, "", admin, page, size);
+    }
+    public Page<Resource<Posting>> list(Kind kind, String keyword, String category, String direction, String city,
+                                        String education, String employmentType, boolean admin, int page, int size) {
         if (page < 1 || size < 1 || size > 100) throw JobsException.invalid("分页参数不合法");
         if (admin) access.admin();
-        var values = filteredPostings(kind, keyword, category, direction, city, education, admin);
+        var values = filteredPostings(kind, keyword, category, direction, city, education, employmentType, admin);
         return new Page<>(values.stream().skip((long)(page - 1) * size).limit(size).toList(), values.size(), page, size);
     }
     List<Resource<Posting>> filteredPostings(Kind kind, String keyword, String category, String direction, String city,
                                              String education, boolean admin) {
+        return filteredPostings(kind, keyword, category, direction, city, education, "", admin);
+    }
+    List<Resource<Posting>> filteredPostings(Kind kind, String keyword, String category, String direction, String city,
+                                             String education, String employmentType, boolean admin) {
         String query = keyword == null ? "" : keyword.strip().toLowerCase(Locale.ROOT);
+        String typeFilter = employmentType == null ? "" : employmentType.strip();
         var postings = admin ? records.list(kind, Posting.class) : publicRecords(kind, Posting.class);
         return postings.stream().map(this::effective)
                 .filter(p -> admin || (kind == Kind.PROFILE ? "PUBLISHED".equals(p.value().status()) : "ACTIVE".equals(p.value().status())))
@@ -85,7 +96,16 @@ public class CatalogService {
                 .filter(p -> city == null || city.isBlank() || cityMatches(p.value(), city))
                 .filter(p -> education == null || education.isBlank() || (p.value().conditions() != null
                         && Objects.toString(p.value().conditions().education(), "").contains(education.strip())))
+                .filter(p -> typeFilter.isBlank() || employmentTypeMatches(p.value(), typeFilter))
                 .sorted(Comparator.<Resource<Posting>, Instant>comparing(Resource::updatedAt).reversed().thenComparing(Resource::id)).toList();
+    }
+    private static boolean employmentTypeMatches(Posting p, String filter) {
+        String actual = p.sourceEvidence() == null ? "" : Objects.toString(p.sourceEvidence().employmentType(), "");
+        if (actual.isBlank()) actual = Objects.toString(p.title(), "");
+        if ("实习".equals(filter) || "实习生".equals(filter)) return actual.contains("实习");
+        if ("校招".equals(filter) || "应届".equals(filter) || "应届生".equals(filter))
+            return actual.contains("应届") || actual.contains("校招") || (!actual.isBlank() && !actual.contains("实习"));
+        return actual.contains(filter);
     }
     public Resource<Posting> effective(Resource<Posting> value) {
         var p = value.value();

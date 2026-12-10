@@ -37,15 +37,20 @@ onMounted(load)
       <div class="market-frame hero-grid">
         <div class="market-discover">
           <h1 id="market-title" tabindex="-1">看看哪些企业<br>正在招人</h1>
+          <p class="market-subtitle">整理真实经历、匹配目标岗位，并用 AI 定向优化和导出专业校招简历。</p>
           <form class="market-search glass-surface" role="search" aria-label="招聘职位" @submit.prevent="search">
             <label class="market-city">
               <i class="pin-icon" aria-hidden="true"></i>
               <select v-model="city" aria-label="工作城市"><option value="">全国</option><option v-for="name in market?.cities" :key="name" :value="name">{{ name }}</option></select>
-              <i class="select-caret" aria-hidden="true"></i>
             </label>
             <label class="market-keyword"><i class="search-icon" aria-hidden="true"></i><input v-model="keyword" type="search" maxlength="100" placeholder="搜索职位或企业" aria-label="搜索职位或企业"></label>
             <button type="submit">搜索</button>
           </form>
+          <div class="market-quick-actions">
+            <RouterLink class="journey-cta" to="/journey">开启四步求职向导 <span aria-hidden="true">→</span></RouterLink>
+            <RouterLink class="secondary-cta" to="/profile/import">导入现有简历</RouterLink>
+            <RouterLink class="secondary-cta" to="/jobs/jd">粘贴 JD 匹配</RouterLink>
+          </div>
           <nav v-if="market?.categories.length" class="market-categories" aria-label="按职业方向浏览">
             <RouterLink v-for="category in market.categories.slice(0, 3)" :key="category.id" :to="{ path: '/jobs', query: { categoryId: category.id, city: city || undefined } }">{{ category.name }}</RouterLink>
           </nav>

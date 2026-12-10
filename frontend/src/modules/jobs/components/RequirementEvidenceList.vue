@@ -3,13 +3,16 @@ import type { MatchItem } from '../model/matching'
 import { statusLabels, reasonLabels, actionLabels } from '../model/matching'
 defineProps<{ items: MatchItem[] }>()
 defineEmits<{ supplement: [requirementKey: string] }>()
+function cleanLabel(text: string) {
+  return text.replace(/（按原文列举选项核对）|\(按原文列举选项核对\)/g, '')
+}
 </script>
 
 <template>
   <ul class="requirements">
     <li v-for="item in items" :key="item.requirement.id" class="requirement">
       <div class="requirement-heading">
-        <h3>{{ item.requirement.label }}</h3>
+        <h3>{{ cleanLabel(item.requirement.label) }}</h3>
         <span class="badge" :data-status="item.status">{{ statusLabels[item.status] }}</span>
       </div>
       <p class="group">{{ item.requirement.group === 'CORE' ? '核心要求' : '加分要求' }}</p>
@@ -20,13 +23,13 @@ defineEmits<{ supplement: [requirementKey: string] }>()
       <details v-if="item.evidence.length">
         <summary>查看 {{ item.evidence.length }} 条事实依据</summary>
         <ul class="evidence">
-          <li v-for="(evidence, index) in item.evidence" :key="index">
-            <blockquote>{{ evidence.quote }}</blockquote><small>事实编号：{{ evidence.factId }}</small>
+          <li v-for="(evidence, index) in item.evidence" :key="index" :data-fact-id="evidence.factId">
+            <blockquote>{{ evidence.quote }}</blockquote>
           </li>
         </ul>
       </details>
       <div class="next-step">
-        <strong>{{ actionLabels[item.action] }}</strong><p>{{ item.nextStep }}</p>
+        <strong>{{ actionLabels[item.action] }}</strong><p>{{ cleanLabel(item.nextStep) }}</p>
         <button v-if="item.action === 'SUPPLEMENT_FACTS' || item.action === 'RESOLVE_CONFLICT'"
           type="button" @click="$emit('supplement', item.requirement.key)">前往个人经历库核对</button>
       </div>

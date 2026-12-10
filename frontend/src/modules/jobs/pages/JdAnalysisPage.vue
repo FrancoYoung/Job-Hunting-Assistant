@@ -12,7 +12,12 @@ import MatchResultPanel from '../components/MatchResultPanel.vue'
 const route = useRoute(), router = useRouter()
 const { capabilities, profileStatus, checking, availabilityError, signedIn, matchingMessage, canMatch, refreshAvailability } = useJobsAvailability()
 const raw = ref(''), draft = ref<api.Resource<api.Draft> | null>(null), busy = ref(false), error = ref(''), snapshotId = ref(''), dirty = ref(false)
+const history = ref<api.Resource<api.Draft>[]>([])
 const view = ref<MatchView>({ state: 'idle' })
+async function loadHistory() {
+  if (!signedIn.value) { history.value = []; return }
+  try { history.value = await api.listJdAnalyses() } catch { /* ignore history failure */ }
+}
 const confirmed = computed(() => draft.value?.value.status === 'CONFIRMED' && !dirty.value)
 const currentStep = computed(() => !draft.value ? 1 : confirmed.value ? 3 : 2)
 const serviceMessage = computed(() => {
@@ -34,7 +39,27 @@ async function action(work: () => Promise<void>) {
   busy.value = true; error.value = ''
   try { await work() } catch (e) { error.value = api.messageOf(e) } finally { busy.value = false }
 }
-async function create() { await action(async () => { draft.value = await api.createJd(raw.value); dirty.value = false; resetResult(); await router.replace({ query: { analysis: draft.value.id } }) }) }
+async function create() {
+  await action(async () => {
+    const created = await api.createJd(raw.value)
+    draft.value = created
+    dirty.value = false
+    resetResult()
+    await router.replace({ query: { analysis: created.id } })
+    if (capabilities.value?.aiConfigured) {
+      try { draft.value = await api.parseJd(created) } catch { /* keep saved draft for manual review */ }
+    }
+    void loadHistory()
+  })
+}
+async function openDraft(item: api.Resource<api.Draft>) {
+  if (busy.value) return
+  draft.value = item
+  raw.value = item.value.rawText
+  dirty.value = false
+  resetResult()
+  await router.replace({ query: { analysis: item.id } })
+}
 async function parse() {
   if (!capabilities.value?.aiConfigured || dirty.value) return
   await action(async () => { if (draft.value) { draft.value = await api.parseJd(draft.value); dirty.value = false; resetResult() } })
@@ -62,6 +87,7 @@ async function newAnalysis() {
 }
 function changed(value: boolean) { dirty.value = value; if (value) resetResult() }
 onMounted(() => {
+  void loadHistory()
   if (signedIn.value && typeof route.query.analysis === 'string') void action(async () => {
     draft.value = await api.getJd(route.query.analysis as string); raw.value = draft.value.value.rawText
   })
@@ -89,7 +115,7 @@ onMounted(() => {
               aria-describedby="raw-help raw-limits" placeholder="例如：熟悉 Java，了解 Spring Boot，有 Redis 使用经验者优先。"></textarea>
             <div id="raw-limits" class="input-limits"><span>至少输入 10 字</span><span>{{ raw.length.toLocaleString() }} / 15,000 字</span></div>
             <div class="form-footer">
-              <button v-if="signedIn" type="submit" class="jd-button primary" :disabled="busy">保存原文并开始核对</button>
+              <button v-if="signedIn" type="submit" class="jd-button primary" :disabled="busy">{{ capabilities?.aiConfigured ? '保存并自动 AI 提取' : '保存原文并开始核对' }}</button>
               <template v-else>
                 <RouterLink class="jd-button primary" :to="{ path: '/account', query: { redirect: route.fullPath } }">登录后开始分析</RouterLink>
                 <p class="field-help">游客可浏览公开岗位。</p>
@@ -104,7 +130,7 @@ onMounted(() => {
                 <button type="button" class="jd-button" :disabled="busy || dirty || !capabilities?.aiConfigured" @click="parse">使用 AI 提取／重新提取</button>
               </div>
               <p class="field-help">每项能力要求都需引用岗位原文。原文未写明的城市、学历和年级可留空。</p>
-              <p v-if="draft.value.status === 'FAILED'" class="feedback error" role="alert">AI 未完成解析（{{ draft.value.errorCode }}）。可以手工填写，或在服务恢复后重试。</p>
+              <p v-if="draft.value.status === 'FAILED'" class="feedback error" role="alert">AI 暂未完成自动解析，你可以直接手工填写并确认岗位要求，或稍后点击重新提取。</p>
               <p v-if="dirty" class="feedback" role="status">当前修改尚未确认。确认岗位要求后可重新提取、匹配或保存目标。</p>
               <PostingEditor :value="draft.value.candidate" mode="jd" :busy="busy" @save="confirm" @change="changed" @cancel="newAnalysis" />
             </section>
@@ -116,7 +142,7 @@ onMounted(() => {
               </div>
               <TargetSavedNotice :id="snapshotId" :title="draft.value.candidate.title" />
             </section>
-            <MatchResultPanel v-if="confirmed" class="jobs-glass-card work-panel" :view="view" @supplement="router.push('/profile')" />
+            <MatchResultPanel v-if="confirmed" class="jobs-glass-card work-panel" :view="view" @supplement="router.push({ path: '/profile', query: snapshotId ? { targetId: snapshotId } : {} })" />
           </template>
         </div>
 
@@ -133,6 +159,18 @@ onMounted(() => {
                 <div><strong>{{ step.title }}</strong><p v-if="!draft">{{ step.detail }}</p></div>
               </li>
             </ol>
+          </section>
+          <section v-if="signedIn" class="jobs-glass-card side-panel" aria-labelledby="jd-history-title">
+            <h2 id="jd-history-title">最近分析记录</h2>
+            <ul v-if="history.length" class="jd-history-list">
+              <li v-for="item in history.slice(0, 6)" :key="item.id">
+                <button type="button" :class="{ active: draft?.id === item.id }" :disabled="busy" @click="openDraft(item)">
+                  <strong>{{ item.value.candidate.title || '未命名岗位' }}</strong>
+                  <small>{{ item.value.status === 'CONFIRMED' ? '已确认' : item.value.status === 'NEEDS_CONFIRMATION' ? '待核对' : '草稿' }}</small>
+                </button>
+              </li>
+            </ul>
+            <p v-else class="field-help">暂无历史分析记录；提交 JD 后会自动保存在这里，方便随时切回查看或重新匹配。</p>
           </section>
           <section class="jobs-glass-card side-panel" aria-labelledby="jd-service-title">
             <h2 id="jd-service-title">岗位 AI 服务</h2>
@@ -151,7 +189,15 @@ onMounted(() => {
   display: flex; align-items: center; gap: 12px;
 }
 .jd-heading, .review-heading, .input-limits { justify-content: space-between; }
-.jd-layout { display: grid; grid-template-columns: minmax(0, 2.15fr) minmax(292px, 1fr); align-items: start; gap: 18px; }
+.jd-layout { display: grid; grid-template-columns: minmax(0, 2.15fr) minmax(260px, 1fr); align-items: start; gap: 18px; }
+.jd-history-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
+.jd-history-list button { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; padding: 8px 10px; border: 1px solid var(--detail-line); border-radius: 9px; background: #ffffffb5; color: var(--detail-ink); text-align: left; font-size: 13px; }
+.jd-history-list button.active { border-color: var(--detail-accent); background: #eaf3ff; color: var(--detail-accent); }
+.jd-history-list small { flex: none; color: var(--detail-muted); font-size: 11px; }
+@media (max-width: 960px) {
+  .jd-layout { grid-template-columns: minmax(0, 1fr); }
+  .jd-sidebar { position: static; }
+}
 .jd-column, .jd-sidebar { display: grid; min-width: 0; gap: 16px; }
 .jd-sidebar { position: sticky; top: 64px; }
 .work-panel { padding: 25px 28px; }

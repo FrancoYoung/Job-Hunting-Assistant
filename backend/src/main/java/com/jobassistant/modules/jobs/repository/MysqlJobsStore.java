@@ -40,5 +40,8 @@ public class MysqlJobsStore implements JobsStore {
         if (jdbc.update("DELETE FROM jobs_document WHERE kind=? AND id=? AND revision=?", kind.name(), id, expectedRevision) != 1)
             throw JobsException.conflict();
     }
+    public void deleteOwner(String owner) {
+        jdbc.update("DELETE FROM jobs_document WHERE kind IN ('JD','SNAPSHOT','MATCH') AND owner_id=?", owner);
+    }
     public String mode() { return "MYSQL"; }
 }

@@ -27,8 +27,10 @@ const preferenceDetails = computed(() => {
   if (internshipMonths) details.push(`实习 ${internshipMonths} 个月`)
   return details
 })
+const isQaSupplement = (entry: Experience) =>
+  (entry.module === 'CUSTOM' && entry.customModule === '对话补充') || entry.title.startsWith('问答补充：')
 const visibleSections = computed(() => sections.map(section => {
-  const entries = props.profile.experiences.filter(entry => entry.module === section.key)
+  const entries = props.profile.experiences.filter(entry => entry.module === section.key && !isQaSupplement(entry))
   const hasContent = section.key === 'preferences'
     ? Boolean(preference.value.directions.length || preference.value.jobType || preferenceDetails.value.length)
     : entries.length > 0

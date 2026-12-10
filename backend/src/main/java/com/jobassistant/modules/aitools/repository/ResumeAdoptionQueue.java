@@ -56,4 +56,8 @@ public class ResumeAdoptionQueue {
             WHERE conversation_id=? AND lease_token=? AND state='RUNNING'
             """, state, message, Timestamp.from(next), claim.conversationId(), claim.token());
     }
+
+    public void deleteOwner(String owner) {
+        jdbc.update("DELETE FROM aitools_resume_adoption WHERE owner_id=?", owner);
+    }
 }

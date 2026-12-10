@@ -19,6 +19,7 @@ public class ResumeAdoptionWorker {
     private final boolean enabled;
     private final ScheduledExecutorService executor = Executors.newSingleThreadScheduledExecutor(
         Thread.ofPlatform().name("resume-adoption").daemon(true).factory());
+    private static final int MAX_ATTEMPTS = 8;
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(ResumeAdoptionWorker.class);
 
     public ResumeAdoptionWorker(ResumeAdoptionQueue queue, BackgroundResumeAdoption publication,
@@ -46,12 +47,15 @@ public class ResumeAdoptionWorker {
         try {
             publication.confirm(job.owner().substring(5), job.resumeId(), job.taskId());
         } catch (ModuleApiException error) {
-            boolean retry = error.httpStatus() >= 500 || error.httpStatus() == 429 || error.httpStatus() == 408
-                || "RESUME_CONFIRMING".equals(error.errorCode());
-            queue.finish(job, retry ? "PENDING" : "FAILED", retry ? "正式保存尚未确认，系统将重试。" : error.getMessage());
+            boolean retry = job.attempts() < MAX_ATTEMPTS && (error.httpStatus() >= 500 || error.httpStatus() == 429
+                || error.httpStatus() == 408 || "RESUME_CONFIRMING".equals(error.errorCode()));
+            queue.finish(job, retry ? "PENDING" : "FAILED", retry ? "正式保存尚未确认，系统将重试。"
+                : job.attempts() >= MAX_ATTEMPTS ? "多次重试后仍未完成自动采纳，请打开简历手动确认保存。" : error.getMessage());
             return true;
         } catch (RuntimeException transientFailure) {
-            queue.finish(job, "PENDING", "正式保存尚未确认，系统将重试。");
+            boolean retry = job.attempts() < MAX_ATTEMPTS;
+            queue.finish(job, retry ? "PENDING" : "FAILED",
+                retry ? "正式保存尚未确认，系统将重试。" : "多次重试后仍未完成自动采纳，请打开简历手动确认保存。");
             return true;
         }
         queue.finish(job, "DONE", null);

@@ -5,11 +5,15 @@ import { useAccountSession } from '@/modules/account'
 import ResumeLayout from '../components/ResumeLayout.vue'
 import ResumePreview from '../components/ResumePreview.vue'
 import { getResume, restoreResume, getResumePdf } from '../api/client'
+import { templates } from '../model/templates'
 import type { ResumeView } from '../api/types'
 const route = useRoute(), account = useAccountSession()
 const view = ref<ResumeView | null>(null), selectedId = ref(''), busy = ref(false), error = ref(''), notice = ref('')
 const selected = computed(() => view.value?.versions.find(v => v.id === selectedId.value))
-const id = computed(() => typeof route.query.id === 'string' ? route.query.id : '')
+const id = computed(() => typeof route.query.id === 'string' ? route.query.id : typeof route.query.resumeId === 'string' ? route.query.resumeId : '')
+function templateLabel(templateId: string) {
+  return templates.find(t => t.id === templateId)?.name || templateId
+}
 let serial = 0, pending: { versionId: string; requestId: string } | null = null
 async function load() {
   const run = ++serial, requestedVersion = route.query.versionId
@@ -34,7 +38,7 @@ async function restore() {
   try { const value = await restoreResume(view.value.id, view.value.revision, selected.value.id, pending.requestId); if (run !== serial) return; view.value = value; selectedId.value = value.currentVersionId; pending = null; notice.value = '已用历史内容创建新的当前版本，历史记录保留。' }
   catch (e) { if (run === serial) error.value = e instanceof Error ? e.message : '恢复失败' } finally { if (run === serial) busy.value = false }
 }
-async function download() { if (!view.value || !selected.value) return; busy.value = true; error.value = ''; try { const blob = await getResumePdf(view.value.id, selected.value.id); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = 'resume-version.pdf'; a.click(); window.setTimeout(() => URL.revokeObjectURL(url), 1000) } catch (e) { error.value = e instanceof Error ? e.message : '导出失败' } finally { busy.value = false } }
+async function download() { if (!view.value || !selected.value) return; busy.value = true; error.value = ''; try { const blob = await getResumePdf(view.value.id, selected.value.id); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = `${(view.value.name || '个人简历').replace(/[\\/:*?"<>|]/g, '-')}-${selected.value.label.replace(/[\\/:*?"<>|]/g, '-')}.pdf`; a.click(); window.setTimeout(() => URL.revokeObjectURL(url), 1000) } catch (e) { error.value = e instanceof Error ? e.message : '导出失败' } finally { busy.value = false } }
 watch([id, () => route.query.versionId], () => { view.value = null; selectedId.value = ''; pending = null; notice.value = ''; void load() }, { immediate: true })
 watch(account.epoch, () => { serial++; view.value = null; selectedId.value = ''; error.value = ''; notice.value = ''; pending = null })
 onBeforeUnmount(() => { serial++ })
@@ -63,8 +67,8 @@ onBeforeUnmount(() => { serial++ })
         </label>
         <dl class="version-facts">
           <dt>创建时间</dt><dd>{{ new Date(selected.createdAt).toLocaleString('zh-CN') }}</dd>
-          <dt>简历模板</dt><dd>{{ selected.design.templateId }} v{{ selected.design.templateVersion }}</dd>
-          <dt>经历依据修订</dt><dd>{{ selected.snapshot.profileRevision }}</dd>
+          <dt>简历模板</dt><dd>{{ templateLabel(selected.design.templateId) }}</dd>
+          <dt>内容语言</dt><dd>{{ selected.snapshot.language === 'en' ? '英文' : '中文' }}</dd>
         </dl>
         <div class="actions">
           <button :disabled="busy" @click="download">下载此版本 PDF</button>

@@ -18,6 +18,8 @@ const item = ref<api.Resource<api.Posting> | null>(null), loading = ref(true), b
 const matchView = ref<MatchView>({ state: 'idle' })
 const back = computed(() => jobsReturnLocation(route.query.returnTo))
 const active = computed(() => item.value?.value.status === 'ACTIVE')
+const sourceLabels: Record<string, string> = { TME_CAMPUS: '腾讯音乐校园招聘官网', NETEASE_INTERNS: '网易校园招聘官网', LENOVO_CAMPUS: '联想校园招聘官网', MANUAL: '平台收录' }
+function displaySource(value: string) { return sourceLabels[value] || value || '平台收录' }
 const source = computed(() => sourceLink(item.value?.value.sourceUrl ?? ''))
 const core = computed(() => item.value?.value.requirements.filter(r => r.group === 'CORE') ?? [])
 const bonus = computed(() => item.value?.value.requirements.filter(r => r.group === 'BONUS') ?? [])
@@ -108,15 +110,15 @@ onBeforeUnmount(() => { serial++ })
               </section>
               <section>
                 <h2>任职要求</h2>
-                <ul v-if="core.length"><li v-for="r in core" :key="r.id">{{ r.label }}</li></ul>
+                <ul v-if="core.length"><li v-for="r in core" :key="r.id">{{ r.label.replace(/（按原文列举选项核对）|\(按原文列举选项核对\)/g, '') }}</li></ul>
                 <p v-else>来源未提供结构化的核心要求。</p>
               </section>
               <section v-if="bonus.length">
                 <h2>加分项</h2>
-                <ul><li v-for="r in bonus" :key="r.id">{{ r.label }}</li></ul>
+                <ul><li v-for="r in bonus" :key="r.id">{{ r.label.replace(/（按原文列举选项核对）|\(按原文列举选项核对\)/g, '') }}</li></ul>
               </section>
               <section v-if="item.value.rawJd">
-                <h2>岗位描述</h2><p class="preserve-text">{{ item.value.rawJd }}</p>
+                <h2>岗位描述</h2><p class="preserve-text">{{ item.value.rawJd.replace(/（按原文列举选项核对）|\(按原文列举选项核对\)/g, '') }}</p>
               </section>
             </article>
             <section class="jobs-glass-card detail-panel source-panel">
@@ -125,7 +127,7 @@ onBeforeUnmount(() => { serial++ })
                 <a v-if="source" :href="source" target="_blank" rel="noopener noreferrer">查看原始招聘信息 <span aria-hidden="true">↗</span></a>
               </div>
               <dl class="source-facts">
-                <div><dt>信息来源</dt><dd>{{ item.value.source || '管理员维护' }}</dd></div>
+                <div><dt>信息来源</dt><dd>{{ displaySource(item.value.source) }}</dd></div>
                 <template v-if="item.value.sourceEvidence">
                   <div><dt>最近核验</dt><dd>{{ postingDate(item.value.sourceEvidence.retrievedAt) }}</dd></div>
                   <div v-if="item.value.sourceEvidence.publishedDate"><dt>来源标注日期</dt><dd>{{ item.value.sourceEvidence.publishedDate }}</dd></div>
@@ -134,7 +136,7 @@ onBeforeUnmount(() => { serial++ })
               </dl>
               <p class="source-caution">本站内容为整理摘要，完整要求与投递状态请到官方来源核对。</p>
             </section>
-            <MatchResultPanel v-if="matchView.state !== 'idle'" class="jobs-glass-card detail-panel" :view="matchView" @supplement="router.push('/profile')" />
+            <MatchResultPanel v-if="matchView.state !== 'idle'" class="jobs-glass-card detail-panel" :view="matchView" @supplement="router.push({ path: '/profile', query: snapshotId ? { targetId: snapshotId } : {} })" />
           </div>
 
           <aside class="detail-sidebar" aria-labelledby="detail-service-title">
@@ -185,7 +187,11 @@ onBeforeUnmount(() => { serial++ })
 .position-facts dd { margin: 3px 0 0; font-size: 14px; line-height: 1.6; font-weight: 550; }
 .inactive-notice { padding: 12px 18px; border: 1px solid #e8d2ac; border-radius: 10px; font-size: 14px; }
 
-.detail-grid { display: grid; grid-template-columns: minmax(0, 2.15fr) minmax(300px, 1fr); gap: 18px; align-items: start; margin-top: 16px; }
+.detail-grid { display: grid; grid-template-columns: minmax(0, 2.15fr) minmax(260px, 1fr); gap: 18px; align-items: start; margin-top: 16px; }
+@media (max-width: 960px) {
+  .detail-grid { grid-template-columns: minmax(0, 1fr); }
+  .detail-sidebar { position: static; }
+}
 .detail-content { display: grid; min-width: 0; gap: 16px; }
 .detail-panel h2 { margin: 0; font-size: 20px; line-height: 1.45; letter-spacing: -.025em; }
 .description-panel section + section { margin-top: 19px; padding-top: 19px; border-top: 1px solid var(--detail-line); }

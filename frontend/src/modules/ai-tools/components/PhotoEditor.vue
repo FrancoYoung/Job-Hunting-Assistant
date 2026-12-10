@@ -4,13 +4,13 @@ import { onBeforeRouteLeave } from 'vue-router'
 import { preparePhotoEditor, renderPhotoEditor, savePhoto, photoImageUrl, type PhotoAsset, type PhotoEdit, type PhotoLayers, type PhotoStroke } from '../api/photo'
 import { applyStroke, containsFace, cropRect, featherMask, suggestedCrop } from '../model/photoEditor'
 
-const props=defineProps<{ photo: PhotoAsset }>()
+const props=withDefaults(defineProps<{ photo: PhotoAsset; outfitAvailable?: boolean }>(), { outfitAvailable: true })
 const emit=defineEmits<{ update:[photo:PhotoAsset]; busy:[value:boolean] }>()
 const canvas=ref<HTMLCanvasElement>(), cropCanvas=ref<HTMLCanvasElement>(), layers=ref<PhotoLayers>()
 const step=ref(2), busy=ref(false), error=ref(''), notice=ref(''), dirty=ref(false)
 const tool=ref<'region-restore'|'region-erase'|'brush-erase'|'brush-restore'>('region-erase'), radius=ref(12)
 const edits=ref<PhotoStroke[]>([]), undo=ref<number[]>([]), redo=ref<PhotoStroke[][]>([])
-const fit=ref({outfit:'dark-suit' as PhotoEdit['outfit'],scale:100,x:0,y:0,rotation:0,collar:35,feather:1,background:'FFFFFF',size:'one-inch' as PhotoEdit['size'],zoom:1,cropX:50,cropY:50})
+const fit=ref({outfit:(props.outfitAvailable ? 'dark-suit' : 'none') as PhotoEdit['outfit'],scale:100,x:0,y:0,rotation:0,collar:35,feather:1,background:'FFFFFF',size:'one-inch' as PhotoEdit['size'],zoom:1,cropX:50,cropY:50})
 const resultKey=ref(''), resultRevision=ref(0), saved=ref(false)
 let disposed=false, frame=0, raster:ImageData|undefined, mask:Uint8ClampedArray|undefined, matte:Uint8ClampedArray|undefined, locked:Uint8ClampedArray|undefined, neck:Uint8ClampedArray|undefined
 let alpha:Uint8ClampedArray|undefined, fullAlpha:Uint8ClampedArray|undefined, garments:Record<string,HTMLImageElement>={}
@@ -34,12 +34,19 @@ async function prepare(){
   busy.value=true;error.value='';notice.value='正在自动识别头部、头发与颈部…'
   try{
     const data=await preparePhotoEditor(props.photo.id),w=data.width,h=data.height
-    const loaded=await Promise.all([pixels(data.source,w,h),pixels(data.mask,w,h),pixels(data.matte,w,h),pixels(data.locked,w,h),pixels(data.neck,w,h),image(data.garments['dark-suit'].image),image(data.garments['gray-suit'].image)])
+    const garmentTasks: Promise<HTMLImageElement | null>[] = [
+      data.garments?.['dark-suit']?.image ? image(data.garments['dark-suit'].image) : Promise.resolve(null),
+      data.garments?.['gray-suit']?.image ? image(data.garments['gray-suit'].image) : Promise.resolve(null),
+    ]
+    const loaded=await Promise.all([pixels(data.source,w,h),pixels(data.mask,w,h),pixels(data.matte,w,h),pixels(data.locked,w,h),pixels(data.neck,w,h),...garmentTasks])
     if(disposed)return
     raster=loaded[0] as ImageData
     const gray=(i:number)=>Uint8ClampedArray.from({length:w*h},(_,p)=>(loaded[i] as ImageData).data[p*4]!)
     mask=gray(1);matte=gray(2);locked=gray(3);neck=gray(4);alpha=new Uint8ClampedArray(mask);fullAlpha=new Uint8ClampedArray(matte)
-    garments={'dark-suit':loaded[5] as HTMLImageElement,'gray-suit':loaded[6] as HTMLImageElement}
+    garments={}
+    if(loaded[5]) garments['dark-suit']=loaded[5] as HTMLImageElement
+    if(loaded[6]) garments['gray-suit']=loaded[6] as HTMLImageElement
+    if(!props.outfitAvailable || !garments[fit.value.outfit]) fit.value.outfit='none'
     offscreen=document.createElement('canvas');garmentCanvas=document.createElement('canvas');offscreen.width=garmentCanvas.width=w;offscreen.height=garmentCanvas.height=h
     layers.value=data;edits.value=[];undo.value=[];redo.value=[];resultKey.value='';step.value=2
     Object.assign(fit.value,suggestedCrop(w,h,locked,mask,fit.value.size))
@@ -122,7 +129,7 @@ onBeforeUnmount(()=>{disposed=true;cancelAnimationFrame(frame);window.removeEven
 
 <template>
   <section class="editor" aria-label="证件照编辑器" :aria-busy="busy">
-    <ol class="steps" aria-label="制作步骤"><li v-for="(title,index) in titles" :key="title" :class="{active:step===index+1,done:step>index+1}"><span>{{ index+1 }}</span>{{ title }}</li></ol>
+    <ol class="steps" aria-label="制作步骤"><li v-for="(title,index) in titles" :key="title" :class="{active:step===index+1,done:step>index+1}"><button v-if="index>=1 && layers" type="button" class="step-btn" :disabled="busy" @click="step=index+1"><span>{{ index+1 }}</span>{{ title }}</button><template v-else><span>{{ index+1 }}</span>{{ title }}</template></li></ol>
     <p v-if="error" class="error" role="alert">{{ error }}</p><p v-if="notice" class="notice" role="status">{{ notice }}</p>
     <div v-if="!layers" class="loading"><p>{{ busy?'正在准备可编辑图层，首次运行可能较慢…':'分割尚未完成，原图仍保留。' }}</p><button :disabled="busy" @click="prepare">重新分割</button></div>
     <template v-else>
@@ -137,7 +144,7 @@ onBeforeUnmount(()=>{disposed=true;cancelAnimationFrame(frame);window.removeEven
             <p class="hint">恢复会补回原图像素；若补入旧衣服或背景，可再次擦除。面部不会被擦除。</p>
           </template>
           <template v-if="step===3||step===4">
-            <label>正式服装<select v-model="fit.outfit"><option value="dark-suit">深色领带西装</option><option value="gray-suit">灰色领带西装</option><option value="none">保留原服装</option></select></label>
+            <label>正式服装<select v-model="fit.outfit"><option v-if="outfitAvailable" value="dark-suit">深色领带西装</option><option v-if="outfitAvailable" value="gray-suit">灰色领带西装</option><option value="none">保留原服装</option></select></label>
             <template v-if="fit.outfit!=='none'">
               <p class="hint">在照片上拖拽移动衣服，缩放与旋转仅作用于正装。</p>
               <label>服装大小 {{ Math.round(fit.scale) }}%<input v-model.number="fit.scale" type="range" min="60" max="150"></label>
@@ -175,6 +182,8 @@ onBeforeUnmount(()=>{disposed=true;cancelAnimationFrame(frame);window.removeEven
 .editor { margin-top: 16px; padding: 20px clamp(16px,1.7vw,26px); border: 1px solid #fffffff0; border-radius: 20px; background: linear-gradient(120deg,#ffffffdf,#f2f8ffcb); box-shadow: inset 0 1px 1px white, 0 5px 19px #537eb01a; }
 .steps { display: flex; flex-wrap: wrap; gap: 8px 16px; list-style: none; margin: 0 0 15px; padding: 0 0 14px; border-bottom: 1px solid #d3e2f1; }
 .steps li { display: flex; align-items: center; gap: 6px; color: #506882; font-size: 12px; }
+.steps .step-btn { display: inline-flex; align-items: center; gap: 6px; padding: 2px 6px; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.steps .step-btn:hover:not(:disabled) { color: #1d54bd; }
 .steps span { display: grid; place-items: center; width: 23px; height: 23px; border: 1px solid #d4e2f0; border-radius: 50%; background: #f4f8fc; }
 .steps .active { color: #1d54bd; font-weight: 650; }
 .active span { background: #225ee5; border-color: #225ee5; color: white; }

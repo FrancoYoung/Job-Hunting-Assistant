@@ -13,7 +13,7 @@ const route = useRoute()
 const security = computed(() => route.query.tab === 'security')
 const profileLocation = computed(() => ({ path: '/account', query: { ...route.query, tab: undefined } }))
 const securityLocation = computed(() => ({ path: '/account', query: { ...route.query, tab: 'security' } }))
-const { profile, completeness, state, completenessState, retry } = useAccountProfileOverview(() => security.value ? null : props.user.userId)
+const { profile, completeness, state, completenessState, retry } = useAccountProfileOverview(() => props.user.userId)
 const totalChecks = 5
 const completedChecks = computed(() => totalChecks - (completeness.value?.missing.length ?? totalChecks))
 </script>
@@ -101,7 +101,11 @@ const completedChecks = computed(() => totalChecks - (completeness.value?.missin
 .account-tools .resume-link { color: var(--account-accent); border-color: #85a9d299; background: #eef6ffc7; }
 .account-toolbar a:focus-visible, .account-panel :is(a, button):focus-visible { outline: 2px solid var(--account-accent); outline-offset: 3px; }
 .resume-link span { margin-left: 4px; }
-.account-columns { display: grid; grid-template-columns: minmax(0, 2.12fr) minmax(280px, 1fr); gap: 18px; align-items: start; }
+.account-columns { display: grid; grid-template-columns: minmax(0, 2.12fr) minmax(260px, 1fr); gap: 18px; align-items: start; }
+@media (max-width: 900px) {
+  .account-toolbar { flex-wrap: wrap; }
+  .account-columns { grid-template-columns: minmax(0, 1fr); }
+}
 .account-main-column, .account-rail { display: grid; min-width: 0; gap: 14px; }
 .account-panel { min-width: 0; padding: 23px var(--account-card-padding); }
 .account-panel h2 { margin: 0; font-size: 18px; line-height: 1.5; letter-spacing: -.02em; }

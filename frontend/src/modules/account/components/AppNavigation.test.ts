@@ -74,7 +74,7 @@ describe('product navigation', () => {
     expect(await render('STUDENT', '/resumes')).not.toContain('aria-label="简历导航"')
     const creation = await render('STUDENT', '/resumes?new=1')
     const creationNavigation = creation.match(/<nav[^>]*aria-label="简历导航"[\s\S]*?<\/nav>/)?.[0] ?? ''
-    expect(creationNavigation).toMatch(/<span[^>]*>从模版创建<\/span>/)
+    expect(creationNavigation).toMatch(/<span[^>]*>从模板创建<\/span>/)
     expect(creationNavigation).toMatch(/href="\/resumes"[^>]*>返回我的简历<\/a>/)
     expect(creationNavigation.match(/<a\s/g)).toHaveLength(1)
     expect(creationNavigation).not.toContain('>新建简历</a>')

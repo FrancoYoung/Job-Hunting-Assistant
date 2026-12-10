@@ -52,7 +52,7 @@ public class RecommendationService {
         var candidates = catalog.filteredPostings(kind, keyword, category, direction, city, education, false);
         var ranked = hasExperience ? rankExperience(candidates, profile, details, city, direction, directionNames) : List.<Recommendation>of();
         if (includeAlternatives && ranked.size() < ALTERNATIVE_TARGET) {
-            ranked = addAlternatives(ranked, candidates, preferences, directionNames);
+            ranked = addAlternatives(ranked, candidates, details, preferences, directionNames);
         }
         var current = snapshot(owner, true);
         if (profile == null ? current != null : current == null || !sameRevision(profile, current.profileId(), current.revision()))
@@ -71,11 +71,12 @@ public class RecommendationService {
             var match = matching.match(profile, batch,
                     new TargetRequirements(posting.id(), Long.toString(posting.revision()), requirements), MatchingRule.DRAFT_V1);
             if (match.items().stream().noneMatch(item -> item.status() == MatchStatus.MATCHED || item.status() == MatchStatus.PARTIAL)) continue;
-            result.add(new Recommendation(posting, match, checks(posting.value(), city, direction, directionNames, details.preferences()),
+            result.add(new Recommendation(posting, match, checks(posting.value(), city, direction, directionNames, details, details.preferences()),
                     evidence.matchedTitles(match), Basis.EXPERIENCE));
         }
         return result.stream()
                 .sorted(Comparator.comparing((Recommendation r) -> r.match().score(), Comparator.reverseOrder())
+                        .thenComparing(RecommendationService::directionMatched, Comparator.reverseOrder())
                         .thenComparing(RecommendationService::preferenceMatches, Comparator.reverseOrder())
                         .thenComparing(r -> r.match().evidenceCoverage(), Comparator.reverseOrder())
                         .thenComparing(r -> r.posting().id()))
@@ -83,17 +84,19 @@ public class RecommendationService {
     }
 
     private List<Recommendation> addAlternatives(List<Recommendation> ranked, List<Resource<Posting>> candidates,
-                                                 Preferences preferences, Map<String, String> directionNames) {
+                                                 ConfirmedProfile details, Preferences preferences, Map<String, String> directionNames) {
         var selected = new HashSet<String>();
         ranked.forEach(item -> selected.add(item.posting().id()));
         var result = new ArrayList<>(ranked);
-        // The catalog already sorted candidates newest first; the basis sort preserves that order within each basis.
+        // The catalog already sorted candidates newest first; preserve that order within equal preference tiers.
         candidates.stream().filter(posting -> !selected.contains(posting.id())).map(posting -> {
             // The catalog has already applied explicit filters. Only saved preferences distinguish the two bases.
-            var conditions = checks(posting.value(), "", "", directionNames, preferences);
+            var conditions = checks(posting.value(), "", "", directionNames, details, preferences);
             var basis = conditions.stream().anyMatch(c -> "MATCHED".equals(c.status())) ? Basis.PREFERENCE : Basis.DISCOVERY;
             return new Recommendation(posting, null, conditions, Map.of(), basis);
-        }).sorted(Comparator.comparing(item -> item.basis() != Basis.PREFERENCE))
+        }).sorted(Comparator.comparing((Recommendation item) -> item.basis() != Basis.PREFERENCE)
+                        .thenComparing(RecommendationService::directionMatched, Comparator.reverseOrder())
+                        .thenComparing(RecommendationService::preferenceMatches, Comparator.reverseOrder()))
                 .limit(ALTERNATIVE_TARGET - ranked.size()).forEach(result::add);
         return List.copyOf(result);
     }
@@ -147,21 +150,28 @@ public class RecommendationService {
         return (int) recommendation.conditions().stream().filter(c -> "MATCHED".equals(c.status())).count();
     }
 
+    private static int directionMatched(Recommendation recommendation) {
+        return recommendation.conditions().stream()
+                .anyMatch(c -> "求职方向".equals(c.field()) && "MATCHED".equals(c.status())) ? 1 : 0;
+    }
+
     private List<ConditionCheck> checks(Posting p, String city, String direction, Map<String, String> directionNames,
-                                        Preferences preferences) {
+                                        ConfirmedProfile details, Preferences preferences) {
         var c = p.conditions() == null ? new Conditions("", "", "") : p.conditions();
         var preferredCities = specified(city) ? List.of(city) : preferences.confirmed() ? preferences.cities() : List.<String>of();
         var expectedCity = specified(c.city()) ? c.city() : String.join("、", CatalogService.citiesOf(p));
         var cities = preferredCities.stream().anyMatch(value -> CatalogService.cityMatches(p, value));
+        var educationActual = confirmedEducation(details);
+        var educationMatches = specified(educationActual) && educationSatisfies(c.education(), educationActual);
         var conditions = new ArrayList<>(List.of(
                 check("城市偏好", expectedCity, String.join("、", preferredCities), cities),
-                check("学历", c.education(), "", false), check("年级", c.grade(), "", false)));
+                check("学历", c.education(), educationActual, educationMatches), check("年级", c.grade(), "", false)));
         if (!preferences.confirmed()) return List.copyOf(conditions);
 
         if (!specified(direction) && !preferences.directions().isEmpty()) {
             var roleName = directionNames.getOrDefault(p.directionId(), p.title());
             boolean preferredDirection = preferences.directions().stream().anyMatch(value ->
-                    Objects.equals(p.directionId(), value) || containsDirection(roleName, value) || containsDirection(p.title(), value));
+                    matchesDirection(p, roleName, value));
             conditions.add(check("求职方向", roleName, String.join("、", preferences.directions()), preferredDirection));
         }
         if (preferences.jobType() != null) {
@@ -174,6 +184,70 @@ public class RecommendationService {
             conditions.add(check("求职类型", sourceType, preferredType, matches));
         }
         return List.copyOf(conditions);
+    }
+
+    private static boolean matchesDirection(Posting p, String roleName, String preferred) {
+        if (!specified(preferred)) return false;
+        if (Objects.equals(p.directionId(), preferred) || containsDirection(roleName, preferred) || containsDirection(p.title(), preferred))
+            return true;
+        String pref = preferred.strip().toLowerCase(Locale.ROOT);
+        String target = (Objects.toString(p.directionId(), "") + " " + Objects.toString(roleName, "") + " " + Objects.toString(p.title(), ""))
+                .toLowerCase(Locale.ROOT);
+        if (pref.matches(".*(后端|后台|服务端|backend|软件开发|软件研发).*")) {
+            String dirAndRole = (Objects.toString(p.directionId(), "") + " " + Objects.toString(roleName, "")).toLowerCase(Locale.ROOT);
+            String titleOnly = Objects.toString(p.title(), "").toLowerCase(Locale.ROOT);
+            return dirAndRole.matches(".*(backend|后端|后台|服务端|软件开发|软件研发).*")
+                    || titleOnly.matches(".*(backend|后端|后台|服务端|软件开发|软件研发|java|golang|c\\+\\+).*");
+        }
+        if (pref.matches(".*(前端|frontend|web).*"))
+            return target.matches(".*(frontend|前端|web).*");
+        if (pref.matches(".*(算法|机器学习|人工智能|ai|大模型|深度学习|nlp|cv).*"))
+            return target.matches(".*(machine-learning|算法|机器学习|人工智能|大模型|深度学习).*");
+        if (pref.matches(".*(数据开发|数据工程|数仓|大数据).*"))
+            return target.matches(".*(data-engineering|数据工程|数据开发|大数据|数仓).*");
+        if (pref.matches(".*(数据分析|商业分析|数据运营).*"))
+            return target.matches(".*(data-analysis|数据分析|商业分析).*");
+        if (pref.matches(".*(测试|测开|质量保障|qa).*"))
+            return target.matches(".*(testing|测试|测开|质量保障).*");
+        if (pref.matches(".*(客户端|移动端|android|ios|mobile).*"))
+            return target.matches(".*(mobile|客户端|移动端|android|ios).*");
+        if (pref.matches(".*(产品).*")) return target.matches(".*(product|产品).*");
+        if (pref.matches(".*(设计|ui|ux|交互|视觉).*")) return target.matches(".*(design|设计|交互|视觉).*");
+        if (pref.matches(".*(运营).*")) return target.matches(".*(operations|运营).*");
+        if (pref.matches(".*(人力|hr|招聘).*")) return target.matches(".*(hr|人力|招聘).*");
+        if (pref.matches(".*(市场|营销|商务|品牌).*")) return target.matches(".*(marketing|市场|营销|商务|品牌).*");
+        return false;
+    }
+
+    private static String confirmedEducation(ConfirmedProfile details) {
+        if (details == null || details.experiences() == null) return "";
+        int bestRank = 0;
+        String bestLabel = "";
+        for (var exp : details.experiences()) {
+            if (!exp.confirmed() || exp.module() != ProfileDocument.Module.EDUCATION) continue;
+            String text = (Objects.toString(exp.title(), "") + " " + Objects.toString(exp.originalText(), ""));
+            int rank = educationRank(text);
+            if (rank > bestRank) {
+                bestRank = rank;
+                bestLabel = switch (rank) { case 4 -> "博士"; case 3 -> "硕士"; case 2 -> "本科"; case 1 -> "大专"; default -> ""; };
+            }
+        }
+        return bestLabel;
+    }
+
+    private static int educationRank(String text) {
+        if (text == null || text.isBlank()) return 0;
+        if (text.contains("博士")) return 4;
+        if (text.contains("硕士") || text.contains("研究生")) return 3;
+        if (text.contains("本科") || text.contains("学士")) return 2;
+        if (text.contains("大专") || text.contains("专科")) return 1;
+        return 0;
+    }
+
+    private static boolean educationSatisfies(String expected, String actual) {
+        int req = educationRank(expected), act = educationRank(actual);
+        if (req == 0 || act == 0) return false;
+        return act >= req;
     }
 
     private static boolean containsDirection(String candidate, String preferred) {

@@ -9,7 +9,7 @@ const route = useRoute()
     <p v-if="checking">正在检查匹配所需的服务…</p>
     <p v-else-if="error" role="alert">{{ error }}</p>
     <p v-else>{{ message || '已确认经历与岗位 AI 服务可用，可以进行匹配。' }}</p>
-    <p v-if="storage === 'LOCAL_VOLATILE'">当前为临时存储，重启后数据会清空。</p>
+    <p v-if="storage === 'LOCAL_VOLATILE'">当前为临时演示环境。</p>
     <RouterLink v-if="!signedIn" :to="{ path: '/account', query: { redirect: route.fullPath } }">登录后继续</RouterLink>
     <RouterLink v-else to="/profile">查看个人经历</RouterLink>
     <button type="button" :disabled="checking" @click="$emit('refresh')">刷新功能状态</button>
@@ -34,6 +34,6 @@ button {
 .jobs-workspace .availability a { margin: 0; text-underline-offset: 3px; }
 .jobs-workspace .availability button { background: #f8fbffbf; border-radius: 8px; }
 .jobs-workspace .availability button:hover:not(:disabled) { background: #fff; border-color: var(--detail-accent); }
-.jobs-workspace .availability button:disabled { opacity: .65; cursor: wait; }
+.jobs-workspace .availability button:disabled { opacity: .65; cursor: default; }
 .jobs-workspace .availability [role="alert"] { color: #923f36; }
 </style>

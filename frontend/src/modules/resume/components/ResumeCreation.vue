@@ -14,14 +14,19 @@ const facts = ref<ConfirmedProfile | null>(null), selected = ref<string[]>([]), 
 const name = ref('我的求职简历'), language = ref<'zh-CN' | 'en'>('zh-CN'), target = ref<JobTargetDetails | null>(null)
 const loading = ref(false), error = ref(''), creating = ref(false), targetError = ref('')
 const creation = deferredResumeCreation(createResume), pending = creation.pending
+const isQaSupplement = (f: { module: string; customModule?: string; title: string }) =>
+  (f.module === 'CUSTOM' && f.customModule === '对话补充') || f.title.startsWith('问答补充：')
 const usable = computed(() => facts.value?.experiences.filter(f => f.confirmed && f.originalText.trim() && f.originalText.length <= 6000 && !(f.module === 'SKILL' && f.mastery === 'NOT_MASTERED')) ?? [])
+const primaryUsable = computed(() => usable.value.filter(f => !isQaSupplement(f)))
 let serial = 0
 async function load() {
   const ticket = ++serial; loading.value = true; error.value = ''; facts.value = null; selected.value = []; target.value = null; targetError.value = ''
   try {
     const value = await getResumeFacts()
     if (ticket !== serial) return
-    facts.value = value; selected.value = usable.value.slice(0, 20).map(f => f.factId)
+    facts.value = value
+    const defaults = primaryUsable.value.length ? primaryUsable.value : usable.value
+    selected.value = defaults.slice(0, 20).map(f => f.factId)
     if (value.basics.confirmed && value.basics.name) name.value = `${value.basics.name}的简历`.slice(0, 100)
     if (typeof route.query.targetId === 'string') {
       try { const job = await getTargetDetails(route.query.targetId); if (ticket === serial) target.value = job }
@@ -67,13 +72,13 @@ onBeforeUnmount(() => { serial++; creation.reset(); window.removeEventListener('
           <input v-model="name" maxlength="100" required placeholder="如：前端开发 · 校招简历">
         </label>
         <div v-if="usable.length" class="selection-actions">
-          <button type="button" @click="selected = usable.slice(0, 20).map(f => f.factId)">选中前 {{ Math.min(usable.length, 20) }} 条</button>
+          <button type="button" @click="selected = (primaryUsable.length ? primaryUsable : usable).slice(0, 20).map(f => f.factId)">选中主要经历（{{ Math.min((primaryUsable.length ? primaryUsable : usable).length, 20) }} 条）</button>
           <button type="button" @click="selected = []">清空选择</button>
         </div>
         <label v-for="fact in usable" :key="fact.factId" class="fact-option">
           <input v-model="selected" type="checkbox" :value="fact.factId" :disabled="selected.length >= 20 && !selected.includes(fact.factId)">
           <span>
-            <strong>{{ fact.title }}</strong>
+            <strong>{{ fact.title }} <em v-if="isQaSupplement(fact)" class="qa-pill">AI 对话补充</em></strong>
             <small v-if="fact.organization">{{ fact.organization }}</small>
             <span class="excerpt">{{ fact.originalText }}</span>
           </span>
@@ -84,7 +89,7 @@ onBeforeUnmount(() => { serial++; creation.reset(); window.removeEventListener('
           <RouterLink class="link-button" :to="{ path: '/profile', query: typeof route.query.targetId === 'string' ? { targetId: route.query.targetId } : {} }">去添加或导入经历 →</RouterLink>
         </div>
         <RouterLink v-else-if="usable.length" class="profile-link" to="/profile">更新经历库 →</RouterLink>
-        <details>
+        <details :open="!!target || !!route.query.targetId || !!targetError">
           <summary>目标岗位与语言 · 选填</summary>
           <p v-if="targetError" class="error" role="alert">{{ targetError }}</p>
           <JobsTargetPicker :target-id="target?.target.targetId ?? ''" :disabled="creating || !!pending" @select="target = $event"/>
@@ -146,6 +151,7 @@ a:not(:hover) { text-decoration: none; }
 .fact-option > span { min-width: 0; overflow-wrap: anywhere; }
 .fact-option strong, .fact-option small { display: block; }
 .fact-option strong { font-size: 14px; }
+.qa-pill { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 8px; background: #e8f1fb; color: #3d6290; font-style: normal; font-size: 11px; font-weight: 500; }
 .excerpt { display: -webkit-box; margin-top: 4px; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .profile-link { display: inline-block; padding: 12px 0 0; }
 .empty { margin-top: 15px; padding: 22px 14px; border: 1px solid #d3e2f1; border-radius: 13px; background: #eff6ffbd; text-align: center; }

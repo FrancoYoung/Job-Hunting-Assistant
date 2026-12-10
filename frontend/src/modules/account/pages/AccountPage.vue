@@ -81,7 +81,7 @@ function readableError(cause: unknown): string {
   if (!(cause instanceof ApiError)) return '操作未完成，请稍后重试。'
   if (cause.status === 501) return '账号服务暂不可用，请稍后重试。'
   if (cause.code === 'INVALID_CREDENTIALS') return '用户名或密码不正确，请检查后重试。'
-  if (cause.code === 'CSRF_INVALID') return '安全令牌已更新，请再次点击提交。'
+  if (cause.code === 'CSRF_INVALID') return '页面状态已更新，请再次点击提交。'
   if (cause.code === 'RATE_LIMITED' && cause.data && typeof cause.data === 'object') {
     const seconds = (cause.data as { retryAfterSeconds?: unknown }).retryAfterSeconds
     if (typeof seconds === 'number' && seconds > 0) return `尝试过于频繁，请 ${Math.ceil(seconds)} 秒后重试。`
@@ -193,7 +193,7 @@ onBeforeUnmount(() => { password.value = ''; confirmPassword.value = ''; clearIn
         </div>
         <template v-else-if="isAuthenticated && user">
           <p v-if="route.query.reason === 'forbidden'" class="error-message" role="alert">当前账号无权访问管理页面。</p>
-          <p v-if="guestAvailable" class="warning-message">登录前检测到游客空间。登录成功不代表资料已迁入，请通过接续入口核对。</p>
+          <p v-if="guestAvailable" class="warning-message">登录前检测到游客浏览记录。如需把游客资料迁入账号，<RouterLink to="/account/continuation">前往接续页核对 →</RouterLink></p>
           <p v-if="formError || (route.query.intentId !== undefined && !validIntentId) || route.query.reason === 'invalid-intent'" class="error-message" role="alert">{{ formError || '接续入口标识无效，请从岗位选择重新开始。' }}</p>
           <RouterLink v-if="validIntentId" class="intent-link" :to="{ name: 'AccountContinuationPage', query: { intentId: validIntentId } }">继续核对接续资料 <span aria-hidden="true">→</span></RouterLink>
           <p v-if="notice" class="warning-message" role="status">{{ notice }}</p>
@@ -206,7 +206,7 @@ onBeforeUnmount(() => { password.value = ''; confirmPassword.value = ''; clearIn
           <p v-if="status === 'DISABLED'" class="error-message" role="alert">{{ error?.message || '账号暂不可用，请联系管理员。' }}</p>
           <p v-if="status === 'GUEST'" class="purpose-message">当前以游客身份浏览。个人经历、简历和 AI 工具需登录后使用。</p>
           <p v-if="validIntentId" class="purpose-message">登录后核对原经历资料和目标岗位的接续。</p>
-          <p v-if="route.query.redirect" class="purpose-message">登录后返回原页面继续操作。</p>
+          <p v-if="route.query.redirect" class="purpose-message">登录后将自动返回：{{ String(route.query.redirect).startsWith('/ai-tools') ? 'AI 工具' : String(route.query.redirect).startsWith('/resumes') ? '我的简历' : String(route.query.redirect).startsWith('/profile') ? '我的经历' : String(route.query.redirect).startsWith('/jobs') ? '找岗位' : '原页面' }}。</p>
           <div class="mode-switch" aria-label="选择登录或注册">
             <button type="button" :class="{ active: !isRegister }" :aria-pressed="!isRegister" :disabled="Boolean(busy)" @click="switchMode('login')">登录</button>
             <button type="button" :class="{ active: isRegister }" :aria-pressed="isRegister" :disabled="Boolean(busy)" @click="switchMode('register')">注册</button>
@@ -221,7 +221,7 @@ onBeforeUnmount(() => { password.value = ''; confirmPassword.value = ''; clearIn
             <div class="form-field">
               <label for="account-password">密码</label>
               <div class="password-input"><input id="account-password" v-model="password" name="password" :type="showPassword ? 'text' : 'password'" :autocomplete="isRegister ? 'new-password' : 'current-password'" required :disabled="formDisabled" :aria-invalid="Boolean(fieldErrors.password)" aria-describedby="password-help password-error" /><button type="button" :disabled="formDisabled" :aria-pressed="showPassword" aria-controls="account-password" @click="showPassword = !showPassword">{{ showPassword ? '隐藏' : '显示' }}</button></div>
-              <p id="password-help" class="field-help">12–128 个字符，支持粘贴，可包含空格。</p>
+              <p v-if="isRegister" id="password-help" class="field-help">12–128 个字符，支持粘贴，可包含空格。</p>
               <p v-if="fieldErrors.password" id="password-error" class="field-error">{{ fieldErrors.password }}</p>
             </div>
             <div v-if="isRegister" class="form-field">

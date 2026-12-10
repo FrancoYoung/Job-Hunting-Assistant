@@ -31,7 +31,7 @@ const photoProcessing = ref(false), saving = ref(false), saveError = ref('')
 let saveTimer: ReturnType<typeof setTimeout> | undefined, saveTask: Promise<boolean> | null = null
 const blank = computed(() => route.query.draft === '1' && !id.value)
 const locked = computed(() => busy.value || saving.value || !!firstPending.value || photoProcessing.value)
-const id = computed(() => typeof route.query.id === 'string' ? route.query.id : '')
+const id = computed(() => typeof route.query.id === 'string' ? route.query.id : typeof route.query.resumeId === 'string' ? route.query.resumeId : '')
 const dirty = computed(() => !!draft.value && (!!firstPending.value || initial.value !== JSON.stringify({ name: name.value, version: draft.value })))
 const editorPanels = computed(() => view.value ? ['settings', 'experiences'] : ['experiences', 'settings'])
 const unused = computed(() => facts.value?.experiences.filter(f => f.confirmed && f.originalText.trim() && f.originalText.length <= 6000 && !(f.module === 'SKILL' && f.mastery === 'NOT_MASTERED') && !draft.value?.snapshot.sections.some(s => s.factIds.includes(f.factId))) ?? [])
@@ -152,7 +152,20 @@ async function persistEdits(): Promise<boolean> {
 }
 async function openAi() {
   if (busy.value || !await persistEdits() || !view.value || !draft.value || dirty.value) return
-  await router.push({ path: '/ai-tools', query: { resumeId: view.value.id, versionId: draft.value.id } })
+  await router.push({
+    path: '/ai-tools',
+    query: {
+      resumeId: view.value.id,
+      versionId: draft.value.id,
+      ...(draft.value.snapshot.targetId ? { targetId: draft.value.snapshot.targetId } : {}),
+    },
+  })
+}
+function fitOnePage() {
+  if (!draft.value) return
+  draft.value.design.fontSize = 10
+  draft.value.design.lineHeight = 1.4
+  draft.value.design.margin = 14
 }
 function scheduleSave() {
   clearTimeout(saveTimer)
@@ -323,7 +336,7 @@ function oldSection(section: ResumeSection) { return draft.value?.snapshot.secti
         <p v-if="firstPending" role="status">首次保存结果尚未确认，请重试同一次保存。核对完成前暂不能继续编辑。</p>
         <button v-if="firstPending" class="primary" :disabled="busy" @click="persistFirst()">{{ busy ? '保存中…' : '重试首次保存' }}</button>
       </section>
-      <p v-if="view && view.storageMode !== 'MYSQL'" class="error">当前是内存联调模式，重启会丢失简历。正式使用请启用 MySQL。</p>
+      <p v-if="view && view.storageMode !== 'MYSQL'" class="error">当前为临时演示模式，服务重启后简历不会保留。</p>
 
       <div class="editor-grid" :class="{ 'draft-grid': !view }">
         <div class="editor-controls">
@@ -396,6 +409,7 @@ function oldSection(section: ResumeSection) { return draft.value?.snapshot.secti
                 <label>行距 {{ draft.design.lineHeight }}<input v-model.number="draft.design.lineHeight" type="range" min="1.3" max="2" step="0.1"></label>
                 <label>页边距 {{ draft.design.margin }} mm<input v-model.number="draft.design.margin" type="range" min="12" max="28" step="1"></label>
               </div>
+              <div class="actions"><button type="button" :disabled="locked" @click="fitOnePage">一键紧凑排版（适配一页 A4）</button></div>
             </fieldset>
           </section>
         </div>
@@ -412,7 +426,7 @@ function oldSection(section: ResumeSection) { return draft.value?.snapshot.secti
 
       <section v-if="pdfUrl" ref="pdfPanel" class="card review-panel" tabindex="-1" aria-labelledby="pdf-preview-title">
         <div class="section-heading"><h2 id="pdf-preview-title">已保存版本 · PDF 分页预览</h2><button @click="closePdfPreview">关闭</button></div>
-        <iframe :src="pdfUrl" title="已保存版本 PDF 预览" class="pdf-frame"></iframe>
+        <iframe :src="`${pdfUrl}#navpanes=0`" title="已保存版本 PDF 预览" class="pdf-frame"></iframe>
       </section>
       <section v-if="proposal" id="candidate-review" class="card review-panel">
         <div class="section-heading"><h2>审核修改并创建新版本</h2><button :disabled="busy" @click="proposal = null; selected = []">放弃候选</button></div>

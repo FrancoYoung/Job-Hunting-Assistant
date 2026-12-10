@@ -33,6 +33,9 @@ final class ResumeFactClaims {
 
     private static String normalize(String value) {
         return Normalizer.normalize(value, Normalizer.Form.NFKC)
+            .replaceAll("((?:19|20)\\d{2})\\s*[./年]\\s*(0?[1-9]|1[0-2])\\s*[./月]\\s*(0?[1-9]|[12]\\d|3[01])(?:\\s*日)?(?![0-9])", "$1-$2-$3")
+            .replaceAll("((?:19|20)\\d{2})\\s*[./年]\\s*(0?[1-9]|1[0-2])(?:\\s*月)?(?![0-9])", "$1-$2")
+            .replaceAll("((?:19|20)\\d{2})-([1-9])(?![0-9])", "$1-0$2")
             .replaceAll("百分之\\s*(\\d+(?:\\.\\d+)?)", "$1%")
             .replaceAll("(?i)\\bVue\\.js\\b", "Vue").replaceAll("(?i)\\bReact\\.js\\b", "React")
             .replaceAll("(?i)\\bJS\\b", "JavaScript").replaceAll("(?i)\\bTS\\b", "TypeScript")

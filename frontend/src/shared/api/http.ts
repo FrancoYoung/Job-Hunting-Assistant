@@ -22,7 +22,7 @@ export function configureRequestSecurity(configuration: RequestSecurity | null):
 export async function requestStream<T>(url: string, init: RequestInit, consume: (response: Response) => Promise<T>): Promise<T> {
   const current = security, context = current?.getContext()
   try {
-    if (!current) throw new ApiError(0, 'CSRF_NOT_READY', '安全令牌尚未准备，请刷新后重试。')
+    if (!current) throw new ApiError(0, 'CSRF_NOT_READY', '页面安全校验尚未就绪，请刷新页面后重试。')
     const csrf = await current.getCsrfToken(), headers = new Headers(init.headers)
     if (context !== current.getContext()) throw new ApiError(0, 'SESSION_CHANGED', '登录身份已变化，请重新读取。')
     headers.set(csrf.headerName, csrf.token); headers.set('Accept', 'text/event-stream')
@@ -49,7 +49,7 @@ export async function request<T>(url: string, init?: RequestInit): Promise<T> {
   headers.set('Accept', 'application/json')
   try {
     if (!['GET', 'HEAD', 'OPTIONS'].includes(method) && /^\/api(?:\/|$)/.test(url)) {
-      if (!currentSecurity) throw new ApiError(0, 'CSRF_NOT_READY', '安全令牌尚未准备，请刷新页面后重试。')
+      if (!currentSecurity) throw new ApiError(0, 'CSRF_NOT_READY', '页面安全校验尚未就绪，请刷新页面后重试。')
       const csrf = await currentSecurity.getCsrfToken()
       if (context !== currentSecurity.getContext()) {
         throw new ApiError(0, 'SESSION_CHANGED', '登录状态已变化，请确认当前账号后重试。')
@@ -63,9 +63,9 @@ export async function request<T>(url: string, init?: RequestInit): Promise<T> {
       throw new ApiError(0, 'NETWORK_ERROR', '无法连接服务器，请检查网络后重试。')
     }
     let parsed: unknown
-    try { parsed = await response.json() } catch { throw new ApiError(response.status, 'INVALID_RESPONSE', '服务器未返回有效 JSON，请检查后端或开发代理。') }
+    try { parsed = await response.json() } catch { throw new ApiError(response.status, 'INVALID_RESPONSE', '服务响应异常，请刷新页面或稍后重试。') }
     if (!parsed || typeof parsed !== 'object' || !('code' in parsed) || typeof parsed.code !== 'string' || !('data' in parsed)) {
-      throw new ApiError(response.status, 'INVALID_RESPONSE', '接口响应不符合约定的格式。')
+      throw new ApiError(response.status, 'INVALID_RESPONSE', '服务返回数据异常，请稍后重试。')
     }
     const body = parsed as ApiResponse<T>
     if (!response.ok || body.code !== 'OK') {

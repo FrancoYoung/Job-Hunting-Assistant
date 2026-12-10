@@ -89,7 +89,7 @@ const session = createProfileDraft({
   getItem: key => localStorage.getItem(key), setItem: (key, value) => localStorage.setItem(key, value), removeItem: key => localStorage.removeItem(key),
 }, async action => {
   if (typeof navigator === 'undefined' || !navigator.locks)
-    return Promise.reject(new Error('当前浏览器不支持安全的多页面保存。请导出备份，或使用支持 Web Locks 的浏览器。'))
+    return Promise.reject(new Error('当前浏览器版本暂不支持多标签页协同保存，建议先导出备份或升级至最新版主流浏览器。'))
   return await navigator.locks.request(guestStorageKey, () => action())
 })
 

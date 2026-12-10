@@ -59,9 +59,10 @@ public class FactCheckService {
             }
             if (ids.isEmpty()) errors.add("缺少可核对的事实原文引用");
             var citedTexts = ids.stream().distinct().map(confirmed::get).toList();
+            var sectionFacts = section.factIds().stream().distinct().map(confirmed::get).filter(Objects::nonNull).toList();
             var missing = ResumeFactClaims.unsupported(section.content(), citedTexts);
             var metadata = String.join("\n", section.title(), section.organization(), section.startDate(), section.endDate());
-            var missingMetadata = ResumeFactClaims.missingDetails(metadata, citedTexts);
+            var missingMetadata = ResumeFactClaims.missingDetails(metadata, sectionFacts.isEmpty() ? citedTexts : sectionFacts);
             if (!missing.isEmpty()) errors.add("事实未支持的主张：" + String.join("、", missing));
             if (!missingMetadata.isEmpty()) errors.add("事实未支持的标题、单位或日期：" + String.join("、", missingMetadata));
             if ("UNSUPPORTED".equals(status)) errors.add(reason);

@@ -9,8 +9,9 @@ function Import-DevEnvironment([string]$Path) {
     $loaded = @{}
     if (-not (Test-Path -LiteralPath $Path)) { return $loaded }
     $allowed = @('DB_URL', 'DB_USER', 'DB_PASSWORD', 'SPRING_PROFILES_ACTIVE',
-        'DEEPSEEK_API_KEY', 'DEEPSEEK_MODEL', 'RESUME_PDF_FONT',
-        'JOBS_AI_ENDPOINT', 'JOBS_AI_MODEL', 'JOBS_AI_KEY', 'JOBS_RECRUITMENT_SOURCE', 'JOBS_RECRUITMENT_ENDPOINT')
+        'DEEPSEEK_API_KEY', 'DEEPSEEK_MODEL', 'DEEPSEEK_BASE_URL', 'RESUME_PDF_FONT',
+        'JOBS_AI_ENDPOINT', 'JOBS_AI_MODEL', 'JOBS_AI_KEY', 'JOBS_RECRUITMENT_SOURCE', 'JOBS_RECRUITMENT_ENDPOINT',
+        'JOBS_CAMPUS_BOOTSTRAP', 'SESSION_COOKIE_SECURE')
     $values = @{}
     $lineNumber = 0
     foreach ($line in Get-Content -LiteralPath $Path -Encoding UTF8) {

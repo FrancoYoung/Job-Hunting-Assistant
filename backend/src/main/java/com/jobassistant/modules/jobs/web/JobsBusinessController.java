@@ -45,16 +45,19 @@ public class JobsBusinessController {
     @GetMapping({"/profiles", "/recruitments"}) public ApiResponse<?> list(jakarta.servlet.http.HttpServletRequest request,
             @RequestParam(defaultValue="") String keyword, @RequestParam(defaultValue="") String categoryId,
             @RequestParam(defaultValue="") String directionId, @RequestParam(defaultValue="") String city,
-            @RequestParam(defaultValue="") String education,
+            @RequestParam(defaultValue="") String education, @RequestParam(defaultValue="") String employmentType,
             @RequestParam(defaultValue="1") int page, @RequestParam(defaultValue="20") int size) {
-        return ApiResponse.ok(catalog.list(kind(request.getRequestURI()), keyword, categoryId, directionId, city, education, false, page, size));
+        return ApiResponse.ok(catalog.list(kind(request.getRequestURI()), keyword, categoryId, directionId, city, education, employmentType, false, page, size));
     }
     @GetMapping({"/profiles/{id}", "/recruitments/{id}"}) public ApiResponse<?> detail(@PathVariable String id, jakarta.servlet.http.HttpServletRequest request) {
         return ApiResponse.ok(catalog.publicOne(kind(request.getRequestURI()), id));
     }
     @GetMapping({"/admin/profiles", "/admin/recruitments"}) public ApiResponse<?> adminList(jakarta.servlet.http.HttpServletRequest request,
+            @RequestParam(defaultValue="") String keyword, @RequestParam(defaultValue="") String categoryId,
+            @RequestParam(defaultValue="") String directionId, @RequestParam(defaultValue="") String city,
+            @RequestParam(defaultValue="") String education, @RequestParam(defaultValue="") String employmentType,
             @RequestParam(defaultValue="1") int page, @RequestParam(defaultValue="20") int size) {
-        return ApiResponse.ok(catalog.list(kind(request.getRequestURI()), "", "", "", "", true, page, size));
+        return ApiResponse.ok(catalog.list(kind(request.getRequestURI()), keyword, categoryId, directionId, city, education, employmentType, true, page, size));
     }
     @PostMapping({"/admin/profiles", "/admin/recruitments"}) public ApiResponse<?> createPosting(jakarta.servlet.http.HttpServletRequest request, @RequestBody Posting posting) {
         return ApiResponse.ok(catalog.save(kind(request.getRequestURI()), JobRecords.id(), 0, posting));
@@ -67,10 +70,12 @@ public class JobsBusinessController {
             jakarta.servlet.http.HttpServletRequest request, @RequestParam long revision) {
         return ApiResponse.ok(catalog.archive(kind(request.getRequestURI()), id, revision));
     }
+    @GetMapping("/jd-analyses") public ApiResponse<?> listJds() { return ApiResponse.ok(jobs.listJdAnalyses()); }
     @PostMapping("/jd-analyses") public ApiResponse<?> createJd(@RequestBody TextInput input) { return ApiResponse.ok(jd.create(input.rawText())); }
     @GetMapping("/jd-analyses/{id}") public ApiResponse<?> getJd(@PathVariable String id) { return ApiResponse.ok(jd.get(id)); }
     @PostMapping("/jd-analyses/{id}/parse") public ApiResponse<?> parseJd(@PathVariable String id, @RequestBody Revision revision) { return ApiResponse.ok(jd.parse(id, revision.baseRevision())); }
     @PostMapping("/jd-analyses/{id}/confirm") public ApiResponse<?> confirmJd(@PathVariable String id, @RequestBody Edit<Posting> edit) { return ApiResponse.ok(jd.confirm(id, edit.baseRevision(), edit.value())); }
+    @GetMapping("/target-snapshots") public ApiResponse<?> listSnapshots() { return ApiResponse.ok(jobs.listSnapshots()); }
     @PostMapping("/target-snapshots") public ApiResponse<?> select(@RequestBody Selection input) { return ApiResponse.ok(jobs.select(input.sourceType(), input.sourceId(), input.sourceRevision())); }
     @GetMapping("/target-snapshots/{id}") public ApiResponse<?> snapshot(@PathVariable String id) { return ApiResponse.ok(jobs.snapshot(id)); }
     @GetMapping("/target-snapshots/{id}/details") public ApiResponse<?> targetDetails(@PathVariable String id) { return ApiResponse.ok(jobs.getTargetDetails(id)); }

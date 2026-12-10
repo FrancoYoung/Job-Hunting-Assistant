@@ -26,6 +26,7 @@ export function useResumeChat() {
   let streamAbort: AbortController | null = null
   const resumeId = computed(() => typeof route.query.resumeId === 'string' ? route.query.resumeId : '')
   const conversationId = computed(() => typeof route.query.conversationId === 'string' ? route.query.conversationId : '')
+  const targetId = computed(() => typeof route.query.targetId === 'string' ? route.query.targetId : '')
   const selected = computed(() => workspace.resumes.value.find(r => r.id === resumeId.value))
   const scope = computed(() => conversationId.value ? `conversation:${conversationId.value}` : `resume:${resumeId.value}`)
   const locked = computed(() => loading.value || busy.value || extraBusy.value || ['CHATTING', 'ENDING'].includes(current.value?.state || ''))
@@ -85,7 +86,14 @@ export function useResumeChat() {
     try {
       if (!conversation) {
         if (!base || !consent.value) return
-        conversation = await startCopilot({ resumeId: resumeId.value, versionId: base.id, externalProcessingConsent: consent.value, localConfirmed: false, allowAutonomousChanges: autoSave.value })
+        conversation = await startCopilot({
+          resumeId: resumeId.value,
+          versionId: base.id,
+          externalProcessingConsent: consent.value,
+          localConfirmed: false,
+          allowAutonomousChanges: autoSave.value,
+          ...(targetId.value ? { targetId: targetId.value } : {}),
+        })
         created = true
         workspace.drafts.set(`conversation:${conversation.id}`, text)
         if (!valid(run, epoch)) return
@@ -227,6 +235,6 @@ export function useResumeChat() {
     } finally { if (valid(run, epoch)) busy.value = false }
   }
   onUnmounted(() => { keepDraft(); alive = false; serial++; streamAbort?.abort() })
-  return { workspace, current, version, resumeId, selected, resumeName, message, consent, autoSave, loading, busy, locked, canSend, error, details, extraBusy, transcript, deleteConfirm, send, act, supplement, acceptSuggestion, load,
+  return { workspace, current, version, resumeId, targetId, selected, resumeName, message, consent, autoSave, loading, busy, locked, canSend, error, details, extraBusy, transcript, deleteConfirm, send, act, supplement, acceptSuggestion, load,
     streamingText, streamActive, agentSteps, questionAnswers, questionSelections, canSyncFacts, factSyncConsent, pendingAnswers, cardAnswer, toggleQuestionOption, chooseQuestionUncertain, clearQuestionUncertain, submitAnswers, stop: () => streamAbort?.abort() }
 }

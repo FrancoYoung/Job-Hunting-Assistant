@@ -61,6 +61,22 @@ public class JobsService implements JobsApi {
         catch (JobsException e) { if (e.status() == 409) return snapshot(id); throw e; }
     }
     public Resource<Snapshot> snapshot(String id) { var entry = records.entry(Kind.SNAPSHOT, id); access.own(entry); return records.resource(entry, Snapshot.class); }
+    public List<Resource<Snapshot>> listSnapshots() {
+        String owner = access.owner();
+        return records.store().list(Kind.SNAPSHOT).stream()
+                .filter(entry -> owner.equals(entry.owner()))
+                .map(entry -> records.resource(entry, Snapshot.class))
+                .sorted(Comparator.<Resource<Snapshot>, java.time.Instant>comparing(Resource::updatedAt).reversed().thenComparing(Resource::id))
+                .limit(50).toList();
+    }
+    public List<Resource<JdDraft>> listJdAnalyses() {
+        String owner = access.owner();
+        return records.store().list(Kind.JD).stream()
+                .filter(entry -> owner.equals(entry.owner()))
+                .map(entry -> records.resource(entry, JdDraft.class))
+                .sorted(Comparator.<Resource<JdDraft>, java.time.Instant>comparing(Resource::updatedAt).reversed().thenComparing(Resource::id))
+                .limit(50).toList();
+    }
     public Resource<Assessment> match(String id, String expectedRevision) {
         String owner = access.owner(); var snapshot = snapshot(id);
         var profile = profiles.getConfirmedSnapshot(owner);

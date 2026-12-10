@@ -32,19 +32,30 @@ const editorTrigger = ref<HTMLElement | null>(null), serverDraftBusy = ref(false
 const basicOpen = ref(false), removed = ref<Experience | null>(null)
 const draftActions = ref<InstanceType<typeof DraftActions> | null>(null)
 function readAccount() { saveLocation(); void draftActions.value?.readAccount() }
-const ready = computed(() => state.document.experiences.filter(usableExperience).length)
-const pending = computed(() => state.document.experiences.filter(e => !e.confirmed).length)
+const isQaSupplement = (entry: Experience) =>
+  (entry.module === 'CUSTOM' && entry.customModule === '对话补充') || entry.title.startsWith('问答补充：')
+const mainExperiences = computed(() => state.document.experiences.filter(e => !isQaSupplement(e)))
+const qaSupplements = computed(() => state.document.experiences.filter(isQaSupplement))
+const ready = computed(() => mainExperiences.value.filter(usableExperience).length)
+const pending = computed(() => mainExperiences.value.filter(e => !e.confirmed).length)
 const archiveHeading = ref<HTMLElement | null>(null)
 const overview = computed(() => [
-  { filter: 'ALL', label: '全部经历', count: state.document.experiences.length },
+  { filter: 'ALL', label: '全部经历', count: mainExperiences.value.length },
   { filter: 'READY', label: '可用于简历', count: ready.value },
   { filter: 'PENDING', label: '待核对', count: pending.value },
 ] as const)
-const visible = computed(() => filterExperiences(state.document.experiences, query.value, category.value, review.value))
-const categories = computed(() => Object.entries(moduleLabels).map(([key, label]) => ({ key: key as ExperienceModule, label, count: state.document.experiences.filter(e => e.module === key).length })))
+const visible = computed(() => filterExperiences(mainExperiences.value, query.value, category.value, review.value))
+const categories = computed(() => Object.entries(moduleLabels).map(([key, label]) => ({ key: key as ExperienceModule, label, count: mainExperiences.value.filter(e => e.module === key).length })))
 const completedFields = computed(() => 5 - completeness.value.missing.length)
 const preferred = ['EDUCATION', 'PROJECT', 'INTERNSHIP', 'SKILL', 'CAMPUS', 'COMPETITION'] as ExperienceModule[]
-function editBasic() { state.document.basics.confirmed = false; touch() }
+function editBasic() { touch() }
+function confirmAllPending() {
+  let changed = false
+  for (const entry of mainExperiences.value) {
+    if (!entry.confirmed && entry.originalText.trim()) { entry.confirmed = true; changed = true }
+  }
+  if (changed) { touch(); void sync.save() }
+}
 function open(entry: Experience, creating = false) { editorTrigger.value = document.activeElement as HTMLElement; isNew.value = creating; editing.value = JSON.parse(JSON.stringify(entry)) }
 function add(module: ExperienceModule = 'PROJECT') {
   if (state.document.experiences.length >= 200) { state.error = '最多保存 200 条经历。'; return }
@@ -54,7 +65,7 @@ function closeEditor() { editing.value = null; void nextTick(() => editorTrigger
 function complete(entry: Experience) {
   const index = state.document.experiences.findIndex(e => e.factId === entry.factId)
   if (index < 0) state.document.experiences.push(entry); else state.document.experiences[index] = entry
-  touch(); category.value = 'ALL'; review.value = 'ALL'; query.value = ''; expandedId.value = entry.factId; closeEditor(); void sync.save()
+  touch(); expandedId.value = entry.factId; closeEditor(); void sync.save()
 }
 function restoreRemoved() { if (!removed.value || state.busy || state.document.experiences.length >= 200) return; if (!state.document.experiences.some(e => e.factId === removed.value!.factId)) state.document.experiences.push(removed.value); removed.value = null; touch(); void sync.save() }
 watch(account.epoch, () => { removed.value = null; editing.value = null; removing.value = null; expandedId.value = null })
@@ -129,19 +140,22 @@ onMounted(() => {
         <section id="experience-archive" class="library-panel" aria-labelledby="library-title">
           <div class="panel-heading">
             <h2 id="library-title" ref="archiveHeading" tabindex="-1">经历档案</h2>
-            <span class="draft-status" v-if="!account.isAuthenticated.value">本机草稿</span>
+            <div class="heading-tools">
+              <button v-if="pending > 0" type="button" class="text-button" :disabled="state.busy" @click="confirmAllPending">一键确认全部待核对（{{ pending }}）</button>
+              <span class="draft-status" v-if="!account.isAuthenticated.value">本机草稿</span>
+            </div>
           </div>
-          <template v-if="state.document.experiences.length">
+          <template v-if="mainExperiences.length">
             <div class="filter-row">
               <label class="search"><span class="sr-only">搜索经历</span><span class="search-icon" aria-hidden="true"></span><input v-model="query" type="search" placeholder="搜索经历、学校或公司"></label>
               <label><span class="sr-only">按核对状态筛选</span><select v-model="review"><option value="ALL">全部状态</option><option value="PENDING">待核对</option><option value="READY">可用于简历</option></select></label>
             </div>
             <div class="category-tabs" role="group" aria-label="按经历类别筛选">
-              <button type="button" :aria-pressed="category === 'ALL'" @click="category = 'ALL'">全部</button>
+              <button type="button" :aria-pressed="category === 'ALL'" @click="category = 'ALL'">全部 <span>{{ mainExperiences.length }}</span></button>
               <button v-for="item in categories.filter(c => c.count || preferred.includes(c.key))" :key="item.key" type="button" :aria-pressed="category === item.key" @click="category = item.key">{{ item.label }} <span v-if="item.count">{{ item.count }}</span></button>
             </div>
           </template>
-          <div v-if="!state.document.experiences.length" class="library-empty">
+          <div v-if="!mainExperiences.length" class="library-empty">
             <div class="empty-copy">
               <h3>从一段教育经历开始</h3>
               <p>记下学校、专业和就读时间，再补充项目、实习或校园活动。</p>
@@ -179,18 +193,27 @@ onMounted(() => {
               </div>
             </article>
           </div>
-          <div v-if="state.document.experiences.length" class="add-types"><span>快速添加</span><button v-for="key in preferred" :key="key" type="button" class="text-button" :disabled="state.busy" @click="add(key)">{{ moduleLabels[key] }}</button><button type="button" class="text-button" :disabled="state.busy" @click="add('CUSTOM')">其他经历</button></div>
+          <div v-if="mainExperiences.length" class="add-types"><span>快速添加</span><button v-for="key in preferred" :key="key" type="button" class="text-button" :disabled="state.busy" @click="add(key)">{{ moduleLabels[key] }}</button><button type="button" class="text-button" :disabled="state.busy" @click="add('CUSTOM')">{{ moduleLabels.CUSTOM }}</button></div>
         </section>
+        <details v-if="qaSupplements.length" class="basics-panel qa-supplements-panel">
+          <summary><span>AI 对话补充事实<small>来自历史 AI 问答，仅作为事实核对依据，不默认塞入简历正文</small></span><span class="summary-status">{{ qaSupplements.length }} 条 <b class="summary-chevron" aria-hidden="true"></b></span></summary>
+          <div class="qa-list">
+            <article v-for="entry in qaSupplements" :key="entry.factId" class="qa-item">
+              <div><strong>{{ entry.title.replace(/^问答补充：/, '') }}</strong><p>{{ entry.originalText }}</p></div>
+              <div class="qa-actions"><button type="button" class="text-button" :disabled="state.busy" @click="open(entry)">编辑</button><button type="button" class="delete-button" :disabled="state.busy" @click="removing = entry; remove()">删除</button></div>
+            </article>
+          </div>
+        </details>
         <details id="basics" class="basics-panel" :open="basicOpen" @toggle="basicOpen = ($event.target as HTMLDetailsElement).open">
           <summary><span>基本信息与联系方式<small>{{ state.document.basics.name || '用于简历页眉' }}</small></span><span class="summary-status">{{ state.document.basics.confirmed ? '已核对' : '去完善' }} <b class="summary-chevron" aria-hidden="true"></b></span></summary>
-          <form @submit.prevent>
+          <form @submit.prevent="void sync.save()">
             <p class="small">至少填写姓名和一种联系方式，核对后可用于生成简历。</p>
             <div class="grid"><label>姓名<input id="profile-name" v-model="state.document.basics.name" autocomplete="name" maxlength="100" @input="editBasic"></label><label>所在城市 · 选填<input v-model="state.document.basics.city" maxlength="100" @input="editBasic"></label><label>联系电话<input id="profile-phone" v-model="state.document.basics.phone" type="tel" autocomplete="tel" maxlength="100" @input="editBasic"></label><label>邮箱<input v-model="state.document.basics.email" type="email" autocomplete="email" maxlength="200" @input="editBasic"></label></div>
-            <label class="check"><input v-model="state.document.basics.confirmed" type="checkbox" @change="touch">我已核对基本信息与联系方式</label>
+            <div class="actions"><label class="check" style="margin:0"><input v-model="state.document.basics.confirmed" type="checkbox" @change="touch">我已核对基本信息与联系方式</label><button type="submit" class="secondary-button" :disabled="state.busy">立即保存</button></div>
           </form>
         </details>
         <div id="profile-save"><DraftActions ref="draftActions" /></div>
-        <details class="advanced"><summary>登录前的资料接续</summary><ServerGuestDraft @busy="serverDraftBusy = $event" /></details>
+        <details v-if="!account.isAuthenticated.value" class="advanced"><summary>登录前的资料接续</summary><ServerGuestDraft @busy="serverDraftBusy = $event" /></details>
       </div>
       <aside class="library-aside">
         <section class="progress-panel">

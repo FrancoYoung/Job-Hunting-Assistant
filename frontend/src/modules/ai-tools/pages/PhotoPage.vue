@@ -8,11 +8,11 @@ const current=computed(()=>photos.value.find(photo=>photo.id===selectedId.value)
 const busy=ref(''),editorBusy=ref(false),error=ref(''),notice=ref(''),connected=ref(false),engineAvailable=ref(false),outfitAvailable=ref(false),revision=ref(0)
 const locked=computed(()=>!!busy.value||editorBusy.value)
 const serviceStatus = computed(() => {
-  if (busy.value === '正在检查服务…') return '正在连接照片服务…'
-  if (!connected.value) return '照片服务尚未连接'
-  return engineAvailable.value && outfitAvailable.value
-    ? '本地分割与正装素材已就绪 · 照片在本机处理'
-    : '本地分割模型或正装素材未就绪，暂时不能编辑'
+  if (busy.value === '正在检查服务…') return '正在连接证件照处理服务…'
+  if (!connected.value) return '证件照服务暂未连接'
+  if (engineAvailable.value && outfitAvailable.value) return '人像抠图与正装换装服务已就绪'
+  if (engineAvailable.value) return '人像抠图与换底裁切已就绪（正装素材未就绪，可使用保留原服装模式）'
+  return '证件照抠图服务尚未启动（如需制作证件照，请启动本地 HivisionIDPhotos 服务，或在简历工作台直接上传并裁切已有照片）'
 })
 const pendingDelete=ref<'original'|'all'|null>(null),uploadInput=ref<HTMLInputElement>(),editor=ref<InstanceType<typeof PhotoEditor>>()
 let generation=0
@@ -40,19 +40,19 @@ onMounted(connect)
             <p>选取光线均匀的单人正面照，露出头顶、颈部和双肩。</p>
             <small>JPG 或 PNG，最大 8 MB</small>
           </div>
-          <input ref="uploadInput" type="file" accept="image/jpeg,image/png" hidden :disabled="locked || !connected || !engineAvailable || !outfitAvailable" @change="chooseFile">
-          <button class="primary" :disabled="locked || !connected || !engineAvailable || !outfitAvailable" @click="uploadInput?.click()">{{ current ? '上传另一张照片' : '选择人像照片' }}</button>
+          <input ref="uploadInput" type="file" accept="image/jpeg,image/png" hidden :disabled="locked || !connected || !engineAvailable" @change="chooseFile">
+          <button class="primary" :disabled="locked || !connected || !engineAvailable" @click="uploadInput?.click()">{{ current ? '上传另一张照片' : '选择人像照片' }}</button>
         </div>
         <div class="service-line">
-          <span class="dot" :class="{ ready: connected && engineAvailable && outfitAvailable }" aria-hidden="true"></span>
+          <span class="dot" :class="{ ready: connected && engineAvailable }" aria-hidden="true"></span>
           <span role="status">{{ serviceStatus }}</span>
           <button :disabled="locked" @click="connect">重新检查</button>
         </div>
       </section>
       <p v-if="error" class="error" role="alert">{{ error }}</p>
       <p v-if="busy || notice" class="notice" role="status">{{ busy || notice }}</p>
-      <PhotoEditor v-if="current?.originalAvailable && engineAvailable && outfitAvailable" :key="account.epoch.value + ':' + current.id"
-        ref="editor" :photo="current" @update="update" @busy="editorBusy = $event" />
+      <PhotoEditor v-if="current?.originalAvailable && engineAvailable" :key="account.epoch.value + ':' + current.id"
+        ref="editor" :photo="current" :outfit-available="outfitAvailable" @update="update" @busy="editorBusy = $event" />
       <section v-else-if="current" class="glass-panel records-panel">
         <h2>{{ current.originalAvailable ? '暂时无法编辑' : '此照片的原图已删除' }}</h2>
         <p>{{ current.originalAvailable ? '照片服务就绪后可继续编辑。' : '继续分割与换装需要重新上传原图。' }}</p>
@@ -82,7 +82,7 @@ onMounted(connect)
           <button :disabled="locked" @click="confirmDelete">确认删除</button><button @click="pendingDelete = null">取消</button>
         </div>
       </section>
-      <p class="tool-note">照片仅供当前账号使用。本地文件在创建 24 小时后的下一次上传或服务启动时清理。离开前请生成并保存结果，蒙版和正装位置仅保留在当前页面。</p>
+      <p class="tool-note">照片仅供当前账号使用。已保存的成片会长期保留；未保存的临时原图会在 24 小时后自动清理。离开前请先生成并保存结果。</p>
     </div>
   </section>
 </template>

@@ -124,9 +124,11 @@
 | `backend/src/main/java/com/jobassistant/modules/jobs/service/JdParserService.java` | JD 结构化提取，预留业务实现位置 |
 | `backend/src/main/java/com/jobassistant/modules/jobs/service/JobRecords.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/jobs/service/JobsAccess.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/jobs/service/JobsAccountDeletionParticipant.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/jobs/service/JobsDataLifecycleService.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/jobs/service/JobsException.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/jobs/service/JobsService.java` | 目标岗位快照，当前调用明确返回未实现错误 |
+| `backend/src/main/java/com/jobassistant/modules/jobs/service/JobsTargetContinuationParticipant.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/jobs/service/MarketHome.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/jobs/service/MatchingService.java` | 基于证据和版本化规则计算匹配度，预留业务实现位置 |
 | `backend/src/main/java/com/jobassistant/modules/jobs/service/RecommendationEvidence.java` | 按文件名承担对应工程职责；变更由所属成员审核 |

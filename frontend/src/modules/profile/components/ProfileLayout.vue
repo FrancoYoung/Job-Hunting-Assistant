@@ -46,15 +46,16 @@ onMounted(() => { inspectStorage(); window.addEventListener('storage', storageCh
 onUnmounted(() => { clearTimeout(saveTimer); decideLeave(false); window.removeEventListener('storage', storageChanged); window.removeEventListener('beforeunload', beforeUnload) })
 </script>
 <template>
-  <section class="profile-workspace" :class="{ 'experience-workspace': !!$slots.overview }">
+  <section class="profile-workspace experience-workspace">
     <div class="profile-cover">
-      <div v-if="$slots.overview" class="hero-scenery" aria-hidden="true"></div>
+      <div class="hero-scenery" aria-hidden="true"></div>
       <nav class="profile-tabs" aria-label="个人资料页面">
         <RouterLink :to="location('/profile')" exact-active-class="selected">经历库</RouterLink>
         <RouterLink :to="location('/profile/preferences')" exact-active-class="selected">求职偏好</RouterLink>
+        <RouterLink :to="location('/profile/import')" exact-active-class="selected">导入简历</RouterLink>
       </nav>
-      <header class="profile-heading">
-        <div class="heading-copy"><h1>{{ title }}<span v-if="!$slots.overview" aria-hidden="true">。</span></h1><p>{{ description }}</p></div>
+      <header class="profile-heading" :class="{ 'compact-heading': !$slots.overview }">
+        <div class="heading-copy"><h1>{{ title }}</h1><p>{{ description }}</p></div>
         <div v-if="$slots.actions" class="heading-actions"><slot name="actions" /></div>
         <div v-if="$slots.overview" class="heading-overview"><slot name="overview" /></div>
       </header>
@@ -140,22 +141,23 @@ dialog::backdrop { background: rgb(23 45 68 / 36%); }
   --jh-accent: #1b51c8;
   --jh-line: #ccdeef;
   --jh-wash: #eaf3ff;
-  --experience-frame: min(92vw, 1360px);
+  --experience-frame: min(calc(100% - 48px), 1320px);
   --glass-edge: 1px solid rgba(255, 255, 255, .93);
   --glass-fill: linear-gradient(120deg, #ffffffd6, #f2f8ffba);
   --glass-shadow: inset 0 1px 1px #fff, 0 7px 24px #507fa518;
   min-height: calc(100vh - 60px);
+  overflow-x: clip;
   background: linear-gradient(145deg, #e1eeff 6%, #f2f7fe 54%, #edf4fd);
 }
 .experience-workspace .profile-cover {
-  position: relative; isolation: isolate; padding: 20px 0 35px;
+  position: relative; isolation: isolate; padding: 20px 0 32px;
   border-bottom: var(--glass-edge);
 }
 .experience-workspace .profile-heading, .experience-workspace .profile-body {
   width: var(--experience-frame); margin-inline: auto;
 }
 .experience-workspace .profile-tabs {
-  position: relative; width: fit-content; margin-left: calc((100% - var(--experience-frame)) / 2);
+  position: relative; width: fit-content; margin-left: max(24px, calc((100% - var(--experience-frame)) / 2));
   padding: 3px; gap: 2px; border: var(--glass-edge); border-radius: 22px;
   background: #e1edfb9c; box-shadow: inset 0 1px 3px #6a8fb11a;
 }
@@ -163,9 +165,19 @@ dialog::backdrop { background: rgb(23 45 68 / 36%); }
 .experience-workspace .profile-tabs a:hover { background: #ffffff85; }
 .experience-workspace .profile-tabs a.selected { color: #1c50bc; background: #fffffff2; box-shadow: 0 1px 5px #577a9b29; }
 .experience-workspace .profile-heading {
-  display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(360px, 1fr);
+  display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(300px, 1fr);
   grid-template-areas: "copy overview" "actions overview"; align-content: center; align-items: center;
-  gap: 17px 6vw; min-height: 0; padding: 17px 0 0; border: 0;
+  gap: 17px clamp(20px, 4vw, 60px); min-height: 0; padding: 17px 0 0; border: 0;
+}
+.experience-workspace .profile-heading.compact-heading {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "copy" "actions";
+  padding: 16px 0 4px;
+}
+@media (max-width: 960px) {
+  .experience-workspace { --experience-frame: calc(100% - 32px); }
+  .experience-workspace .profile-tabs { margin-left: 16px; }
+  .experience-workspace .profile-heading { grid-template-columns: minmax(0, 1fr); grid-template-areas: "copy" "actions" "overview"; }
 }
 .experience-workspace .heading-copy { grid-area: copy; }
 .experience-workspace .heading-actions { grid-area: actions; }

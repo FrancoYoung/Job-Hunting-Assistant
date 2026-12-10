@@ -29,6 +29,11 @@ public class LocalJobsStore implements JobsStore {
         if (old.revision() != expectedRevision) throw JobsException.conflict();
         bucket(kind).remove(id);
     }
+    public synchronized void deleteOwner(String owner) {
+        for (Kind kind : List.of(Kind.JD, Kind.SNAPSHOT, Kind.MATCH)) {
+            bucket(kind).values().removeIf(entry -> owner.equals(entry.owner()));
+        }
+    }
     public String mode() { return "LOCAL_VOLATILE"; }
     private Map<String, Entry> bucket(Kind kind) { return records.computeIfAbsent(kind, ignored -> new LinkedHashMap<>()); }
 }

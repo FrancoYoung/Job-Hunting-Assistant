@@ -109,6 +109,7 @@
 | `backend/src/main/java/com/jobassistant/modules/aitools/repository/MysqlCopilotStore.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/aitools/repository/ResumeAdoptionQueue.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/aitools/service/AiToolsAccountAccess.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/aitools/service/AiToolsAccountDeletionParticipant.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/aitools/service/AiToolsService.java` | 修改候选的公开查询接口，当前调用明确返回未实现错误 |
 | `backend/src/main/java/com/jobassistant/modules/aitools/service/ChatService.java` | 本轮会话与结束后的修改需求提取，预留业务实现位置 |
 | `backend/src/main/java/com/jobassistant/modules/aitools/service/CopilotException.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
@@ -162,6 +163,7 @@
 | `backend/src/test/java/com/jobassistant/modules/aitools/ScoringServiceTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/test/java/com/jobassistant/modules/aitools/TranslationHttpTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/test/java/com/jobassistant/modules/aitools/TranslationServiceTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/test/java/com/jobassistant/modules/aitools/service/ResumeFactClaimsTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `docs/modules/ai-tools/README.md` | 本模块接口、示例及开发说明 |
 | `docs/modules/ai-tools/copilot.env.example` | 项目文档 |
 | `docs/modules/ai-tools/copilot.md` | 项目文档 |
@@ -213,8 +215,11 @@
 | `frontend/src/modules/ai-tools/composables/useWorkspace.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/ai-tools/conversation.css` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/ai-tools/index.ts` | 本模块唯一跨模块公开入口 |
+| `frontend/src/modules/ai-tools/model/markdown.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/ai-tools/model/markdown.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/ai-tools/model/photoEditor.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/ai-tools/model/photoEditor.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/ai-tools/model/textDiff.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/ai-tools/model/workspace.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/ai-tools/model/workspace.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/ai-tools/pages/AiToolsPage.vue` | 会话管理、修改清单、事实校验与评分页面 |

@@ -14,7 +14,7 @@ const links = computed(() => [
 <template>
   <nav class="resume-subnavigation" :class="{ 'creation-navigation': creating }" aria-label="简历导航">
     <div class="subnavigation-inner">
-      <template v-if="creating"><span class="creation-label">从模版创建</span><RouterLink to="/resumes" class="back-to-library">返回我的简历</RouterLink></template>
+      <template v-if="creating"><span class="creation-label">从模板创建</span><RouterLink to="/resumes" class="back-to-library">返回我的简历</RouterLink></template>
       <template v-else-if="editing"><span class="creation-label">编辑简历</span><RouterLink to="/resumes" class="back-to-library">返回我的简历</RouterLink></template>
       <template v-else>
         <RouterLink v-for="link in links" :key="link.to" :to="link.to" custom v-slot="{ href, navigate }">

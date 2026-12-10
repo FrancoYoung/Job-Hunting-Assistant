@@ -18,7 +18,7 @@ const previews = Object.fromEntries(templates.map(item => [item.id, templatePrev
     <div class="catalog-summary"><p>模板内为排版示例。</p><p role="status">已选 <strong>{{ selectedTemplate?.name }}</strong></p></div>
     <div class="catalog-grid" role="group" aria-label="简历模板">
       <article v-for="item in shownTemplates" :key="item.id" :class="['catalog-card', { active: modelValue === item.id }]">
-        <div class="catalog-preview" aria-hidden="true" inert><ResumePreview :version="previews[item.id]!" /></div>
+        <div class="catalog-preview" aria-hidden="true" inert><ResumePreview :version="previews[item.id]!" :show-page-guides="false" /></div>
         <div class="catalog-details">
           <h3><button type="button" :aria-label="`选择${item.name}模板`" :aria-pressed="modelValue === item.id" :disabled="disabled" @click="emit('update:modelValue', item.id)">{{ item.name }}<span v-if="modelValue === item.id" class="selected-badge">已选择</span></button></h3>
           <p class="catalog-caption">{{ item.caption }}</p>
@@ -44,7 +44,7 @@ const previews = Object.fromEntries(templates.map(item => [item.id, templatePrev
 .template.active { border-color: var(--studio-accent); background: #edf4ffdc; box-shadow: inset 0 0 0 1px var(--studio-accent); }
 .template:focus-visible { outline: 2px solid var(--studio-accent); outline-offset: 2px; }
 .template:disabled { opacity: .65; cursor: default; }
-.miniature{display:block;width:78px;height:100px;margin:0 auto 13px;padding:12px 10px;box-sizing:border-box;background:white;box-shadow:0 2px 7px #183b2420;border:1px solid #e1e6e2}.miniature i{display:block;height:3px;background:#cdd9d1;margin:4px 0}.miniature .head{width:40%;height:5px;background:#527963}.miniature .sub{width:70%;height:2px}.columns{display:flex;gap:5px}.columns>span{flex:1}.miniature .heading{background:#809c8c;width:65%;margin-top:8px}.campus .head{margin-left:auto;margin-right:auto}.campus .sub{width:100%;background:#527963}.technical{border-left:4px solid #527963}.technical .heading{background:#527963}.business{border-top:7px solid #527963}.sidebar{background:linear-gradient(90deg,#e9efeb 34%,white 34%)}.sidebar .columns>span:first-child{flex:2}.english .head{background:#28352c;width:65%;height:3px}.english i{height:2px}
+.miniature{display:block;width:78px;height:100px;margin:0 auto 13px;padding:12px 10px;box-sizing:border-box;background:white;box-shadow:0 2px 7px #183b6820;border:1px solid #d5e2f0}.miniature i{display:block;height:3px;background:#c9d8e8;margin:4px 0}.miniature .head{width:40%;height:5px;background:#1c51c9}.miniature .sub{width:70%;height:2px}.columns{display:flex;gap:5px}.columns>span{flex:1}.miniature .heading{background:#5d88d6;width:65%;margin-top:8px}.campus .head{margin-left:auto;margin-right:auto}.campus .sub{width:100%;background:#1c51c9}.technical{border-left:4px solid #1c51c9}.technical .heading{background:#1c51c9}.business{border-top:7px solid #1c51c9}.sidebar{background:linear-gradient(90deg,#edf3fb 34%,white 34%)}.sidebar .columns>span:first-child{flex:2}.english .head{background:#233447;width:65%;height:3px}.english i{height:2px}
 .template-name { display: block; font-size: 13px; line-height: 1.5; font-weight: 650; }
 .template-name > span { display: block; margin-top: 3px; color: var(--studio-muted); font-size: 11px; font-weight: 450; }
 .template.active .template-name > span { color: var(--studio-accent); font-weight: 650; }

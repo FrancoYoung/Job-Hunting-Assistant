@@ -3,10 +3,33 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
 import { useWorkspace } from '../composables/useWorkspace'
 import { useAccountSession } from '@/modules/account'
+import { getResume, type ResumeSection } from '@/modules/resume'
 import { translateText, type TranslationLanguage } from '../api/translation'
 const account = useAccountSession(), workspace = useWorkspace()
 const source = ref(''), sourceLanguage = ref<TranslationLanguage>('zh-CN'), consent = ref(false), output = ref('')
 const busy = ref(false), error = ref(''), notice = ref(''), translatedInput = ref('')
+const selectedResumeId = ref(''), resumeSections = ref<ResumeSection[]>([]), loadingResume = ref(false)
+async function loadResumeSections() {
+  resumeSections.value = []
+  if (!selectedResumeId.value) return
+  loadingResume.value = true
+  try {
+    const view = await getResume(selectedResumeId.value)
+    const current = view.versions.find(v => v.id === view.currentVersionId) ?? view.versions[view.versions.length - 1]
+    resumeSections.value = current?.snapshot.sections ?? []
+  } catch { error.value = '简历内容读取失败，请稍后重试。' }
+  finally { loadingResume.value = false }
+}
+function importSection(section: ResumeSection) {
+  const header = [section.title, section.organization, [section.startDate, section.endDate].filter(Boolean).join(' - ')].filter(Boolean).join(' | ')
+  source.value = `${header}\n${section.content}`.slice(0, 6000)
+  output.value = ''; notice.value = `已导入“${section.title}”，点击下方按钮即可翻译。`
+}
+function importWholeResume() {
+  if (!resumeSections.value.length) return
+  source.value = resumeSections.value.map(s => `${s.title}\n${s.content}`).join('\n\n').slice(0, 6000)
+  output.value = ''; notice.value = '已导入整份简历正文（超过 6000 字已截断），点击下方按钮即可翻译。'
+}
 const targetLanguage = computed<TranslationLanguage>(() => sourceLanguage.value === 'zh-CN' ? 'en' : 'zh-CN')
 const languageName = (language: TranslationLanguage) => language === 'zh-CN' ? '简体中文' : 'English'
 const stale = computed(() => !!output.value && translatedInput.value !== JSON.stringify([source.value, sourceLanguage.value]))
@@ -61,6 +84,17 @@ onUnmounted(() => { alive = false; serial++; window.removeEventListener('beforeu
           </label>
           <button :disabled="busy" aria-label="交换翻译方向" title="交换翻译方向" @click="swap">⇄</button>
           <div><span>翻译为</span><strong>{{ languageName(targetLanguage) }}</strong></div>
+          <label v-if="workspace.resumes.value.length" class="import-resume-picker">
+            从简历导入
+            <select v-model="selectedResumeId" :disabled="busy || loadingResume" @change="loadResumeSections">
+              <option value="">选择一份简历…</option>
+              <option v-for="item in workspace.resumes.value" :key="item.id" :value="item.id">{{ item.name }}</option>
+            </select>
+          </label>
+        </div>
+        <div v-if="resumeSections.length" class="section-chips" aria-label="导入简历段落">
+          <button type="button" :disabled="busy" @click="importWholeResume">导入整份简历</button>
+          <button v-for="sec in resumeSections" :key="sec.sectionId" type="button" :disabled="busy" @click="importSection(sec)">{{ sec.title }}</button>
         </div>
         <div class="translation-panels">
           <section>
@@ -86,7 +120,7 @@ onUnmounted(() => { alive = false; serial++; window.removeEventListener('beforeu
         <p v-if="notice" class="notice" role="status">{{ notice }}</p>
         <p v-if="stale" class="notice" role="status">原文或方向已变化，请重新翻译后使用结果。</p>
         <div class="translation-submit">
-          <label class="conversation-consent"><input v-model="consent" type="checkbox" :disabled="busy">允许将本次原文发送至 DeepSeek 翻译</label>
+          <label class="conversation-consent"><input v-model="consent" type="checkbox" :disabled="busy">允许将本次原文发送至 AI 翻译服务</label>
           <button class="primary" :disabled="busy || !consent || !source.trim() || !workspace.info.value?.configured" @click="translate">
             {{ busy ? '正在翻译…' : targetLanguage === 'en' ? '翻译成英文' : '翻译成中文' }}
           </button>
@@ -100,7 +134,11 @@ onUnmounted(() => { alive = false; serial++; window.removeEventListener('beforeu
 <style scoped>
 .translation-sheet { padding: clamp(16px, 1.7vw, 26px); }
 .translation-language-bar, .translation-language-bar label, .translation-language-bar > div, .translation-panel-title, .translation-panel-title > div, .translation-submit, .translation-submit label { display: flex; align-items: center; }
-.translation-language-bar { gap: 14px; margin-bottom: 18px; }
+.translation-language-bar { gap: 14px; margin-bottom: 18px; flex-wrap: wrap; }
+.import-resume-picker { margin-left: auto; }
+.section-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: -8px 0 14px; }
+.section-chips button { padding: 4px 10px; border: 1px solid #c4d8ee; border-radius: 16px; background: #eef5ff; color: #1b51c8; font-size: 12px; }
+.section-chips button:hover:not(:disabled) { background: #dfeefe; }
 .translation-language-bar label, .translation-language-bar > div { gap: 9px; color: var(--studio-muted); font-size: 13px; }
 .translation-language-bar select, .translation-language-bar strong { min-width: 85px; padding: 7px 10px; border: 1px solid #cddded; border-radius: 9px; background: #ffffffc9; color: var(--studio-ink); font: 550 14px/18px var(--jh-sans); }
 .translation-language-bar strong { text-align: center; }

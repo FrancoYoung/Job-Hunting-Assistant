@@ -15,7 +15,7 @@
   background: #f4f7f8;
   font-synthesis: none;
 }
-body { margin: 0; } a { color: var(--jh-accent); } button { font: inherit; cursor: pointer; } button:disabled { cursor: wait; opacity: .65; }
+body { margin: 0; } a { color: var(--jh-accent); } button { font: inherit; cursor: pointer; } button:disabled { cursor: not-allowed; opacity: .65; }
 .app-shell { display: flex; flex-direction: column; min-height: 100vh; }
 .badge { color: #52676b; background: #eef3f4; padding: 6px 12px; border-radius: 30px; font-size: 12px; }
 .app-main { flex: 1; width: 100%; min-width: 0; max-width: 1440px; padding: 36px 32px; margin: 0 auto; } h1 { margin: 12px 0 16px; font-size: 30px; letter-spacing: -.5px; } h2 { font-size: 18px; margin-top: 0; } p { line-height: 1.8; }
@@ -23,3 +23,7 @@ body { margin: 0; } a { color: var(--jh-accent); } button { font: inherit; curso
 .primary-button { color: #fff; background: #345f83; border: 0; padding: 10px 17px; border-radius: 7px; } a:focus-visible, button:focus-visible { outline: 2px solid #4079a6; outline-offset: 3px; }
 @media(max-width:800px) { .app-main { padding: 24px; } }
 @media(max-width:600px) { .app-main { padding: 24px 16px; } }
+@media print {
+  .site-header, .resume-subnavigation, .jobs-subnavigation, .journey-bar, .workspace-toolbar, .editor-controls, .page-indicator, .a4-break-line { display: none !important; }
+  .app-shell, .app-main, .preview-wrap { background: #fff !important; padding: 0 !important; margin: 0 !important; box-shadow: none !important; border: 0 !important; }
+}

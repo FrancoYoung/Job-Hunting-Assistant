@@ -16,9 +16,10 @@
 }
 
 .jobs-workspace-frame {
-  width: var(--header-frame, min(1160px, calc(100% - 80px)));
+  width: var(--header-frame, min(1160px, calc(100% - 48px)));
   margin-inline: auto;
 }
+.jobs-workspace { overflow-x: clip; }
 
 .jobs-glass-card {
   min-width: 0;

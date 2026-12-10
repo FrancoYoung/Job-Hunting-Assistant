@@ -23,7 +23,7 @@ function failureMessage(cause: unknown): string {
   if (!(cause instanceof ApiError)) return '请求未完成，请重试。'
   if (cause.code === 'REVISION_CONFLICT') return '账号状态已被其他操作修改。请关闭确认框，刷新列表后重新选择。'
   if (cause.code === 'FORBIDDEN' || cause.status === 403) return '当前账号无权执行此操作。'
-  if (cause.status === 501) return '用户管理需要启动 MySQL 模式。'
+  if (cause.status === 501) return '用户管理服务当前不可用，请确认后端持久化存储已启用。'
   return cause.message
 }
 

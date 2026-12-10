@@ -9,5 +9,6 @@ public interface JobsStore {
     List<Entry> list(Kind kind);
     Entry save(Kind kind, String id, String owner, long expectedRevision, String payload);
     void delete(Kind kind, String id, long expectedRevision);
+    default void deleteOwner(String owner) { }
     String mode();
 }

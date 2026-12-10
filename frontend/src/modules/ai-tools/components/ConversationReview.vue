@@ -6,7 +6,8 @@ import { getConversation } from '../api/copilot'
 import { confirmResume, getResume, getResumePdf, type ResumeView } from '@/modules/resume'
 import { useAccountSession, useJobJourney } from '@/modules/account'
 import { ApiError } from '@/shared/api/http'
-const props = defineProps<{ conversation: CopilotConversation }>()
+import { diffResumeText } from '../model/textDiff'
+const props = defineProps<{ conversation: CopilotConversation; resumeName?: string }>()
 const emit = defineEmits<{ update: [value: CopilotConversation] }>()
 const account = useAccountSession(), selected = ref<string[]>([]), busy = ref(false), error = ref(''), notice = ref(''), saved = ref<ResumeView | null>(null)
 const journey = useJobJourney()
@@ -35,6 +36,21 @@ const title = computed(() => {
   return formal.value ? '建议已准备好，等你审核' : '本轮修改建议已生成'
 })
 const changed = computed(() => result.value?.proposal.candidate?.sections.filter(s => JSON.stringify(s) !== JSON.stringify(props.conversation.base.sections.find(old => old.sectionId === s.sectionId))) || [])
+function sectionDiff(sectionId: string, after: string) {
+  const before = props.conversation.base.sections.find(s => s.sectionId === sectionId)?.content || ''
+  return { hasBefore: Boolean(before), ...diffResumeText(before, after) }
+}
+function cleanChangeText(text: string) {
+  return text
+    .replace(/目标岗位\s*[（(]\s*companyTarget\s*[)）]/gi, '目标岗位')
+    .replace(/[（(]\s*companyTarget\s*[)）]/gi, '（目标公司与岗位）')
+    .replace(/\bcompanyTarget\b/gi, '目标公司与岗位')
+}
+function sectionTitle(sectionId: string) {
+  return result.value?.proposal.candidate?.sections.find(s => s.sectionId === sectionId)?.title
+    || props.conversation.base.sections.find(s => s.sectionId === sectionId)?.title
+    || '相关经历'
+}
 const downloadVersion = computed(() => adopted.value ? props.conversation.adoption?.versionId :
   saved.value?.versions.find(version => version.taskId === result.value?.proposal.taskId)?.id)
 watch([() => props.conversation.id, () => result.value?.proposal.taskId, account.epoch], ([id, task, epoch], [oldId, oldTask]) => {
@@ -98,7 +114,7 @@ async function download() {
     const blob = await getResumePdf(id, versionId)
     if (!valid()) return
     const url = URL.createObjectURL(blob), link = document.createElement('a')
-    link.href = url; link.download = `${(saved.value?.name || '优化后的简历').replace(/[\\/:*?"<>|]/g, '-')}.pdf`; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000)
+    link.href = url; link.download = `${(saved.value?.name || props.resumeName || '优化后的简历').replace(/[\\/:*?"<>|]/g, '-')}.pdf`; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000)
     const progress = journey.state.value
     if (!progress.active || progress.resumeId !== id || !progress.targetId) return
     try {
@@ -118,8 +134,8 @@ onUnmounted(() => { alive = false; serial++ })
 <template>
   <section v-if="result" class="review-card" aria-labelledby="suggestions-title">
     <span class="review-kicker">本轮修改建议</span><h2 id="suggestions-title">{{ title }}</h2>
-    <ul><li v-for="change in result.proposal.changes" :key="change">{{ change }}</li></ul>
-    <p v-for="conflict in result.proposal.conflicts" :key="conflict" class="review-conflict">{{ conflict }}</p>
+    <ul><li v-for="change in result.proposal.changes" :key="change">{{ cleanChangeText(change) }}</li></ul>
+    <p v-for="conflict in result.proposal.conflicts" :key="conflict" class="review-conflict">{{ cleanChangeText(conflict) }}</p>
     <details v-if="result.proposal.candidate" open>
       <summary>{{ canConfirm ? '选择要采纳的段落并查看对比' : adopted ? '查看本轮候选与实际采纳范围' : '查看候选内容对比' }}</summary>
       <p v-if="adopted && !adoptedSections" class="review-note">这份历史回执未记录逐段采纳范围。</p>
@@ -129,10 +145,13 @@ onUnmounted(() => { alive = false; serial++ })
           <label v-else-if="adoptedSections && !receiptUnavailable"><input type="checkbox" disabled :checked="adoptedSections.includes(section.sectionId)"> {{ section.title }} · {{ adoptedSections.includes(section.sectionId) ? '已采纳' : '未采纳' }}</label>
           <template v-else>{{ section.title }}</template>
         </h3>
-        <div class="review-compare"><div><small>修改前</small><p>{{ conversation.base.sections.find(s => s.sectionId === section.sectionId)?.content || '当前简历尚未使用此经历' }}</p></div><div><small>修改建议</small><p>{{ section.content }}</p></div></div>
+        <div class="review-compare">
+          <div><small>修改前</small><p v-if="!sectionDiff(section.sectionId, section.content).hasBefore" class="empty-before">当前简历尚未使用此经历</p><p v-else><template v-for="(seg, idx) in sectionDiff(section.sectionId, section.content).left" :key="idx"><del v-if="seg.type === 'del'" class="diff-del">{{ seg.text }}</del><template v-else>{{ seg.text }}</template></template></p></div>
+          <div><small>修改建议</small><p><template v-for="(seg, idx) in sectionDiff(section.sectionId, section.content).right" :key="idx"><ins v-if="seg.type === 'add'" class="diff-add">{{ seg.text }}</ins><template v-else>{{ seg.text }}</template></template></p></div>
+        </div>
       </article>
     </details>
-    <details><summary>查看事实依据与核对结果</summary><p v-for="check in result.checks" :key="check.sectionId">{{ check.status === 'SUPPORTED' ? '✓' : '待核对' }} {{ check.reason }}<small v-for="(evidence, i) in check.evidence" :key="i">依据：{{ evidence.quote }}</small></p></details>
+    <details><summary>查看事实依据与核对结果</summary><p v-for="check in result.checks" :key="check.sectionId"><strong>{{ check.status === 'SUPPORTED' ? '✓' : '待核对' }} {{ sectionTitle(check.sectionId) }}</strong>：{{ check.reason }}<small v-for="(evidence, i) in check.evidence" :key="i">依据：{{ evidence.quote }}</small></p></details>
     <RouterLink v-if="adopted && conversation.adoption?.versionId" class="review-submit" :to="{ path: '/resumes/versions', query: { id: conversation.base.resumeId, versionId: conversation.adoption.versionId } }">查看已保存版本 →</RouterLink>
     <button v-else-if="canConfirm" class="review-submit" :disabled="busy || !selected.length" @click="() => save()">{{ busy ? '正在核对并保存…' : pending ? '重试本次确认保存' : `确认采纳 ${selected.length} 项并保存简历` }}</button>
     <button v-if="downloadVersion && !receiptUnavailable" class="review-submit download-button" :disabled="busy" @click="download">下载已保存简历 PDF ↓</button>
@@ -146,4 +165,4 @@ onUnmounted(() => { alive = false; serial++ })
 <style scoped>
 .review-card{padding:24px;border:1px solid #dbe5ee;border-radius:16px;background:#f5f9fd;margin:26px 0;color:#1d3249}.review-kicker{font-size:11px;color:#55758d;letter-spacing:1px}h2{font-size:20px;margin:10px 0}h3{font-size:14px;margin-top:20px}.review-card li,.review-card p{font-size:13px;line-height:1.9}details{margin-top:18px;font-size:12px}summary{cursor:pointer}.review-compare{display:grid;grid-template-columns:1fr 1fr;gap:12px}.review-compare>div{padding:14px;background:white;border:1px solid #d5e3ef;border-radius:10px;min-width:0}.review-compare p{white-space:pre-wrap;overflow-wrap:anywhere}small{display:block;color:#365d79;font-size:11px}.review-submit{display:inline-block;margin-top:22px;background:#365d79;color:white;border-radius:8px;padding:11px 15px;font-size:13px;text-decoration:none}.review-note{font-size:11px!important;color:#597489}.review-conflict{color:#a35637}@media(max-width:600px){.review-compare{grid-template-columns:1fr}.review-card{padding:18px}}
 </style>
-<style scoped>.review-submit{border:0;font:inherit;font-size:13px;cursor:pointer}.review-submit:disabled{opacity:.55;cursor:default}.download-button{margin-left:10px;background:#345f83}.advanced-edit{display:block;color:#285f89;font-size:11px;margin-top:15px}.review-card input{accent-color:#345f83}.review-card h3 label{cursor:pointer}</style>
+<style scoped>.review-submit{border:0;font:inherit;font-size:13px;cursor:pointer}.review-submit:disabled{opacity:.55;cursor:default}.download-button{margin-left:10px;background:#1c51c9}.advanced-edit{display:block;color:#1c51c9;font-size:12px;margin-top:15px}.review-card input{accent-color:#1c51c9}.review-card h3 label{cursor:pointer}.diff-del{background:#fde8e8;color:#9b2c2c;text-decoration:line-through;border-radius:3px;padding:0 2px}.diff-add{background:#e3f7eb;color:#176138;text-decoration:none;border-radius:3px;padding:0 2px}.empty-before{color:#6a8096;font-style:italic}</style>

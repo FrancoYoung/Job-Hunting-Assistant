@@ -8,6 +8,7 @@ const form = ref<HTMLFormElement | null>(null)
 const currentPassword = ref('')
 const newPassword = ref('')
 const confirmation = ref('')
+const showPasswords = ref(false)
 const error = ref('')
 const errors = ref<ReturnType<typeof validatePasswordChange>>({})
 
@@ -47,14 +48,14 @@ async function submit() {
       <div class="password-fields">
         <div>
           <label for="settings-current-password">当前密码</label>
-          <input id="settings-current-password" v-model="currentPassword" type="password" autocomplete="current-password"
+          <input id="settings-current-password" v-model="currentPassword" :type="showPasswords ? 'text' : 'password'" autocomplete="current-password"
             required :disabled="Boolean(session.busy.value)" :aria-invalid="Boolean(errors.currentPassword)"
             :aria-describedby="errors.currentPassword ? 'current-password-error' : undefined">
           <p v-if="errors.currentPassword" id="current-password-error" class="field-error" role="alert">{{ errors.currentPassword }}</p>
         </div>
         <div>
           <label for="settings-new-password">新密码</label>
-          <input id="settings-new-password" v-model="newPassword" type="password" autocomplete="new-password"
+          <input id="settings-new-password" v-model="newPassword" :type="showPasswords ? 'text' : 'password'" autocomplete="new-password"
             required :disabled="Boolean(session.busy.value)" :aria-invalid="Boolean(errors.newPassword)"
             :aria-describedby="errors.newPassword ? 'new-password-help new-password-error' : 'new-password-help'">
           <p id="new-password-help" class="field-hint">12–128 个字符，支持粘贴和空格。</p>
@@ -62,11 +63,12 @@ async function submit() {
         </div>
         <div>
           <label for="settings-confirm-password">确认新密码</label>
-          <input id="settings-confirm-password" v-model="confirmation" type="password" autocomplete="new-password"
+          <input id="settings-confirm-password" v-model="confirmation" :type="showPasswords ? 'text' : 'password'" autocomplete="new-password"
             required :disabled="Boolean(session.busy.value)" :aria-invalid="Boolean(errors.confirmation)"
             :aria-describedby="errors.confirmation ? 'confirm-new-password-error' : undefined">
           <p v-if="errors.confirmation" id="confirm-new-password-error" class="field-error" role="alert">{{ errors.confirmation }}</p>
         </div>
+        <label class="show-toggle"><input v-model="showPasswords" type="checkbox">显示密码</label>
       </div>
       <p v-if="error" class="request-error" role="alert">{{ error }}</p>
       <footer class="password-submit">
@@ -109,6 +111,8 @@ input[aria-invalid="true"] { border-color: #ae463c; }
 .field-error, .request-error { color: #9d382f; }
 .request-error { margin: 16px 0 0; padding: 10px 12px; border-radius: 5px; background: #fff1ee; font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
 .password-submit { display: grid; justify-items: start; gap: 12px; margin: 20px 0 0 94px; }
+.show-toggle { display: inline-flex; align-items: center; gap: 8px; margin-left: 94px; font-size: 13px; font-weight: 450; color: #445e78; cursor: pointer; }
+.show-toggle input { width: 15px; height: 15px; margin: 0; accent-color: #2155ab; }
 .password-submit p { margin: 0; font-size: 13px; line-height: 1.65; }
 .password-submit button {
   min-height: 39px;

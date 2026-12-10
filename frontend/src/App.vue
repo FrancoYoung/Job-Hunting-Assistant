@@ -10,10 +10,10 @@ const canShowPage = computed(() => canAccessRoute(route, session))
 const isResumeWorkspace = computed(() => /^\/resumes(?:\/|$)/.test(route.path))
 const isResumeLibrary = computed(() => route.path === '/resumes' && route.query.new !== '1')
 const isJobsWorkspace = computed(() => /^\/jobs(?:\/|$)/.test(route.path))
-const usesGlassShell = computed(() => isJobsWorkspace.value || isResumeWorkspace.value || ['HomePage', 'ProfilePage'].includes(String(route.name)))
+const isProfileWorkspace = computed(() => /^\/profile(?:\/|$)/.test(route.path))
+const usesGlassShell = computed(() => isJobsWorkspace.value || isResumeWorkspace.value || isProfileWorkspace.value || String(route.name) === 'HomePage')
 const usesAccountShell = computed(() => route.name === 'AccountPage' && session.isAuthenticated.value)
-const usesPageFrame = computed(() => usesGlassShell.value || ['JourneyPage', 'AccountPage'].includes(String(route.name)) ||
-  /^\/profile(?:\/|$)/.test(route.path))
+const usesPageFrame = computed(() => usesGlassShell.value || ['JourneyPage', 'AccountPage'].includes(String(route.name)))
 const isAiWorkspace = computed(() => /^\/ai-tools(?:\/|$)/.test(route.path) && canShowPage.value && session.isAuthenticated.value)
 function isMainLinkActive(path: string) {
   return route.path === path || route.path.startsWith(path + '/')
@@ -40,7 +40,7 @@ const links = [{ to: '/', title: '首页' },
         </RouterLink>
       </nav>
       <div class="identity-control" aria-live="polite">
-        <template v-if="isAuthenticated && user"><RouterLink to="/account" class="identity-name" :aria-label="`${user.username}，账号设置`" :title="`${user.username} · 账号设置`"><span>个人账户</span><AccountAvatar :username="user.username" /></RouterLink></template>
+        <template v-if="isAuthenticated && user"><RouterLink to="/account" class="identity-name" :aria-label="`${user.username}，账号设置`" :title="`${user.username} · 账号设置`"><span>{{ user.username }}</span><AccountAvatar :username="user.username" /></RouterLink><button type="button" class="quick-signout" :disabled="Boolean(busy)" @click="signOut">{{ busy === 'LOGOUT' ? '退出中…' : '退出' }}</button></template>
         <span v-else-if="status === 'LOADING'" class="badge">正在确认身份…</span>
         <template v-else-if="status === 'ERROR'"><span class="identity-warning">身份暂不可用</span><button type="button" @click="session.retry()">重试</button></template>
         <template v-else><span class="badge">{{ status === 'EXPIRED' ? '登录已过期' : status === 'DISABLED' ? '账号受限' : status === 'GUEST' ? '游客' : '未登录' }}</span><RouterLink :to="loginLocation">登录 / 注册</RouterLink><button v-if="status === 'GUEST'" type="button" :disabled="Boolean(busy)" @click="signOut">{{ busy === 'LOGOUT' ? '正在退出…' : '退出游客' }}</button></template>
@@ -50,7 +50,7 @@ const links = [{ to: '/', title: '首页' },
     </div></header>
     <ResumeSubNavigation v-if="isResumeWorkspace && !isResumeLibrary && canShowPage && isAuthenticated" />
     <JobsNavigation v-if="isJobsWorkspace && canShowPage" subnavigation :admin="isAuthenticated && user?.role === 'ADMIN'" />
-    <JourneyReturnBar v-if="!isAiWorkspace" />
+    <JourneyReturnBar />
     <main class="app-main" :class="{ 'index-main': usesPageFrame, 'ai-workspace-main': isAiWorkspace }">
       <RouterView v-if="canShowPage" />
       <div v-else class="module-card" role="status"><h2>正在确认访问权限…</h2><p class="muted">请稍候。</p></div>
@@ -60,14 +60,15 @@ const links = [{ to: '/', title: '首页' },
 </template>
 <style scoped>
 .app-shell {
-  --header-frame: min(1160px, calc(100% - 80px));
+  --header-frame: min(1240px, calc(100% - 48px));
   --header-accent: #2056be;
   --glass-rim: #ffffffd9;
   --glass-blur: blur(18px) saturate(1.18);
+  overflow-x: clip;
 }
 .index-shell { background: #fff; }
 .app-main.index-main { width: 100%; max-width: var(--board-frame); margin-inline: auto; padding: 0 var(--board-gutter); }
-.glass-shell { min-width: 1000px; background: linear-gradient(105deg, #e6f1ff, #d4e5ff 80%, #bbd7fc); }
+.glass-shell { background: linear-gradient(105deg, #e6f1ff, #d4e5ff 80%, #bbd7fc); }
 .glass-shell .app-main.index-main, .account-shell .app-main.index-main { max-width: none; padding: 0; }
 .ai-workspace-shell { height: 100dvh; min-height: 0; }
 .app-main.ai-workspace-main { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; max-width: none; margin: 0; padding: 0; }
@@ -80,7 +81,7 @@ const links = [{ to: '/', title: '首页' },
   -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
 }
 .topbar, .admin-bar { width: var(--header-frame); margin-inline: auto; }
-.topbar { display: flex; align-items: center; gap: 36px; min-height: 66px; padding-block: 8px; }
+.topbar { display: flex; align-items: center; gap: clamp(14px, 2.2vw, 32px); min-height: 66px; padding-block: 8px; }
 .brand { display: inline-flex; flex: none; border-radius: 4px; }
 .brand img { display: block; width: 112px; height: auto; }
 .primary-navigation, .identity-control, .admin-bar, .admin-navigation { display: flex; align-items: center; gap: 8px; }
@@ -119,7 +120,6 @@ const links = [{ to: '/', title: '首页' },
   --account-line: #7796b746;
   --account-rim: var(--glass-rim);
   --account-blur: var(--glass-blur);
-  min-width: 1000px;
   background-color: #e6effa;
   background-image:
     radial-gradient(ellipse 105% 54rem at 98% -36rem, transparent 81%, #f4faff91 94%, #ffffffa8 96%, #bad2ed33 96.7%, transparent 100%),

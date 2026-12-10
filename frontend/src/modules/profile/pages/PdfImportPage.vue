@@ -21,7 +21,8 @@ const text = ref('')
 const preview = shallowRef<ImportPreview | null>(null)
 const error = ref('')
 const restoreConfirmed = ref(false)
-const uploadConfirmed = ref(false)
+const uploadConfirmed = ref(true)
+const dragging = ref(false)
 const busy = ref(false)
 const originals = shallowRef<PdfOriginal[] | null>(null)
 const deleting = ref<string | null>(null)
@@ -57,15 +58,13 @@ function failure(e: unknown): string {
   if (e instanceof TypeError) return '暂时无法连接账号服务，请稍后重试；已有草稿保留。'
   return e instanceof Error ? e.message : '操作失败，请重试；已有草稿保留。'
 }
-async function selectPdf(event: Event) {
-  const input = event.target as HTMLInputElement
-  const file = input.files?.[0]
-  if (!file || !uploadConfirmed.value) return
+async function processPdfFile(file: File | undefined) {
+  if (!file || !uploadConfirmed.value || busy.value || !pdfReady.value) return
   busy.value = true; error.value = ''; uploadWarnings.value = []
   const epoch = account.epoch.value
   try {
     if (!file.size) throw new Error('PDF 文件为空。')
-    if (file.size > 10 * 1024 * 1024) throw new Error('PDF 不能超过 10 MiB，请压缩文件或手工填写。')
+    if (file.size > 10 * 1024 * 1024) throw new Error('PDF 不能超过 10 MB，请压缩文件或手工填写。')
     if (!file.name.toLowerCase().endsWith('.pdf')) throw new Error('请选择 PDF 文件。')
     const result = await uploadPdf(file, useAi.value)
     if (!active || epoch !== account.epoch.value) return
@@ -76,7 +75,17 @@ async function selectPdf(event: Event) {
     // Preserve the successful result even if a later list refresh fails.
     originals.value = [result.original, ...(originals.value ?? []).filter(v => v.importId !== result.original.importId)]
   } catch (e) { error.value = failure(e) }
-  finally { busy.value = false; input.value = '' }
+  finally { busy.value = false }
+}
+async function selectPdf(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  try { await processPdfFile(file) } finally { input.value = '' }
+}
+async function dropPdf(event: DragEvent) {
+  dragging.value = false
+  const file = event.dataTransfer?.files?.[0]
+  await processPdfFile(file)
 }
 async function refreshOriginals() {
   busy.value = true; error.value = ''
@@ -140,35 +149,37 @@ async function restore(event: Event) {
 }
 </script>
 <template>
-  <ProfileLayout title="导入简历" description="上传 PDF 或粘贴简历原文，核对后将选中的内容保存到经历库。" :pending-content="pendingContent">
-    <p v-if="loadingCapabilities" class="note" role="status">正在确认 PDF 导入服务…</p>
-    <p v-else-if="!pdfReady" class="note">当前无法使用 PDF 导入服务。可以粘贴简历文字或<RouterLink :to="libraryLocation()">直接填写经历</RouterLink>，已有草稿会保留。</p>
-    <p v-else class="note">可以上传文字型 PDF，提取结果会先作为待核对候选。原文未明确的信息留空，可以在导入时一次确认所选经历。</p>
+  <ProfileLayout title="导入简历" description="上传文字型 PDF 或粘贴简历原文，核对后一键导入经历库。" :pending-content="pendingContent">
     <p v-if="error" class="error" role="alert">{{ error }}</p>
-    <div class="note parsing-options"><label class="check"><input v-model="useAi" type="checkbox" :disabled="!aiAvailable || busy">使用智能拆分</label><p class="small">{{ aiAvailable ? '开启后，提取的简历文字会发送至已配置的 DeepSeek 服务进行分类与拆分。关闭时使用本机 / 服务端规则拆分。' : '智能拆分尚未配置，当前使用规则拆分；仍可编辑、拆分和合并候选。' }}</p></div>
+    <div class="note parsing-options">
+      <div class="parsing-row">
+        <label class="check" style="margin:0"><input v-model="useAi" type="checkbox" :disabled="!aiAvailable || busy">开启 AI 智能拆分</label>
+        <span class="small">{{ loadingCapabilities ? '正在检查 PDF 导入服务…' : !pdfReady ? 'PDF 上传暂不可用，可粘贴简历文字或直接填写经历' : aiAvailable ? '自动按教育、项目、实习分类拆分，未明确信息保持留空' : '当前使用规则拆分，可在预览中自由调整' }}</span>
+      </div>
+    </div>
     <div class="import-options">
-    <div class="card pdf-upload">
-      <h2>上传 PDF 到{{ account.isAuthenticated.value ? '当前账号' : '游客空间' }}</h2>
-      <p class="small">文字型 PDF，最多 10 MiB、20 页。原件保存在当前{{ account.isAuthenticated.value ? '账号' : '游客空间，资料迁移成功后归属登录账号' }}；扫描或加密文件请手工填写。</p>
-      <label class="check"><input v-model="uploadConfirmed" type="checkbox" :disabled="busy || !pdfReady">我同意将所选 PDF 上传并保存在当前资料空间</label>
-      <label class="file-label">选择 PDF<input type="file" accept=".pdf,application/pdf" :disabled="!uploadConfirmed || busy || !pdfReady" @change="selectPdf"></label>
-      <p v-if="busy" role="status" class="small">正在处理，请稍候。智能拆分通常需要数十秒，期间原文会保留。</p>
+    <div class="card pdf-upload" :class="{ dragging }" @dragover.prevent="dragging = true" @dragleave.prevent="dragging = false" @drop.prevent="dropPdf">
+      <h2>上传文字型 PDF</h2>
+      <p class="small">支持拖拽或点击选择 PDF（最大 10 MB、20 页）；扫描版或加密文件建议复制文字粘贴到右侧。</p>
+      <label class="file-label dropzone"><span>{{ dragging ? '松开即可上传解析' : '点击选择或拖拽 PDF 文件到此处' }}</span><input type="file" accept=".pdf,application/pdf" :disabled="!uploadConfirmed || busy || !pdfReady" @change="selectPdf"></label>
+      <label class="check"><input v-model="uploadConfirmed" type="checkbox" :disabled="busy || !pdfReady">同意将所选 PDF 上传并保存在当前账号空间</label>
+      <p v-if="busy" role="status" class="small">正在处理，请稍候。智能拆分通常需要数秒至数十秒，期间原文会保留。</p>
       <p v-for="warning in uploadWarnings" :key="warning" class="note">{{ warning }}</p>
     </div>
     <div class="card">
       <h2>粘贴简历文字</h2>
       <p class="small">可识别教育、项目、实习等分类，并继续拆分其中的多段经历。未明确的信息保持空白。</p>
-      <label>简历原文<textarea v-model="text" :disabled="busy" rows="8" maxlength="30000" placeholder="姓名：虚构同学&#10;邮箱：student@example.invalid&#10;教育背景&#10;示例大学 软件工程本科&#10;课程项目&#10;课程选课系统&#10;负责前端页面。" @input="invalidate"></textarea></label>
+      <label>简历原文<textarea v-model="text" :disabled="busy" rows="8" maxlength="30000" placeholder="姓名：示例同学&#10;邮箱：name@university.edu.cn&#10;教育背景&#10;示例大学 软件工程本科&#10;课程项目&#10;课程选课系统&#10;负责前端页面。" @input="invalidate"></textarea></label>
       <div class="actions"><button class="primary-button" :disabled="!text.trim() || busy" @click="parse">生成待核对候选</button><span class="small">{{ text.length }} / 30000 字</span></div>
     </div>
     </div>
     <ImportCandidateReview v-if="preview" :preview="preview" :document="state.document" :busy="busy || sync.busy.value" :pdf-import-id="pdfImportId" @apply="apply" @cancel="preview = null" />
     <details class="card"><summary>管理已上传的原文件</summary>
-      <h2>当前空间原文件</h2><p class="small">删除原件后，已保存的经历及历史依据仍保留。仅当前账号或游客空间可以读取或删除原件。</p>
+      <h2>当前空间原文件</h2><p class="small">删除原件后，已保存的经历及历史依据仍保留。仅当前账号可以读取或删除原件。</p>
       <button class="secondary-button" :disabled="busy" @click="refreshOriginals">读取当前原文件</button>
-      <p v-if="originals?.length === 0" class="small">当前资料空间没有保存的原文件。</p>
+      <p v-if="originals?.length === 0" class="small">当前账号没有保存的原文件。</p>
       <article v-for="original in originals" :key="original.importId">
-        <h3>{{ original.fileName }}</h3><p class="small">{{ original.pageCount }} 页 · {{ (original.size / 1024).toFixed(1) }} KiB</p>
+        <h3>{{ original.fileName }}</h3><p class="small">{{ original.pageCount }} 页 · {{ (original.size / 1024).toFixed(1) }} KB</p>
         <div class="actions"><a :href="originalDownloadUrl(original.importId)">下载原件</a><button class="danger-button" :disabled="busy" @click="deleting = original.importId">删除原件</button></div>
         <div v-if="deleting === original.importId" class="note">
           <p>确认删除“{{ original.fileName }}”？删除后无法恢复原文件，经历内容仍保留。</p>
@@ -176,22 +187,26 @@ async function restore(event: Event) {
         </div>
       </article>
     </details>
-    <details class="card"><summary>恢复 JSON 备份</summary>
-      <h2>恢复本机备份</h2><p class="small">选择不超过 16 MiB 的 JSON 备份。恢复将替换当前页面草稿，请先在经历库导出当前资料。读取后仍需保存本机草稿。</p>
+    <details class="card"><summary>恢复本地备份</summary>
+      <h2>恢复备份文件</h2><p class="small">选择不超过 16 MB 的备份文件。恢复将替换当前页面草稿，请先在经历库导出当前资料。</p>
       <label class="check"><input v-model="restoreConfirmed" type="checkbox">我确认用备份替换当前页面草稿</label>
-      <label class="file-label">选择 JSON 备份<input type="file" accept=".json,application/json" :disabled="!restoreConfirmed || busy" @change="restore"></label>
+      <label class="file-label">选择备份文件<input type="file" accept=".json,application/json" :disabled="!restoreConfirmed || busy" @change="restore"></label>
     </details>
   </ProfileLayout>
 </template>
 <style scoped>
 dl { display: grid; grid-template-columns: 100px 1fr; gap: 12px; }
 dd { margin: 0; overflow-wrap: anywhere; }
-.file-label { margin-top: 18px; }
-.import-options { display: grid; grid-template-columns: minmax(0,.85fr) minmax(0,1.15fr); align-items: start; gap: 22px; margin-top: 20px; }
+.parsing-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; }
+.file-label { margin-top: 16px; }
+.dropzone { display: grid; place-items: center; gap: 8px; padding: 22px 16px; border: 1.5px dashed #90b7e4; border-radius: 12px; background: #ffffffd9; color: #1b51c8; text-align: center; cursor: pointer; }
+.pdf-upload.dragging .dropzone { border-color: #1b51c8; background: #e6f0ff; }
+.import-options { display: grid; grid-template-columns: minmax(0,.85fr) minmax(0,1.15fr); align-items: start; gap: 22px; margin-top: 16px; }
 .import-options > .card { margin: 0; }
-.import-options h2 { margin: 0; font: 650 23px/1.4 var(--jh-serif); }
+.import-options h2 { margin: 0; font: 650 20px/1.4 var(--jh-sans); }
 .import-options .pdf-upload { border-color: #cbdfea; background: #f4f9fd; }
 summary { cursor: pointer; font-size: 14px; color: var(--jh-accent); }
 details h2 { margin-top: 22px; }
 .import-submit { position: sticky; bottom: 10px; z-index: 4; padding: 14px; border: 1px solid var(--jh-line); border-radius: 8px; background: white; }
+@media (max-width: 860px) { .import-options { grid-template-columns: minmax(0, 1fr); } }
 </style>

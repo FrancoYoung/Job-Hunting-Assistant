@@ -8,18 +8,10 @@ const emit = defineEmits<{ complete: [entry: Experience]; close: [] }>()
 const draft = ref<Experience>(JSON.parse(JSON.stringify(props.entry)))
 const dialog = ref<HTMLDialogElement>(), discard = ref(false), error = ref('')
 const facts = computed(() => JSON.stringify({ ...draft.value, confirmed: false }))
-const initialFacts = facts.value, initiallyConfirmed = draft.value.confirmed
+const initialFacts = facts.value, initiallyConfirmed = props.isNew && draft.value.source.origin === 'MANUAL' ? true : draft.value.confirmed
 const edited = computed(() => facts.value !== initialFacts)
-const originalConfirmation = ref(initiallyConfirmed), editedConfirmation = ref(false)
-const confirmed = computed({
-  get: () => edited.value ? editedConfirmation.value : originalConfirmation.value,
-  set(value: boolean) {
-    if (edited.value) editedConfirmation.value = value
-    else originalConfirmation.value = value
-  },
-})
-watch(facts, () => { editedConfirmation.value = false }, { flush: 'sync' })
-const modified = computed(() => edited.value || confirmed.value !== initiallyConfirmed)
+const confirmed = ref(initiallyConfirmed)
+const modified = computed(() => edited.value || confirmed.value !== draft.value.confirmed)
 defineExpose({ modified })
 const hint = computed(() => writingHints[draft.value.module])
 const keepEditing = ref<HTMLButtonElement>()
@@ -72,7 +64,7 @@ onMounted(() => dialog.value?.showModal())
         <details v-if="draft.source.origin !== 'MANUAL'" class="source"><summary>查看导入原文</summary><pre>{{ draft.source.excerpt }}</pre></details>
         <div class="verification">
           <label class="check confirmation"><input v-model="confirmed" type="checkbox">我已核对，以上是我的真实经历，可用于简历</label>
-          <p>未勾选可先保留为待核对内容。修改后需要重新确认。</p>
+          <p>手动添加的经历默认已确认；若暂不用于简历，可取消勾选先保留为待核对。</p>
         </div>
         <p v-if="draft.originalText.length > 6000" class="note">经历库可保留完整描述，用于简历的单条描述需精简到 6000 字以内。</p>
         <p v-if="error" id="entry-error" class="error" role="alert" tabindex="-1">{{ error }}</p>

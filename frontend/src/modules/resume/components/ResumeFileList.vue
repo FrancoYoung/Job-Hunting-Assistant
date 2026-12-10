@@ -84,14 +84,14 @@ watch(filtered, items => {
                 <RouterLink class="resume-name" :to="{ path: '/resumes/editor', query: { id: item.id } }">{{ item.name }}</RouterLink>
               </div>
               <span class="storage-label">
-                {{ item.storageMode === 'MYSQL' ? '已保存到账号' : '临时保存' }}
-                <small v-if="item.storageMode !== 'MYSQL'">服务重启后清除</small>
+                {{ item.storageMode === 'MYSQL' ? '已同步至云端账号' : '临时保存' }}
               </span>
               <time class="modified-at" :datetime="item.updatedAt">
                 {{ displayTime(item.updatedAt, modifiedDate) }}<small>{{ displayTime(item.updatedAt, modifiedTime) }}</small>
               </time>
               <div class="file-actions">
                 <RouterLink class="edit-link" :to="{ path: '/resumes/editor', query: { id: item.id } }">编辑简历</RouterLink>
+                <RouterLink :to="{ path: '/ai-tools', query: { resumeId: item.id } }">AI 优化</RouterLink>
                 <RouterLink :to="{ path: '/resumes/versions', query: { id: item.id } }">历史版本</RouterLink>
                 <button type="button" class="more-actions" :aria-label="`${item.name}的更多操作`"
                   :aria-controls="`${listId}-${item.id}`" :aria-expanded="openFile === item.id" @click="toggleActions(item.id)">
@@ -151,7 +151,7 @@ watch(filtered, items => {
 .empty-action, .edit-link { border: 1px solid #bfd4ef; border-radius: 9px; background: #eef5ff; color: var(--accent); font-size: 13px; font-weight: 550; text-decoration: none; }
 .empty-action { margin-top: 14px; padding: 8px 13px; }
 .file-index { overflow: hidden; }
-.file-grid { display: grid; grid-template-columns: minmax(200px, 2fr) minmax(116px, .85fr) minmax(120px, .8fr) 220px; gap: 18px; align-items: center; padding-inline: clamp(16px, 1.7vw, 26px); }
+.file-grid { display: grid; grid-template-columns: minmax(180px, 2fr) minmax(116px, .85fr) minmax(116px, .8fr) 275px; gap: 16px; align-items: center; padding-inline: clamp(16px, 1.7vw, 26px); }
 .library-columns { min-height: 38px; background: #eaf2fbc7; color: var(--muted); font-size: 12px; font-weight: 550; }
 .actions-title { text-align: right; }
 .file-list { padding: 0; margin: 0; list-style: none; }
