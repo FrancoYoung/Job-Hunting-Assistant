@@ -15,7 +15,7 @@ async function render(role: CurrentUser['role'] | null, path = '/jobs?keyword=vu
     busy: ref(null), isAuthenticated: ref(Boolean(role)), initialize: vi.fn() }
   const component = { template: '<div>页面内容</div>' }
   const paths = [
-    ['/', 'HomePage'], ['/account', 'AccountPage'], ['/profile', 'ProfilePage'],
+    ['/', 'HomePage'], ['/account', 'AccountPage'], ['/profile', 'ProfilePage'], ['/community', 'ForumPage'],
     ['/jobs', 'JobsPage'], ['/jobs/positions/:id', 'JobDetailPage'], ['/jobs/jd', 'JdAnalysisPage'], ['/jobs/recruitment', 'RecruitmentPage'],
     ['/resumes', 'ResumeListPage'], ['/resumes/editor', 'ResumeEditorPage'], ['/resumes/versions', 'ResumeVersionsPage'],
     ['/ai-tools', 'AiToolsPage'], ['/ai-tools/photo', 'PhotoPage'], ['/ai-tools/translate', 'TranslationPage'],
@@ -29,10 +29,10 @@ async function render(role: CurrentUser['role'] | null, path = '/jobs?keyword=vu
   return renderToString(createSSRApp(App).use(router))
 }
 describe('product navigation', () => {
-  it('guests see Home and the four business entries with a header login link carrying the current page', async () => {
+  it('guests see Home and the five business entries with a header login link carrying the current page', async () => {
     const html = await render(null)
     expect(html).toContain('/account?redirect=/jobs?keyword=vue')
-    for (const label of ['首页', '我的经历', '找岗位', '我的简历', 'AI 工具']) expect(html).toContain(label)
+    for (const label of ['首页', '我的经历', '找岗位', '我的简历', 'AI 工具', '求职社区']) expect(html).toContain(label)
     for (const label of ['团队开发工作区', '账号与权限', '模块负责人', '成员 A', '管理中心']) expect(html).not.toContain(label)
   })
   it('students have account settings in the header and no admin entry', async () => {
@@ -91,7 +91,7 @@ describe('product navigation', () => {
     }
   })
   it.each([
-    ['/', '首页'], ['/profile', '我的经历'], ['/jobs', '找岗位'], ['/jobs/jd', '找岗位'],
+    ['/', '首页'], ['/profile', '我的经历'], ['/community?post=demo', '求职社区'], ['/jobs', '找岗位'], ['/jobs/jd', '找岗位'],
     ['/resumes', '我的简历'], ['/resumes/editor?id=demo', '我的简历'],
     ['/ai-tools', 'AI 工具'], ['/ai-tools/photo', 'AI 工具'], ['/ai-tools/translate', 'AI 工具'],
     ['/account', null],
@@ -102,7 +102,7 @@ describe('product navigation', () => {
     expect(html.match(/aria-label="求职功能"/g)).toHaveLength(1)
     expect(header).toContain('fictional_user，账号设置')
     expect([...navigation.matchAll(/<a\b[^>]*>([^<]+)<\/a>/g)].map(match => match[1])).toEqual([
-      '首页', '我的经历', '找岗位', '我的简历', 'AI 工具',
+      '首页', '我的经历', '找岗位', '我的简历', 'AI 工具', '求职社区',
     ])
     expect(navigation.match(/aria-current="page"/g) ?? []).toHaveLength(current ? 1 : 0)
     if (current) expect(navigation).toMatch(new RegExp(`aria-current="page"[^>]*>${current}</a>`))

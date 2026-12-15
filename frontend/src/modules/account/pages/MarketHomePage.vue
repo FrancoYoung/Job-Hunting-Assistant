@@ -2,6 +2,7 @@
 import { onMounted, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { CompanyLogo, getCompanyProfile, getMarketHome, type MarketHome } from '@/modules/jobs'
+import { CommunityHighlights } from '@/modules/profile'
 import MarketCompanyCarousel from '../components/MarketCompanyCarousel.vue'
 import MarketFooter from '../components/MarketFooter.vue'
 import './market-home.css'
@@ -71,6 +72,7 @@ onMounted(load)
       </div>
       <div v-else class="market-status jobs-status" role="status"><span>{{ loading ? '正在读取职位…' : error ? '招聘信息暂时无法读取。' : '当前暂无可浏览的职位。' }}</span><button v-if="error" type="button" @click="load">重新加载</button></div>
     </section>
+    <CommunityHighlights />
     <MarketFooter :market="market" />
   </div>
 </template>

@@ -24,7 +24,7 @@ async function login() {
 <template>
   <dialog ref="dialog" aria-labelledby="feature-login-title" aria-describedby="feature-login-description" @cancel.prevent="prompt.close()">
     <h2 id="feature-login-title">登录后继续</h2>
-    <p id="feature-login-description">个人经历、简历和 AI 对话都保存在你的账号中。登录后会返回刚才选择的页面。</p>
+    <p id="feature-login-description">{{ prompt.destination.value?.startsWith('/community') ? '社区讨论对登录用户开放。' : '个人经历、简历和 AI 对话都保存在你的账号中。' }}登录后会返回刚才选择的页面。</p>
     <div class="dialog-actions"><button type="button" class="cancel-button" autofocus @click="prompt.close()">取消</button><button type="button" class="primary-button" @click="login">去登录</button></div>
   </dialog>
 </template>

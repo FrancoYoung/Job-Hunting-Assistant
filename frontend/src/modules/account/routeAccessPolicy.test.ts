@@ -49,6 +49,7 @@ describe('account route policy', () => {
     } finally { dispose() }
   })
   it('requires login for experiences, resumes and all AI tools while jobs remain available to guests', () => {
+    expect(routeAccessPolicy('/community')).toBe('USER')
     expect(routeAccessPolicy('/profile/import')).toBe('USER')
     expect(routeAccessPolicy('/jobs/jd')).toBe('GUEST')
     expect(routeAccessPolicy('/resumes/editor')).toBe('USER')
