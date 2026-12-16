@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { calendarFile, hasAppointment, localDay, matchesApplication, monthGrid, toInstant, toLocalInput, type Application } from './applications'
+import { calendarFile, exportedResumeNote, hasAppointment, localDay, matchesApplication, monthGrid, sameOpening, toInstant, toLocalInput, type Application } from './applications'
+import type { ResumeView } from '@/modules/resume'
 
 const interview: Application = {
   id: 'interview-one', stage: 'INTERVIEW', version: 2, position: 'Web 开发实习生', company: '青柠实验室',
@@ -7,6 +8,26 @@ const interview: Application = {
   note: '面试会议号 999',
 }
 
+describe('导出后的投递计划', () => {
+  it('只提供与回执、当前修订和目标一致的简历名称与版本，正文不会进入备注', () => {
+    const receipt = { resumeId: 'r', versionId: 'v2', revision: 'same', targetId: 'job' }
+    const view = { id: 'r', name: '校招简历', currentVersionId: 'v2', versions: [
+      { id: 'v1' }, { id: 'v2', label: 'AI 优化', snapshot: { targetId: 'job', revision: 'same' } },
+    ] } as ResumeView
+    expect(exportedResumeNote(view, receipt, 'job')).toBe('已导出简历 · 校招简历 · 第 2 版 · AI 优化')
+    expect(exportedResumeNote(view, null, 'job')).toBe('')
+    for (const mismatch of [{ versionId: 'v1' }, { resumeId: 'else' }, { targetId: 'old' }, { revision: 'old' }]) {
+      expect(exportedResumeNote(view, { ...receipt, ...mismatch }, 'job')).toBe('')
+    }
+    expect(exportedResumeNote(view, receipt, 'different')).toBe('')
+    expect(exportedResumeNote({ ...view, currentVersionId: 'v3' }, receipt, 'job')).toBe('')
+  })
+  it('同岗提醒忽略大小写和中英文全半角，空公司或不同岗位不会误报', () => {
+    expect(sameOpening(interview, { company: ' 青柠实验室 ', position: 'ＷＥＢ  开发实习生' })).toBe(true)
+    expect(sameOpening(interview, { ...interview, position: '软件测试' })).toBe(false)
+    expect(sameOpening({ company: '', position: '实习' }, { company: '', position: '实习' })).toBe(false)
+  })
+})
 describe('求职日程', () => {
   it('按本地日期展开跨年与闰月，周一开始且日历不遗漏周日', () => {
     const leap = monthGrid(new Date(2024, 1, 24)).map(localDay)

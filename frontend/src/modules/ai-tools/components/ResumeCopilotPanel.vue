@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { reviewSectionTitle, reviewText } from '../model/reviewText'
 import { computed, onMounted, onUnmounted, ref, nextTick, watch } from 'vue'
 import { useAccountSession, useJobJourney } from '@/modules/account'
 import { JobsTargetPicker, type JobTargetDetails } from '@/modules/jobs'
@@ -18,7 +19,10 @@ const scoringRequests = ref(0), discussion = ref<HTMLElement | null>(null)
 const source = ref<'local' | 'module'>('module')
 const resumeId = ref(props.resumeId ?? (typeof route.query.resumeId === 'string' ? route.query.resumeId : '')), versionId = ref(props.versionId ?? (typeof route.query.versionId === 'string' ? route.query.versionId : ''))
 const title = ref('项目经历'), content = ref(''), facts = ref('')
-const confirmed = ref(false), consent = ref(false), autoSave = ref(true)
+const confirmed = ref(false), consent = ref(false), autoSave = ref(false), shareContact = ref(false), resumeRevision = ref('')
+watch([source, resumeId, versionId, resumeRevision, () => current.value?.id], () => {
+  consent.value = false; autoSave.value = false; shareContact.value = false
+})
 const storageKey = 'ai-tools.copilot.conversation'
 const account = useAccountSession()
 const journey = useJobJourney()
@@ -27,9 +31,9 @@ const resumes = ref<ResumeSummary[]>([]), targetId = ref(''), savedTargetId = re
 const chosenTarget = ref<JobTargetDetails | null>(null)
 const targetNeedsSave = computed(() => source.value === 'module' && targetId.value !== savedTargetId.value)
 watch(account.epoch, () => {
-  current.value = null; message.value = ''; content.value = ''; facts.value = ''; consent.value = false; confirmed.value = false; autoSave.value = true
+  current.value = null; message.value = ''; content.value = ''; facts.value = ''; consent.value = false; confirmed.value = false; autoSave.value = false; shareContact.value = false
   pendingMessage = null; error.value = ''; sessionStorage.removeItem(storageKey)
-  history.value = []
+  history.value = []; resumeRevision.value = ''; resumeId.value = ''; versionId.value = ''
   resumes.value = []; targetId.value = ''; savedTargetId.value = ''; chosenTarget.value = null
 })
 let pendingMessage: { id: string; text: string } | null = null
@@ -84,7 +88,7 @@ async function selectConversation(id: string) {
   })
 }
 function newConversation() {
-  consent.value = false; autoSave.value = true
+  consent.value = false; autoSave.value = false; shareContact.value = false
   current.value = null; pendingMessage = null; message.value = ''; error.value = ''
   sessionStorage.removeItem(storageKey)
 }
@@ -93,7 +97,7 @@ async function readResumeTarget() {
   const value = await getResume(resumeId.value)
   const version = value.versions.find(v => v.id === (props.versionId ?? (typeof route.query.versionId === 'string' && route.query.resumeId === resumeId.value ? route.query.versionId : value.currentVersionId)))
   if (!version) throw new Error('所选简历版本已不可用，请返回工作台重新选择。')
-  versionId.value = version.id; savedTargetId.value = version.snapshot.targetId
+  versionId.value = version.id; resumeRevision.value = version.snapshot.revision; savedTargetId.value = version.snapshot.targetId
   targetId.value = typeof route.query.targetId === 'string' ? route.query.targetId : savedTargetId.value
 }
 async function chooseResume() { await run(readResumeTarget) }
@@ -102,7 +106,11 @@ async function start() {
   await run(async () => {
     if (targetNeedsSave.value) throw new Error('请先在简历工作台保存所选公司岗位，再开启优化。')
     const input: CopilotStart = { localConfirmed: confirmed.value, externalProcessingConsent: consent.value, allowAutonomousChanges: source.value === 'module' && autoSave.value, ...(targetId.value ? { targetId: targetId.value } : {}) }
-    if (source.value === 'module') { input.resumeId = resumeId.value.trim(); input.versionId = versionId.value.trim() }
+    if (source.value === 'module') {
+      input.resumeId = resumeId.value.trim(); input.versionId = versionId.value.trim()
+      input.shareResumeContact = shareContact.value
+      input.expectedResumeRevision = resumeRevision.value || undefined
+    }
     else {
       const rows = facts.value.split('\n').map(value => value.trim()).filter(Boolean)
       if (!content.value.trim() || !title.value.trim() || !rows.length || !confirmed.value) throw new Error('请填写当前简历、事实资料并确认已核对。')
@@ -204,7 +212,8 @@ function download() {
       <JobsTargetPicker :target-id="targetId" :disabled="busy" @select="chooseTarget" />
       <p v-if="targetNeedsSave" class="notice">所选目标与当前简历不同。<RouterLink :to="{ path: '/resumes/editor', query: { id: resumeId, targetId } }">先在工作台保存此目标 →</RouterLink></p>
       <p v-else-if="!targetId" class="muted">未指定目标时可进行通用润色；定向经历分析需要选择具体岗位或核对后的 JD。</p>
-      <label class="check"><input v-model="consent" type="checkbox" :disabled="busy">允许将本轮简历、事实资料和消息发送至 DeepSeek 处理</label>
+      <label class="check"><input v-model="consent" type="checkbox" :disabled="busy">允许将简历正文、事实资料、岗位和消息发送至 DeepSeek 处理</label>
+      <label v-if="source === 'module'" class="check"><input v-model="shareContact" type="checkbox" :disabled="busy">本轮问答附带简历抬头的姓名、电话、邮箱和城市</label>
       <label v-if="source === 'module'" class="check"><input v-model="autoSave" type="checkbox" :disabled="busy">允许自动采纳通过核对的修改，保存为新版本</label>
       <p v-if="source === 'module' && !autoSave" class="muted">本轮生成候选后，由你逐项选择并确认保存。</p>
       <button class="primary" :disabled="busy || !consent || targetNeedsSave || (source === 'local' ? !confirmed : !resumeId)" @click="start">{{ busy ? '正在开启…' : '开启定向优化' }}</button>
@@ -227,9 +236,9 @@ function download() {
       <section v-if="result" class="result">
         <h3>3. {{ result.status === 'READY' ? '候选已通过本轮一致性检查' : '候选被拦截，请先解决冲突' }}</h3>
         <p>本轮需求</p><ul><li v-for="item in result.requirements" :key="item">{{ item }}</li></ul>
-        <p>修改清单</p><ul><li v-for="item in result.proposal.changes" :key="item">{{ item }}</li></ul>
-        <ul class="checks"><li v-for="check in result.checks" :key="check.sectionId">{{ check.sectionId }} · {{ check.status === 'SUPPORTED' ? '一致' : '未通过' }}：{{ check.reason }}<small>事实引用：{{ check.factIds.join('、') || '无有效引用' }}</small><blockquote v-for="(evidence, index) in check.evidence" :key="index">{{ evidence.factId }}：“{{ evidence.quote }}”</blockquote></li></ul>
-        <ul v-if="result.proposal.conflicts.length" class="error"><li v-for="item in result.proposal.conflicts" :key="item">{{ item }}</li></ul>
+        <p>修改清单</p><ul><li v-for="item in result.proposal.changes" :key="item">{{ reviewText(current, item) }}</li></ul>
+        <ul class="checks"><li v-for="check in result.checks" :key="check.sectionId">{{ reviewSectionTitle(current, check.sectionId) || '相关经历' }} · {{ check.status === 'SUPPORTED' ? '一致' : '未通过' }}：{{ check.reason }}<small>已核对 {{ check.factIds.length }} 条事实</small><blockquote v-for="(evidence, index) in check.evidence" :key="index">“{{ evidence.quote }}”</blockquote></li></ul>
+        <ul v-if="result.proposal.conflicts.length" class="error"><li v-for="item in result.proposal.conflicts" :key="item">{{ reviewText(current, item) }}</li></ul>
         <div v-if="result.proposal.candidate" class="comparisons"><article v-for="section in result.proposal.candidate.sections" :key="section.sectionId"><h4>{{ section.title }}</h4><div class="comparison"><div><strong>修改前</strong><p class="text">{{ current.base.sections.find(item => item.sectionId === section.sectionId)?.content }}</p></div><div><strong>候选内容</strong><p class="text">{{ section.content }}</p></div></div></article></div>
         <p v-if="adopted" class="notice" role="status">已采纳所选修改并保存为正式简历 · 版本 {{ current.adoption!.versionNumber }}（{{ current.adoption!.label }}）。{{ current.adoption!.currentVersion ? '这是当前版本。' : '此采纳记录已保留在历史版本中。' }}<RouterLink v-if="current.adoption?.versionId" :to="{ path: '/resumes/versions', query: { id: current.base.resumeId, versionId: current.adoption.versionId } }">查看已保存版本 →</RouterLink></p>
         <RouterLink v-else-if="result.status === 'READY' && current.source === 'MODULE_SNAPSHOT' && manualReview && !props.resumeId" :to="{ path: '/resumes/editor', query: { id: current.base.resumeId, conversationId: current.id } }">前往工作台审核并保存 →</RouterLink>

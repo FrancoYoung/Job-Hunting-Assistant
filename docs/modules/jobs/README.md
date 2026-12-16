@@ -36,6 +36,10 @@
 - 推荐读取 B 公开接口提供的已确认经历和求职偏好。页面筛选用于限定候选，已确认偏好用于排序。学历和年级缺少可核对的数据时显示待核对。
 - 暂未自动清理游客数据或采集日志，不承诺设计草案中的保留期限已生效。
 
+## 岗位选材（2026-12-16）
+
+定向简历使用与岗位推荐相同的本地证据和判断规则，按核心与加分要求返回相关经历编号。仅保留匹配或部分匹配且无明确否定的引用。读取时检查目标归属和档案修订，不调用外部模型，不写入最近一次岗位分析。单岗分析排除档案基础联系字段。所有要求均待核对时，前端展示待补信息，并保留能够明确判断的真实零分。
+
 ## API 与权限
 
 2026-11-02 新增公司目标公开详情 `JobsApi.getTargetDetails(targetId)` 与 `GET /api/jobs/target-snapshots/{id}/details`，返回原有 JobTarget、公司、职责、JD、来源 URL 和核验时间。继续校验目标所有者；原 JobTarget 字段不变。前端从 `@/modules/jobs` 导出 JobsTargetPicker 和 getTargetDetails，供 D/E 选择公司职位。保存目标后可直接进入定向简历或 AI 优化。
@@ -63,6 +67,7 @@
 | POST /jd-analyses/{id}/confirm | `{ baseRevision, value: Posting }`，确认候选 |
 | POST /target-snapshots | `{ sourceType, sourceId, sourceRevision }`，选定目标 |
 | GET /target-snapshots/{id} | 完整私有目标快照 |
+| GET /target-snapshots/{id}/materials?profileRevision=… | 返回目标与档案修订和各项要求的标签、分组、权重及 `factIds`，档案过期返回 409 |
 | GET /profile-revision | 通过 B 取得当前用户档案修订 |
 | GET /profile-readiness | 只读前置检查，区分 LOGIN_REQUIRED、NOT_READY、EMPTY、READY、UNAVAILABLE；不返回经历内容 |
 | POST /matches | `{ snapshotId, expectedProfileRevision }`，从服务端读取档案并计算 |

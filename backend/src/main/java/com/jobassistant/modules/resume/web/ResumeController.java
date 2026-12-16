@@ -25,10 +25,28 @@ public class ResumeController {
     @PostMapping("/{id}/restore") public ApiResponse<?> restore(@PathVariable String id, @RequestBody Restore input) { return ApiResponse.ok(resumes.restore(id, input)); }
     @PostMapping("/{id}/copy") public ApiResponse<?> copy(@PathVariable String id, @RequestBody Copy input) { return ApiResponse.ok(resumes.copy(id, input)); }
     @DeleteMapping("/{id}") public ApiResponse<?> delete(@PathVariable String id, @RequestParam long revision) { resumes.delete(id, revision); return ApiResponse.ok(null); }
-    @GetMapping("/{id}/versions/{versionId}/pdf") public ResponseEntity<byte[]> pdf(@PathVariable String id, @PathVariable String versionId) {
-        var bytes = pdf.render(resumes.version(id, versionId));
+    @GetMapping("/{id}/versions/{versionId}/pdf")
+    public ResponseEntity<byte[]> pdf(@PathVariable String id, @PathVariable String versionId,
+                                      @RequestParam(required = false) String expectedRevision,
+                                      @RequestParam(defaultValue = "false") boolean currentOnly) {
+        var version = resumes.version(id, versionId);
+        String revision = version.snapshot().revision();
+        if (expectedRevision != null && !expectedRevision.equals(revision)) throw stalePdf();
+        var rendered = pdf.renderWithInfo(version);
+        // A manual save can change content without changing the version ID during rendering.
+        var latest = resumes.get(id);
+        boolean current = latest.currentVersionId().equals(versionId);
+        if ((currentOnly && !current) || latest.versions().stream().noneMatch(v ->
+                v.id().equals(versionId) && v.snapshot().revision().equals(revision))) throw stalePdf();
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).contentType(MediaType.APPLICATION_PDF)
-                .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=resume.pdf").body(bytes);
+                .header("X-Resume-Revision", revision)
+                .header("X-Resume-Current", Boolean.toString(current))
+                .header("X-Resume-Pages", Integer.toString(rendered.pageCount()))
+                .header("X-Resume-Last-Page-Lines", Integer.toString(rendered.lastPageLines()))
+                .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=resume.pdf").body(rendered.bytes());
+    }
+    private ResumeException stalePdf() {
+        return new ResumeException(409, "RESUME_PDF_STALE", "简历已更新，请重新读取并核对后再下载 PDF。");
     }
     @GetMapping("/status")
     public ApiResponse<ModuleStatus> status() {

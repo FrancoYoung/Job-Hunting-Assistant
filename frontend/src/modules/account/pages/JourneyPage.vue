@@ -31,6 +31,7 @@ const done = computed(() => journeyProgress({
   loadedTargetId: target.data?.target.targetId ?? '',
   resumeId: resume.data?.id ?? '',
   versionId: version.value?.id ?? '',
+  resumeRevision: version.value?.snapshot.revision ?? '',
   resumeTargetId: version.value?.snapshot.targetId ?? '',
   sections: version.value?.snapshot.sections.length ?? 0,
   exported: state.value.exported,
@@ -204,7 +205,13 @@ function restart() {
           </template>
           <template v-else>
             <h2>{{ done[3] ? '这份简历已导出' : '核对最后一版，再导出 PDF' }}</h2><p class="step-description">你可以手动编辑，或让 AI 对照岗位要求提出修改建议。审核后，在工作台保存并下载。</p>
-            <div v-if="done[3]" class="step-status"><strong>{{ resume.data?.name }}</strong><p>已导出当前版本；修改内容或更换岗位后需要重新导出。</p></div>
+            <div v-if="done[3]" class="step-status">
+              <strong>{{ resume.data?.name }}</strong>
+              <p>已发起当前内容的下载。修改简历或更换岗位后需要重新导出。</p>
+              <RouterLink class="inline-action" :to="{ name: 'ApplicationsPage', query: { targetId: state.targetId, fromExport: '1' } }">
+                记录投递计划 <span aria-hidden="true">→</span>
+              </RouterLink>
+            </div>
             <div v-else-if="resume.state === 'loading' || target.state === 'loading'" class="step-status" role="status">正在读取简历与岗位…</div>
             <div v-else-if="resume.state === 'error' || target.state === 'error'" class="step-status" role="alert">
               <p>请重新读取本轮资料，再核对下载版本。</p>
@@ -213,6 +220,7 @@ function restart() {
             </div>
             <div v-else-if="!done[2]" class="step-status"><strong>先准备一份与目标关联的简历</strong><p>请在第 3 步添加经历、关联岗位并保存。</p><button class="inline-action" @click="selectStep(3)">返回生成简历 →</button></div>
             <template v-else>
+              <p v-if="state.exported" class="step-tip">上次导出后简历有更新，请重新下载当前内容。</p>
               <div class="step-status" aria-live="polite">
                 <strong v-if="availability.state === 'loading'">正在读取 AI 服务状态…</strong>
                 <template v-else-if="availability.state === 'error'">

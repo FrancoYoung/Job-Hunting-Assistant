@@ -19,7 +19,12 @@ public final class ResumeModels {
     public record Summary(String id, String name, String currentVersionId, long revision, Instant updatedAt, String storageMode) { }
     public record View(String id, String name, String currentVersionId, long revision, List<Version> versions, String storageMode) { }
     public record Create(String name, String targetId, List<String> factIds, String language, Design design, String requestId,
-                         @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL) Contact contact) {
+                         @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL) Contact contact,
+                         @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL) String expectedProfileRevision,
+                         @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL) String expectedTargetRevision) {
+        public Create(String name, String targetId, List<String> factIds, String language, Design design, String requestId, Contact contact) {
+            this(name, targetId, factIds, language, design, requestId, contact, null, null);
+        }
         public Create(String name, String targetId, List<String> factIds, String language, Design design, String requestId) {
             this(name, targetId, factIds, language, design, requestId, null);
         }

@@ -58,7 +58,8 @@ public class ChatService {
             accountId = user.userId();
             // Providers must enforce resource ownership; no identity is accepted from browser payloads.
             base = resumes.getCurrentSnapshot(input.resumeId());
-            if (base == null || !input.versionId().equals(base.versionId())) throw stale();
+            if (base == null || !input.versionId().equals(base.versionId())
+                    || (input.expectedResumeRevision() != null && !input.expectedResumeRevision().equals(base.revision()))) throw stale();
             facts = profiles.getConfirmedSnapshot(user.userId()); source = "MODULE_SNAPSHOT";
             if (facts != null && !Objects.equals(base.profileRevision(), facts.revision())) throw stale();
         }
@@ -67,7 +68,11 @@ public class ChatService {
         var session = new Session(owner, source, frozen, new ProfileSnapshot(facts.profileId(), facts.revision(), List.copyOf(facts.facts())), retention());
         session.accountId = accountId;
         session.allowAutonomousChanges = accountId != null && Boolean.TRUE.equals(input.allowAutonomousChanges());
-        if (accountId != null) session.contact = resumes.getContact(base.resumeId(), base.versionId());
+        session.shareResumeContact = accountId != null && Boolean.TRUE.equals(input.shareResumeContact());
+        if (session.shareResumeContact) {
+            session.contact = resumes.getContact(base.resumeId(), base.versionId());
+            if (!base.equals(resumes.getCurrentSnapshot(base.resumeId()))) throw stale();
+        }
         String targetId = accountId == null ? input.targetId() : base.targetId();
         if (accountId != null && input.targetId() != null && !input.targetId().equals(base.targetId()))
             throw new CopilotException(409, "STALE_TARGET", "请先在工作台保存目标公司岗位，再开启优化。");
@@ -118,8 +123,7 @@ public class ChatService {
             scoringContext(owner, id);
             var fork = new Session(owner, s.source, s.base, s.facts, retention());
             fork.accountId = s.accountId; fork.scoreOrigin = origin;
-            fork.contact = s.contact != null || s.accountId == null ? s.contact : resumes.getContact(s.base.resumeId(), s.base.versionId());
-            fork.allowAutonomousChanges = s.allowAutonomousChanges;
+            // Contact sharing and automatic adoption belong to one conversation, never its follow-ups.
             fork.target = s.target; fork.experiences = s.experiences; fork.analysis = s.analysis;
             // A selected suggestion is a user request, never a new confirmed fact or a fabricated assistant reply.
             fork.turns.add(new Turn("user", requirement));
@@ -503,9 +507,8 @@ public class ChatService {
     private String context(Session s) { return context(s, ""); }
     private String context(Session s, String message) {
         Map<String, Object> data = new LinkedHashMap<>(); data.put("resume", s.base);
-        var contact = s.contact;
-        if (contact == null && s.accountId != null) contact = resumes.getContact(s.base.resumeId(), s.base.versionId());
-        if (contact != null) data.put("resumeContact", contact);
+        if (s.shareResumeContact && s.accountId != null && !message.isBlank() && s.contact != null)
+            data.put("resumeContact", s.contact);
         String discussion = message + "\n" + String.join("\n", s.turns.stream().filter(t -> "user".equals(t.role())).map(t -> t.content()).toList());
         data.put("confirmedFacts", ModelEvidence.select(s.facts, s.base.sections(), discussion, true));
         if (s.scoreOrigin != null) data.put("scoreOrigin", s.scoreOrigin);
@@ -525,7 +528,7 @@ public class ChatService {
             result, s.errorCode, s.errorMessage, s.scoreOrigin, s.target, s.analysis, adoption,
             s.assistantIntent, s.questions == null ? List.of() : List.copyOf(s.questions), s.allowAutonomousChanges,
             adoptionQueue != null && s.allowAutonomousChanges && result != null && "READY".equals(result.status())
-                ? adoptionQueue.status(s.id, s.owner) : null);
+                ? adoptionQueue.status(s.id, s.owner) : null, s.shareResumeContact);
     }
     private CopilotException stale() { return new CopilotException(409, "STALE_CONTEXT", "简历、经历或目标已更新。请在工作台刷新经历依据并保存，再开启新会话。"); }
     private void checkResumeAndFacts(Session s) {

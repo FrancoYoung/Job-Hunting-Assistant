@@ -50,6 +50,8 @@ export const confirmJd = (draft: Resource<Draft>, value: Posting) => write<Resou
 export const listTargetSnapshots = () => request<Resource<Snapshot>[]>(`${root}/target-snapshots`)
 export const selectTarget = (sourceType: string, sourceId: string, sourceRevision: number) => write<Resource<Snapshot>>('/target-snapshots', 'POST', { sourceType, sourceId, sourceRevision })
 export const getTargetDetails = (id: string) => request<import('./types').JobTargetDetails>(`${root}/target-snapshots/${encode(id)}/details`)
+export const getMaterialEvidence = (id: string, profileRevision: string) =>
+  request<import('./types').MaterialEvidence>(`${root}/target-snapshots/${encode(id)}/materials?${new URLSearchParams({ profileRevision })}`)
 export const profileRevision = () => request<{ revision: string }>(root + '/profile-revision')
 export const matchTarget = (snapshotId: string, expectedProfileRevision: string) => write<Resource<Assessment>>('/matches', 'POST', { snapshotId, expectedProfileRevision })
 export async function analyzeTarget(sourceType: string, sourceId: string, sourceRevision: number) {

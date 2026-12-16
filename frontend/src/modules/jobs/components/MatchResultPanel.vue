@@ -5,6 +5,7 @@ import RequirementEvidenceList from './RequirementEvidenceList.vue'
 const props = defineProps<{ view: MatchView }>()
 defineEmits<{ supplement: [requirementKey: string] }>()
 const result = computed(() => props.view.state === 'ready' ? props.view.result : null)
+const assessed = computed(() => result.value?.items.filter(item => item.status !== 'UNKNOWN').length ?? 0)
 </script>
 
 <template>
@@ -15,12 +16,14 @@ const result = computed(() => props.view.state === 'ready' ? props.view.result :
     <p v-else-if="view.state === 'error'" role="alert">分析未完成：{{ view.message }}</p>
     <template v-else-if="result">
       <p v-if="view.state === 'ready' && view.stale" role="alert" class="stale">资料或岗位要求已变化，以下为旧结果，请重新分析。</p>
-      <div v-if="result.status === 'CALCULATED'" class="metrics">
+      <div v-if="result.status === 'CALCULATED' && assessed" class="metrics">
         <div><span>有证据支持的能力匹配度</span><strong>{{ result.score?.toFixed(1) }}<small> / 100</small></strong></div>
         <div><span>可核对证据覆盖率</span><strong>{{ result.evidenceCoverage?.toFixed(1) }}<small>%</small></strong></div>
       </div>
-      <p v-else role="status">暂无可计算的技能要求。请补充或核对目标岗位要求，不将其记为 0 分。</p>
-      <p class="explanation">匹配度不代表录用概率；缺少证据不代表不会。学历、城市等条件需另行核对。</p>
+      <p v-else-if="result.items.length" role="status">暂无法判断匹配度。{{ result.items.length }} 项要求都需要补充或核对经历，请先查看下方说明。</p>
+      <p v-else role="status">暂无可计算的技能要求。请补充或核对目标岗位要求。</p>
+      <p v-if="assessed && assessed < result.items.length" role="status">已判断 {{ assessed }} / {{ result.items.length }} 项。其余要求尚未计入得分，可补充后重新分析。</p>
+      <p class="explanation">匹配度不代表录用概率。缺少证据不代表不会，学历、城市等条件需另行核对。</p>
       <p v-if="result.rejectedEvidence.length" role="status">有 {{ result.rejectedEvidence.length }} 条证据引用未通过校验，未纳入匹配判断。</p>
       <RequirementEvidenceList :items="result.items" @supplement="$emit('supplement', $event)" />
       <details class="basis">

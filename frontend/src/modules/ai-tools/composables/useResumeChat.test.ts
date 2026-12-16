@@ -33,6 +33,12 @@ beforeEach(() => {
 afterEach(() => { stop?.(); stop = undefined })
 function change() { (test.route as { query: unknown }).query = { resumeId: 'r2', conversationId: 'c2' } }
 describe('会话切换与请求隔离', () => {
+  it('重新打开对话时在历史记录显示后滚动到最新消息', async () => {
+    const model = mount()
+    const scrollTo = vi.fn()
+    model.transcript.value = { get scrollHeight() { return model.loading.value ? 32 : 1200 }, scrollTo } as unknown as HTMLElement
+    await vi.waitFor(() => expect(scrollTo).toHaveBeenCalledWith({ top: 1200, behavior: 'instant' }))
+  })
   it('结束后的第二次状态查询晚到，不能覆盖另一个简历的会话', async () => {
     const model = mount(); await vi.waitFor(() => expect(model.current.value?.id).toBe('c1'))
     const ended = { ...conversation('c1', 'r1'), state: 'ENDED' as const }
@@ -196,14 +202,17 @@ describe('澄清卡片的长度与草稿', () => {
     const view = { ...conversation('c1', 'r1'), questions: [question] }
     model.current.value = view
     await vi.waitFor(() => expect(model.canSyncFacts.value).toBe(true))
-    model.toggleQuestionOption('q1','测试'); model.questionAnswers.value.q1 = '还写了说明'; model.factSyncConsent.value = false
+    model.toggleQuestionOption('q1','测试'); model.questionAnswers.value.q1 = '还写了说明'
+    expect(model.factSyncConsent.value).toBe(false)
+    model.factSyncConsent.value = true
     test.get.mockResolvedValue(structuredClone(view))
     await model.act('refresh')
     expect(model.questionSelections.value.q1).toEqual(['测试']); expect(model.questionAnswers.value.q1).toBe('还写了说明')
-    expect(model.factSyncConsent.value).toBe(false)
+    expect(model.factSyncConsent.value).toBe(true)
     test.get.mockResolvedValue({ ...view, questions:[{ ...question, id:'next-question' }] })
     await model.act('refresh')
     expect(model.questionSelections.value).toEqual({}); expect(model.questionAnswers.value).toEqual({})
+    expect(model.factSyncConsent.value).toBe(false)
   })
 
   it.each(['resume-agent-20261125-v2','resume-agent-20261111-v1'])('历史手动会话在 %s 提交全部长答案，续聊消息不超限', async version => {
@@ -230,16 +239,18 @@ describe('澄清卡片的长度与草稿', () => {
   })
 })
 
-it.each([true, false])('新建会话单独提交外部处理与自动采纳选择（自动采纳 %s）', async automatic => {
+it.each([[false, false], [false, true], [true, false], [true, true]])('新建会话单独提交自动采纳 %s 和抬头共享 %s', async (automatic, share) => {
   test.route = reactive({query: {resumeId: 'r1'}})
-  test.resume.mockResolvedValue({name: '简历', currentVersionId: 'v1', versions: [{id: 'v1'}]})
+  test.resume.mockResolvedValue({name: '简历', currentVersionId: 'v1', versions: [{id: 'v1', snapshot: {revision: 'current'}}]})
   test.start.mockResolvedValue(conversation('c1', 'r1')); test.send.mockResolvedValue(conversation('c1','r1'))
   const model = mount()
   await vi.waitFor(() => expect(model.version.value?.id).toBe('v1'))
-  expect(model.autoSave.value).toBe(true)
+  expect(model.autoSave.value).toBe(false)
+  expect(model.shareContact.value).toBe(false)
+  model.shareContact.value = share
   model.autoSave.value=automatic; model.message.value='请润色'
   await model.send(); expect(test.start).not.toHaveBeenCalled()
   model.consent.value=true
   await model.send()
-  expect(test.start).toHaveBeenCalledWith(expect.objectContaining({externalProcessingConsent:true,allowAutonomousChanges:automatic}))
+  expect(test.start).toHaveBeenCalledWith(expect.objectContaining({externalProcessingConsent:true,allowAutonomousChanges:automatic,shareResumeContact:share,expectedResumeRevision:'current'}))
 })

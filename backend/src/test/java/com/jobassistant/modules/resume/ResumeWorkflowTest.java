@@ -72,6 +72,35 @@ class ResumeWorkflowTest {
         when(access.owner()).thenReturn("other-account");
         assertThatThrownBy(() -> resumes.getCurrentSnapshot(initial.id())).isInstanceOf(ResumeException.class);
     }
+    @Test void pdfHeadersDescribeTheBytesAndAnEditDuringRenderingInvalidatesThem() {
+        var created = resumes.create(input("pdf"));
+        var current = created.versions().getFirst();
+        var pdf = mock(PdfExportService.class);
+        var controller = new com.jobassistant.modules.resume.web.ResumeController(resumes, versions, pdf);
+        var rendered = new PdfExportService.RenderedPdf(new byte[]{1, 2, 3}, 2, 3);
+        assertThatThrownBy(() -> controller.pdf(created.id(), current.id(), "outdated", true))
+                .isInstanceOfSatisfying(ResumeException.class, e -> assertThat(e.code).isEqualTo("RESUME_PDF_STALE"));
+        verifyNoInteractions(pdf);
+        when(pdf.renderWithInfo(current)).thenReturn(rendered);
+        var response = controller.pdf(created.id(), current.id(), current.snapshot().revision(), true);
+        assertThat(response.getBody()).isEqualTo(rendered.bytes());
+        assertThat(response.getHeaders().getFirst("X-Resume-Revision")).isEqualTo(current.snapshot().revision());
+        assertThat(response.getHeaders().getFirst("X-Resume-Current")).isEqualTo("true");
+        assertThat(response.getHeaders().getFirst("X-Resume-Pages")).isEqualTo("2");
+        assertThat(response.getHeaders().getFirst("X-Resume-Last-Page-Lines")).isEqualTo("3");
+        when(pdf.renderWithInfo(current)).thenAnswer(call -> {
+            resumes.save(created.id(), new Save(created.revision(), "更新", current.snapshot(), current.contact(), current.design()));
+            return rendered;
+        });
+        assertThatThrownBy(() -> controller.pdf(created.id(), current.id(), current.snapshot().revision(), true))
+                .isInstanceOfSatisfying(ResumeException.class, e -> assertThat(e.status).isEqualTo(409));
+        var edited = resumes.get(created.id());
+        var old = edited.versions().getFirst();
+        when(pdf.renderWithInfo(old)).thenReturn(rendered);
+        resumes.restore(created.id(), new Restore(edited.revision(), old.id(), "new-current-pdf"));
+        assertThat(controller.pdf(created.id(), current.id(), null, false).getHeaders().getFirst("X-Resume-Current")).isEqualTo("false");
+        assertThatThrownBy(() -> controller.pdf(created.id(), current.id(), null, true)).isInstanceOf(ResumeException.class);
+    }
     @Test void createIsIdempotentAndDoesNotInventOrShareFacts() {
         var v = resumes.create(input("request")); assertThat(resumes.create(input("request"))).isEqualTo(v);
         assertThat(snapshot(v).sections().getFirst().content()).isEqualTo(fact("f1", "课程开发").originalText());
@@ -81,6 +110,46 @@ class ResumeWorkflowTest {
         when(access.owner()).thenReturn("bob"); assertThat(resumes.list()).isEmpty();
         assertThatThrownBy(() -> resumes.get(v.id())).isInstanceOf(ResumeException.class);
         verifyNoInteractions(ai);
+    }
+    @Test void importedHeadingAndExactDatesAppearOnceWithoutChangingTheUnderlyingEvidence() {
+        var source = new ProfileDocument.Source(ProfileDocument.Origin.PDF_IMPORT, "识别原文");
+        String metadata = "示例大学\r\n2023.9 - 2027.06\r\n";
+        var education = new ProfileDocument.Experience("f", ProfileDocument.Module.EDUCATION, "", "示例大学", "", "2023-09", "2027-06",
+                metadata + "软件工程本科", true, ProfileDocument.Mastery.UNSPECIFIED, source);
+        var different = new ProfileDocument.Experience("other", ProfileDocument.Module.EDUCATION, "", "示例大学", "", "2022-09", "2027-06",
+                metadata + "双学位", true, ProfileDocument.Mastery.UNSPECIFIED, source);
+        var single = new ProfileDocument.Experience("single", ProfileDocument.Module.PROJECT, "", "作品", "", "", "",
+                "作品\n", true, ProfileDocument.Mastery.UNSPECIFIED, source);
+        var manual = new ProfileDocument.Experience("manual", ProfileDocument.Module.PROJECT, "", "作品", "", "", "",
+                "作品\n保留手写正文", true, ProfileDocument.Mastery.UNSPECIFIED, new ProfileDocument.Source(ProfileDocument.Origin.MANUAL, ""));
+        var profile = new ConfirmedProfile("p", "2", ProfileDocument.empty().basics(), List.of(education, different, single, manual),
+                ProfileDocument.empty().preferences(), new ProfileCheck(true, List.of()));
+        var generation = new ResumeGenerationService();
+        var material = generation.materials(profile);
+        assertThat(material.bodyOffsets()).containsExactlyInAnyOrderEntriesOf(Map.of("f", metadata.length(), "other", "示例大学\r\n".length()));
+        var json = new ObjectMapper().valueToTree(material);
+        assertThat(json.path("experiences").path(0).path("originalText").asText()).isEqualTo(education.originalText());
+        assertThat(json.path("revision").asText()).isEqualTo("2");
+        assertThat(json.path("bodyOffsets").path("f").asInt()).isEqualTo(metadata.length());
+        var sections = generation.assemble(profile, List.of("f", "other", "single", "manual"));
+        assertThat(sections).extracting(ResumeSnapshot.Section::content)
+                .containsExactly("软件工程本科", "2023.9 - 2027.06\r\n双学位", single.originalText(), manual.originalText());
+    }
+    @Test void createChecksBothSourcesBeforeWritingButStillReplaysAcceptedRequests() {
+        for (var pair : List.of(List.of("old", "1"), List.of("1", "old"))) {
+            var stale = new Create("定向简历", "target", List.of("f2", "f1"), "zh-CN", design, "intent", null, pair.getFirst(), pair.getLast());
+            assertThatThrownBy(() -> resumes.create(stale)).isInstanceOfSatisfying(ResumeException.class, e -> {
+                assertThat(e.status).isEqualTo(409); assertThat(e.code).isEqualTo("RESUME_SOURCE_CHANGED");
+            });
+        }
+        assertThat(resumes.list()).isEmpty();
+        var valid = new Create("定向简历", "target", List.of("f2", "f1"), "zh-CN", design, "intent", null, "1", "1");
+        var created = resumes.create(valid);
+        assertThat(snapshot(created).sections()).extracting(ResumeSnapshot.Section::title).containsExactly("接口联调", "课程开发");
+        reset(profiles, jobs);
+        assertThat(resumes.create(valid)).isEqualTo(created);
+        verifyNoInteractions(profiles, jobs);
+        assertThat(new ObjectMapper().writeValueAsString(input("legacy"))).doesNotContain("expectedProfileRevision", "expectedTargetRevision");
     }
     @Test void firstContentCreatesOnceAndPreservesContactEditedInTheBlankWorkbench() {
         var contact = new Contact("自填姓名", "12345", "own@example.invalid", "杭州");

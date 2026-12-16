@@ -8,7 +8,7 @@ import ConversationReview from '../components/ConversationReview.vue'
 import ResumeScorePanel from '../components/ResumeScorePanel.vue'
 const chat = useResumeChat()
 const route = useRoute()
-const { workspace, current, version, resumeId, targetId, selected, resumeName, message, consent, autoSave, loading, busy, locked, canSend, error, details, extraBusy, transcript, deleteConfirm, send, act, supplement, acceptSuggestion, streamingText, streamActive, agentSteps, questionAnswers, questionSelections, canSyncFacts, factSyncConsent, pendingAnswers, cardAnswer, toggleQuestionOption, chooseQuestionUncertain, clearQuestionUncertain, submitAnswers, stop } = chat
+const { workspace, current, version, resumeId, targetId, selected, resumeName, message, consent, autoSave, shareContact, loading, busy, locked, canSend, error, details, extraBusy, transcript, deleteConfirm, send, act, supplement, acceptSuggestion, streamingText, streamActive, agentSteps, questionAnswers, questionSelections, canSyncFacts, factSyncConsent, pendingAnswers, cardAnswer, toggleQuestionOption, chooseQuestionUncertain, clearQuestionUncertain, submitAnswers, stop } = chat
 const sendHint = computed(() => {
   if (workspace.info.value?.configured === false) return 'AI 服务暂不可用，已有简历和会话仍可查看。'
   if (!version.value && !current.value) return '先选择或创建一份简历，再开始优化。'
@@ -138,7 +138,7 @@ function hotkey(event: KeyboardEvent) { if ((event.ctrlKey || event.metaKey) && 
           <ol v-if="agentSteps.length" class="agent-steps" aria-label="执行进度"><li v-for="(step, i) in agentSteps" :key="i">{{ step.message }}</li></ol>
           <section v-if="(current.questions?.length || pendingAnswers) && current.state === 'OPEN' && !busy" class="agent-questions" aria-labelledby="agent-question-title">
             <h2 id="agent-question-title">需要你补充几条信息</h2>
-            <p v-if="pendingAnswers">上次提交结果待确认。重试将使用同一组回答。</p>
+            <p v-if="pendingAnswers">上次提交结果待确认。重试将发送原回答，{{ pendingAnswers.allowProfileSync ? '保留已授权的经历同步' : '仅用于本轮讨论' }}。</p>
             <p v-else>可多选、补充文字，或选择暂不确定。求职方向和表达偏好只用于本轮讨论。</p>
             <fieldset v-for="question in current.questions" :key="question.id" :disabled="locked || !!pendingAnswers">
               <legend>{{ question.prompt }}</legend>
@@ -150,7 +150,7 @@ function hotkey(event: KeyboardEvent) { if ((event.ctrlKey || event.metaKey) && 
               <textarea :id="`answer-${question.id}`" v-model="questionAnswers[question.id]" @focus="clearQuestionUncertain(question.id)" :aria-invalid="cardAnswer(question.id).length > 400" :aria-describedby="`length-${question.id}`" rows="2" maxlength="400" placeholder="也可以自行填写"></textarea>
               <small :id="`length-${question.id}`">含选项共 {{ cardAnswer(question.id).length }} / 400 字</small>
             </fieldset>
-            <label v-if="canSyncFacts"><input v-model="factSyncConsent" :disabled="locked || !!pendingAnswers" type="checkbox">允许将我确认的经历事实同步到经历库</label>
+            <label v-if="canSyncFacts && !pendingAnswers"><input v-model="factSyncConsent" :disabled="locked || !!pendingAnswers" type="checkbox">允许将我确认的经历事实同步到经历库</label>
             <div class="answer-actions"><button class="question-submit" :disabled="!canSend" @click="submitAnswers">{{ pendingAnswers ? '重试上次回答' : '提交回答并自动继续' }}</button></div>
           </section>
           <p v-if="busy" class="assistant-thinking" role="status"><span aria-hidden="true">✳</span> 正在处理，请稍候…</p>
@@ -167,7 +167,15 @@ function hotkey(event: KeyboardEvent) { if ((event.ctrlKey || event.metaKey) && 
       </div>
       <div v-else-if="current || version" class="composer-area">
         <form class="chat-composer" @submit.prevent="send"><label class="sr-only" for="ai-message">给简历助手的消息</label><textarea id="ai-message" ref="composer" v-model="message" rows="3" maxlength="2000" :disabled="locked || !!current && current.state !== 'OPEN'" placeholder="说说你想怎么优化这份简历…" @keydown="hotkey"></textarea><div class="composer-bottom"><span id="send-guidance" class="composer-hint">{{ sendHint }}</span><div><button v-if="streamActive" type="button" class="generate-suggestions" @click="stop">停止回复</button><button v-if="current && ['OPEN', 'END_FAILED'].includes(current.state)" type="button" class="generate-suggestions" :disabled="locked || !!current.questions?.length || !current.messages.some(m => m.role === 'user') || !workspace.info.value?.configured" @click="act('finish')">{{ current.state === 'END_FAILED' ? '重试生成建议' : '生成修改建议' }}</button><button type="submit" class="send-message" :disabled="!canSend || !message.trim()" aria-label="发送消息" aria-describedby="send-guidance">发送</button></div></div></form>
-        <div v-if="version && !current" class="conversation-consents"><label class="conversation-consent"><input v-model="consent" type="checkbox" :disabled="busy">允许将本轮简历、已确认经历与消息发送至 AI 服务用于本次优化</label><label class="conversation-consent"><input v-model="autoSave" type="checkbox" :disabled="busy">允许自动采纳通过核对的修改，保存为新版本</label><small>{{ autoSave ? '原简历版本保留。' : '本轮生成候选后，由你逐项选择并确认保存。' }}</small></div>
+        <div v-if="version && !current" class="conversation-consents">
+          <label class="conversation-consent"><input v-model="consent" type="checkbox" :disabled="busy">允许将简历正文、已确认经历、岗位和消息发给 AI 处理</label>
+          <label class="conversation-consent"><input v-model="shareContact" type="checkbox" :disabled="busy">本轮问答附带简历抬头的姓名、电话、邮箱和城市</label>
+          <label class="conversation-consent"><input v-model="autoSave" type="checkbox" :disabled="busy">允许自动采纳通过核对的修改，保存为新版本</label>
+          <small>{{ autoSave ? '保留原版本，可在版本历史中恢复。' : '生成建议后，由你逐项确认保存。' }}</small>
+        </div>
+        <p v-else-if="current?.source === 'MODULE_SNAPSHOT' && current.state === 'OPEN'" class="composer-footnote">
+          {{ current.shareResumeContact ? '本轮已共享简历抬头' : '本轮未共享简历抬头' }} · {{ current.allowAutonomousChanges ? '已授权自动采纳' : '修改由你确认' }}
+        </p>
         <div class="composer-footnote"><span v-if="workspace.info.value">{{ workspace.info.value.storageMode === 'MYSQL' ? `会话自动保留 ${workspace.info.value.retentionDays} 天` : '当前为临时会话环境' }}</span></div>
       </div>
     </div>

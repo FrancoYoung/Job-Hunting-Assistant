@@ -77,6 +77,35 @@ public class JobsService implements JobsApi {
                 .sorted(Comparator.<Resource<JdDraft>, java.time.Instant>comparing(Resource::updatedAt).reversed().thenComparing(Resource::id))
                 .limit(50).toList();
     }
+    public record MaterialRequirement(String label, Requirement.Group group, int weight, List<String> factIds) {}
+    public record MaterialEvidence(String targetId, String targetRevision, String profileRevision,
+                                   List<MaterialRequirement> requirements) {}
+
+    /** Same local evidence as recommendations. Never call AI or overwrite a saved analysis on page load. */
+    public MaterialEvidence materialEvidence(String id, String expectedProfileRevision) {
+        var target = snapshot(id);
+        String owner = access.owner();
+        var profile = profiles.getConfirmedSnapshot(owner);
+        if (!profile.revision().equals(expectedProfileRevision)) throw JobsException.conflict();
+        var details = profiles.getConfirmedDetails(owner);
+        if (!profile.profileId().equals(details.profileId()) || !profile.revision().equals(details.revision()))
+            throw JobsException.conflict();
+        var requirements = target.value().target().requirements();
+        var batch = new RecommendationEvidence(profile, details).forRequirements(requirements);
+        String revision = Long.toString(target.revision());
+        var match = matching.match(profile, batch, new TargetRequirements(id, revision, requirements), MatchingRule.DRAFT_V1);
+        var materials = match.items().stream().map(item -> {
+            var requirement = item.requirement();
+            var facts = switch (item.status()) {
+                case MATCHED, PARTIAL -> item.evidence().stream().filter(e -> !e.explicitlyAbsent())
+                        .map(EvidenceBatch.SkillEvidence::factId).distinct().toList();
+                default -> List.<String>of();
+            };
+            return new MaterialRequirement(requirement.label(), requirement.group(), requirement.weight(), facts);
+        }).toList();
+        return new MaterialEvidence(id, revision, profile.revision(), materials);
+    }
+
     public Resource<Assessment> match(String id, String expectedRevision) {
         String owner = access.owner(); var snapshot = snapshot(id);
         var profile = profiles.getConfirmedSnapshot(owner);

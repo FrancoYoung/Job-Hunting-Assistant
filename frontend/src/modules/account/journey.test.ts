@@ -7,7 +7,7 @@ function fixture() {
   return { store, values }
 }
 const ready = { completeness: { complete: true, missing: [] }, targetId: 'target-a', loadedTargetId: 'target-a', resumeId: 'resume-a',
-  versionId: 'version-a', resumeTargetId: 'target-a', sections: 2, exported: null }
+  versionId: 'version-a', resumeRevision: 'rev1', resumeTargetId: 'target-a', sections: 2, exported: null }
 describe('guided application journey', () => {
   it('isolates each account, preserves progress on reload, and keeps no content or credentials', () => {
     const { store, values } = fixture()
@@ -31,12 +31,13 @@ describe('guided application journey', () => {
   })
   it('changing target retains the resume but invalidates previous conversation and PDF completion', () => {
     const { store } = fixture(); store.bindOwner('alice'); store.start(); store.target('target-a'); store.resume('resume-a', 'v1')
-    store.conversation('chat-a', 'resume-a', 'v1'); store.exported('resume-a', 'v1', 'target-a'); store.target('target-b')
+    store.conversation('chat-a', 'resume-a', 'v1'); store.exported('resume-a', 'v1', 'target-a', 'rev1'); store.target('target-b')
     expect(store.state.value).toMatchObject({ resumeId: 'resume-a', targetId: 'target-b', conversationId: '', exported: null })
   })
   it('requires a PDF receipt for the exact current resume version and selected target', () => {
-    const exported = { resumeId: 'resume-a', versionId: 'version-a', targetId: 'target-a' }
+    const exported = { resumeId: 'resume-a', versionId: 'version-a', targetId: 'target-a', revision: 'rev1' }
     expect(journeyProgress({ ...ready, exported })).toEqual([true, true, true, true])
+    expect(journeyProgress({ ...ready, exported, resumeRevision: 'rev2' })).toEqual([true, true, true, false])
     expect(journeyProgress({ ...ready, exported, versionId: 'version-b' })).toEqual([true, true, true, false])
     expect(journeyProgress({ ...ready, exported, resumeTargetId: 'target-b' })).toEqual([true, true, false, false])
     expect(journeyProgress({ ...ready, exported, loadedTargetId: '' })).toEqual([true, false, false, false])
@@ -62,7 +63,7 @@ describe('guided application journey', () => {
     store.target('target-a')
     store.resume('resume-a', 'v2', 'target-a')
     store.conversation('current', 'resume-a', 'v2', 'target-a')
-    store.exported('resume-a', 'v2', 'target-a')
+    store.exported('resume-a', 'v2', 'target-a', 'rev1')
     store.conversation('other', 'resume-b', 'v1', 'target-b')
     store.conversation('other-resume', 'resume-b', 'v1', 'target-a')
     store.conversation('old-version', 'resume-a', 'v1', 'target-a')
@@ -76,14 +77,31 @@ describe('guided application journey', () => {
   })
   it('a new saved version clears export completion; loading old AI history cannot undo a current export', () => {
     const { store } = fixture(); store.bindOwner('alice'); store.start(); store.target('target-a'); store.resume('resume-a', 'v1')
-    store.exported('resume-a', 'v1', 'target-a'); store.resume('resume-a', 'v2'); expect(store.state.value.exported).toBeNull()
-    store.exported('resume-a', 'v2', 'target-a'); store.conversation('old-chat', 'resume-a', 'v1', 'target-a')
+    store.exported('resume-a', 'v1', 'target-a', 'rev1'); store.resume('resume-a', 'v2'); expect(store.state.value.exported).toBeNull()
+    store.exported('resume-a', 'v2', 'target-a', 'rev1'); store.conversation('old-chat', 'resume-a', 'v1', 'target-a')
     expect(store.state.value.versionId).toBe('v2'); expect(store.state.value.exported?.versionId).toBe('v2')
   })
   it('ignores PDF completion from another resume or target', () => {
     const { store } = fixture(); store.bindOwner('alice'); store.start(); store.target('target-a'); store.resume('resume-a', 'v1')
-    store.exported('resume-b', 'v1', 'target-a'); expect(store.state.value.exported).toBeNull()
-    store.exported('resume-a', 'v1', 'target-b'); expect(store.state.value.exported).toBeNull()
+    store.exported('resume-b', 'v1', 'target-a', 'rev1'); expect(store.state.value.exported).toBeNull()
+    store.exported('resume-a', 'v1', 'target-b', 'rev1'); expect(store.state.value.exported).toBeNull()
+  })
+  it('keeps legacy journey references without trusting unversioned or mismatched PDF records', () => {
+    const row = { active: true, step: 3, targetId: 't', resumeId: 'r', versionId: 'v', conversationId: 'chat' }
+    expect(readJourney({ ...row, exported: { resumeId: 'r', versionId: 'v', targetId: 't' } })).toEqual({ ...row, exported: null })
+    expect(readJourney({ ...row, exported: { resumeId: 'r', versionId: 'old', targetId: 't', revision: 'a' } }).exported).toBeNull()
+  })
+  it('clears a receipt after a same-version edit and ignores older version downloads', () => {
+    const { store } = fixture()
+    store.bindOwner('alice'); store.start(); store.target('t'); store.resume('r', 'v', 't', 'a')
+    store.exported('r', 'v', 't', 'a'); store.reload()
+    store.resume('r', 'v', 't', 'a')
+    expect(store.state.value.exported?.revision).toBe('a')
+    store.resume('r', 'v', 't', 'b')
+    expect(store.state.value.exported).toBeNull()
+    store.exported('r', 'old', 't', 'a')
+    expect(store.state.value.versionId).toBe('v')
+    expect(store.state.value.exported).toBeNull()
   })
   it('handles corrupt or unavailable storage without preventing the current journey', () => {
     const store = createJourneyStore(() => { throw new Error('denied') })

@@ -37,8 +37,9 @@ export function deferredResumeCreation(create: (body: ResumeCreate) => Promise<R
         if (ticket !== generation) return null
         // A definitive rejection made no write; permit correcting the input. Keep all
         // ambiguous/network/server failures, including conflicts, for an exact retry.
-        const status = (error as { status?: number } | null)?.status
-        if (status && [400, 401, 403, 404, 422].includes(status)) pending.value = null
+        const { status, code } = (error ?? {}) as { status?: number; code?: string }
+        if ((status && [400, 401, 403, 404, 422].includes(status)) ||
+          (status === 409 && code === 'RESUME_SOURCE_CHANGED')) pending.value = null
         throw error
       } finally { if (ticket === generation) saving.value = false }
     },

@@ -3,9 +3,10 @@ import { computed, onUnmounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import type { CopilotConversation } from '../api/copilot'
 import { getConversation } from '../api/copilot'
-import { confirmResume, getResume, getResumePdf, type ResumeView } from '@/modules/resume'
+import { confirmResume, getResume, getResumePdfFile, pdfSummary, startPdfDownload, type ResumeView } from '@/modules/resume'
 import { useAccountSession, useJobJourney } from '@/modules/account'
 import { ApiError } from '@/shared/api/http'
+import { reviewText, reviewSectionTitle } from '../model/reviewText'
 import { diffResumeText } from '../model/textDiff'
 const props = defineProps<{ conversation: CopilotConversation; resumeName?: string }>()
 const emit = defineEmits<{ update: [value: CopilotConversation] }>()
@@ -39,17 +40,6 @@ const changed = computed(() => result.value?.proposal.candidate?.sections.filter
 function sectionDiff(sectionId: string, after: string) {
   const before = props.conversation.base.sections.find(s => s.sectionId === sectionId)?.content || ''
   return { hasBefore: Boolean(before), ...diffResumeText(before, after) }
-}
-function cleanChangeText(text: string) {
-  return text
-    .replace(/目标岗位\s*[（(]\s*companyTarget\s*[)）]/gi, '目标岗位')
-    .replace(/[（(]\s*companyTarget\s*[)）]/gi, '（目标公司与岗位）')
-    .replace(/\bcompanyTarget\b/gi, '目标公司与岗位')
-}
-function sectionTitle(sectionId: string) {
-  return result.value?.proposal.candidate?.sections.find(s => s.sectionId === sectionId)?.title
-    || props.conversation.base.sections.find(s => s.sectionId === sectionId)?.title
-    || '相关经历'
 }
 const downloadVersion = computed(() => adopted.value ? props.conversation.adoption?.versionId :
   saved.value?.versions.find(version => version.taskId === result.value?.proposal.taskId)?.id)
@@ -111,20 +101,25 @@ async function download() {
   const valid = () => alive && run === serial && epoch === account.epoch.value
   busy.value = true; error.value = ''; notice.value = ''
   try {
-    const blob = await getResumePdf(id, versionId)
-    if (!valid()) return
-    const url = URL.createObjectURL(blob), link = document.createElement('a')
-    link.href = url; link.download = `${(saved.value?.name || props.resumeName || '优化后的简历').replace(/[\\/:*?"<>|]/g, '-')}.pdf`; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000)
+    const expected = saved.value?.versions.find(v => v.id === versionId)?.snapshot.revision
+    const pdf = await getResumePdfFile(id, versionId, expected)
+    if (!valid() || downloadVersion.value !== versionId) return
+    startPdfDownload(pdf, saved.value?.name || props.resumeName || '优化后的简历')
+    notice.value = '已发起 PDF 下载。' + pdfSummary(pdf)
+    if (!pdf.current || !pdf.revision) return
     const progress = journey.state.value
     if (!progress.active || progress.resumeId !== id || !progress.targetId) return
     try {
       const latest = await getResume(id)
-      const targetId = latest.versions.find(version => version.id === versionId)?.snapshot.targetId
-      if (valid() && latest.currentVersionId === versionId && targetId && targetId === journey.state.value.targetId) {
-        journey.exported(id, versionId, targetId)
-      }
+      const snapshot = latest.versions.find(version => version.id === versionId)?.snapshot
+      const state = journey.state.value
+      if (!valid() || !state.active || state.resumeId !== id || !snapshot?.targetId || snapshot.targetId !== state.targetId) return
+      if (latest.currentVersionId === versionId && snapshot.revision === pdf.revision) {
+        journey.resume(id, versionId, snapshot.targetId, pdf.revision)
+        journey.exported(id, versionId, snapshot.targetId, pdf.revision)
+      } else notice.value = '已发起下载。简历有更新，请重新核对当前版本。'
     } catch {
-      if (valid()) notice.value = 'PDF 已下载，暂时无法核对向导进度。'
+      if (valid()) notice.value = '已发起 PDF 下载，暂时无法核对向导进度。'
     }
   } catch (e) { if (valid()) error.value = e instanceof Error ? e.message : 'PDF 下载失败，请重试。' }
   finally { if (valid()) busy.value = false }
@@ -134,8 +129,8 @@ onUnmounted(() => { alive = false; serial++ })
 <template>
   <section v-if="result" class="review-card" aria-labelledby="suggestions-title">
     <span class="review-kicker">本轮修改建议</span><h2 id="suggestions-title">{{ title }}</h2>
-    <ul><li v-for="change in result.proposal.changes" :key="change">{{ cleanChangeText(change) }}</li></ul>
-    <p v-for="conflict in result.proposal.conflicts" :key="conflict" class="review-conflict">{{ cleanChangeText(conflict) }}</p>
+    <ul><li v-for="change in result.proposal.changes" :key="change">{{ reviewText(conversation, change) }}</li></ul>
+    <p v-for="conflict in result.proposal.conflicts" :key="conflict" class="review-conflict">{{ reviewText(conversation, conflict) }}</p>
     <details v-if="result.proposal.candidate" open>
       <summary>{{ canConfirm ? '选择要采纳的段落并查看对比' : adopted ? '查看本轮候选与实际采纳范围' : '查看候选内容对比' }}</summary>
       <p v-if="adopted && !adoptedSections" class="review-note">这份历史回执未记录逐段采纳范围。</p>
@@ -151,7 +146,7 @@ onUnmounted(() => { alive = false; serial++ })
         </div>
       </article>
     </details>
-    <details><summary>查看事实依据与核对结果</summary><p v-for="check in result.checks" :key="check.sectionId"><strong>{{ check.status === 'SUPPORTED' ? '✓' : '待核对' }} {{ sectionTitle(check.sectionId) }}</strong>：{{ check.reason }}<small v-for="(evidence, i) in check.evidence" :key="i">依据：{{ evidence.quote }}</small></p></details>
+    <details><summary>查看事实依据与核对结果</summary><p v-for="check in result.checks" :key="check.sectionId"><strong>{{ check.status === 'SUPPORTED' ? '✓' : '待核对' }} {{ reviewSectionTitle(conversation, check.sectionId) || '相关经历' }}</strong>：{{ check.reason }}<small v-for="(evidence, i) in check.evidence" :key="i">依据：{{ evidence.quote }}</small></p></details>
     <RouterLink v-if="adopted && conversation.adoption?.versionId" class="review-submit" :to="{ path: '/resumes/versions', query: { id: conversation.base.resumeId, versionId: conversation.adoption.versionId } }">查看已保存版本 →</RouterLink>
     <button v-else-if="canConfirm" class="review-submit" :disabled="busy || !selected.length" @click="() => save()">{{ busy ? '正在核对并保存…' : pending ? '重试本次确认保存' : `确认采纳 ${selected.length} 项并保存简历` }}</button>
     <button v-if="downloadVersion && !receiptUnavailable" class="review-submit download-button" :disabled="busy" @click="download">下载已保存简历 PDF ↓</button>

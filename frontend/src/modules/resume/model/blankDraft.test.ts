@@ -52,6 +52,16 @@ describe('deferred blank resume', () => {
     await expect(state.submit(body())).rejects.toEqual({ status: 409 })
     expect(state.pending.value).not.toBeNull()
   })
+  it('releases the intent only for an explicit source rejection and resubmits updated revisions', async () => {
+    const conflict = { status: 409, code: 'RESUME_SOURCE_CHANGED' }
+    const create = vi.fn().mockRejectedValueOnce(conflict).mockResolvedValue(result)
+    const state = deferredResumeCreation(create)
+    await expect(state.submit({ ...body(), expectedProfileRevision: '1' })).rejects.toEqual(conflict)
+    expect(state.pending.value).toBeNull()
+    await state.submit({ ...body(), expectedProfileRevision: '2' })
+    expect(create.mock.calls[1]![0].requestId).not.toEqual(create.mock.calls[0]![0].requestId)
+    expect(create.mock.calls[1]![0].expectedProfileRevision).toBe('2')
+  })
   it('discards a late response after leaving the draft or changing identity', async () => {
     let resolve!: (v: ResumeView) => void
     const create = vi.fn(() => new Promise<ResumeView>(yes => { resolve = yes }))

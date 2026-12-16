@@ -20,7 +20,7 @@ export function composeQuestionAnswer(selected: string[], customAnswer: string |
 export function useResumeChat() {
   const workspace = useWorkspace(), account = useAccountSession(), journey = useJobJourney(), route = useRoute(), router = useRouter()
   const current = ref<CopilotConversation | null>(null), version = ref<ResumeVersion | null>(null), resumeName = ref('')
-  const message = ref(''), consent = ref(false), autoSave = ref(true), factSyncConsent = ref(true), loading = ref(false), busy = ref(false), extraBusy = ref(false), error = ref(''), details = ref(false)
+  const message = ref(''), consent = ref(false), autoSave = ref(false), shareContact = ref(false), factSyncConsent = ref(false), loading = ref(false), busy = ref(false), extraBusy = ref(false), error = ref(''), details = ref(false)
   const transcript = ref<HTMLElement>(), deleteConfirm = ref(false)
   const streamingText = ref(''), streamActive = ref(false), agentSteps = ref<{ step: string; message: string }[]>([]), questionAnswers = ref<Record<string, string>>({}), questionSelections = ref<Record<string, string[]>>({})
   let streamAbort: AbortController | null = null
@@ -41,18 +41,22 @@ export function useResumeChat() {
   const pendingAnswers = computed(() => current.value && workspace.answerSubmissions.get(current.value.id))
   const questionSet = computed(() => JSON.stringify((current.value?.questions || []).map(q => [q.id, q.prompt, q.options, q.kind])))
   watch([() => current.value?.id, questionSet, () => current.value?.messages.length], () => {
-    questionAnswers.value = {}; questionSelections.value = {}; factSyncConsent.value = true
+    questionAnswers.value = {}; questionSelections.value = {}; factSyncConsent.value = false
   })
   function cardAnswer(id: string) { return composeQuestionAnswer(questionSelections.value[id] || [], questionAnswers.value[id]) }
   let serial = 0, alive = true, lastScope = '', lastEpoch = account.epoch.value
   const valid = (run: number, epoch: number) => alive && serial === run && account.epoch.value === epoch
-  async function scroll() { await nextTick(); transcript.value?.scrollTo({ top: transcript.value.scrollHeight, behavior: 'smooth' }) }
+  async function scroll(behavior: ScrollBehavior = 'smooth') {
+    const ticket = serial
+    await nextTick()
+    if (alive && ticket === serial) transcript.value?.scrollTo({ top: transcript.value.scrollHeight, behavior })
+  }
   function keepDraft() { if (account.epoch.value === lastEpoch && lastScope) workspace.drafts.set(lastScope, message.value) }
   async function load() {
     streamAbort?.abort(); streamAbort = null
     keepDraft()
     const run = ++serial, epoch = account.epoch.value; lastEpoch = epoch; lastScope = scope.value
-    message.value = workspace.drafts.get(scope.value) || ''; consent.value = false; autoSave.value = true; factSyncConsent.value = true; current.value = null; version.value = null; resumeName.value = ''
+    message.value = workspace.drafts.get(scope.value) || ''; consent.value = false; autoSave.value = false; shareContact.value = false; factSyncConsent.value = false; current.value = null; version.value = null; resumeName.value = ''
     loading.value = true; busy.value = false; extraBusy.value = false; error.value = ''; deleteConfirm.value = false
     streamingText.value = ''; streamActive.value = false; agentSteps.value = []; questionAnswers.value = {}; questionSelections.value = {}
     try {
@@ -70,11 +74,15 @@ export function useResumeChat() {
         if (!saved) throw new Error('该简历版本已不可用，请返回工作台重新选择。')
         version.value = saved; resumeName.value = value.name
       }
-      if (valid(run, epoch)) await scroll()
+      if (valid(run, epoch)) {
+        // Mount the transcript before measuring it. While loading, it only contains the spinner.
+        loading.value = false
+        await scroll('instant')
+      }
     } catch (e) { if (valid(run, epoch)) error.value = e instanceof Error ? e.message : '读取失败，请重试。' }
     finally { if (valid(run, epoch)) loading.value = false }
   }
-  watch(() => [route.query.resumeId, route.query.conversationId, route.query.versionId, account.epoch.value], () => {
+  watch(() => [route.query.resumeId, route.query.conversationId, route.query.versionId, route.query.targetId, account.epoch.value], () => {
     if (account.epoch.value !== lastEpoch) pending.clear()
     void load()
   }, { immediate: true })
@@ -92,11 +100,13 @@ export function useResumeChat() {
           externalProcessingConsent: consent.value,
           localConfirmed: false,
           allowAutonomousChanges: autoSave.value,
+          shareResumeContact: shareContact.value,
+          expectedResumeRevision: base.snapshot.revision,
           ...(targetId.value ? { targetId: targetId.value } : {}),
         })
+        if (!valid(run, epoch)) return
         created = true
         workspace.drafts.set(`conversation:${conversation.id}`, text)
-        if (!valid(run, epoch)) return
         current.value = conversation
       }
       const key = conversation.id
@@ -235,6 +245,6 @@ export function useResumeChat() {
     } finally { if (valid(run, epoch)) busy.value = false }
   }
   onUnmounted(() => { keepDraft(); alive = false; serial++; streamAbort?.abort() })
-  return { workspace, current, version, resumeId, targetId, selected, resumeName, message, consent, autoSave, loading, busy, locked, canSend, error, details, extraBusy, transcript, deleteConfirm, send, act, supplement, acceptSuggestion, load,
+  return { workspace, current, version, resumeId, targetId, selected, resumeName, message, consent, autoSave, shareContact, loading, busy, locked, canSend, error, details, extraBusy, transcript, deleteConfirm, send, act, supplement, acceptSuggestion, load,
     streamingText, streamActive, agentSteps, questionAnswers, questionSelections, canSyncFacts, factSyncConsent, pendingAnswers, cardAnswer, toggleQuestionOption, chooseQuestionUncertain, clearQuestionUncertain, submitAnswers, stop: () => streamAbort?.abort() }
 }

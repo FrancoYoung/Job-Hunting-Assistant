@@ -4,13 +4,15 @@ import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { useAccountSession, useJobJourney } from '@/modules/account'
 import { loadCopilotReview, type CopilotResult } from '@/modules/ai-tools'
 import { JobsTargetPicker, getTargetDetails, type JobTargetDetails } from '@/modules/jobs'
-import type { ConfirmedProfile, Experience } from '@/modules/profile'
+import { usableExperience, type Experience } from '@/modules/profile'
 import ResumeLayout from '../components/ResumeLayout.vue'
 import TemplateGallery from '../components/TemplateGallery.vue'
 import ResumePreview from '../components/ResumePreview.vue'
 import SaveResumeDialog from '../components/SaveResumeDialog.vue'
 import ResumePhotoEditor from '../components/ResumePhotoEditor.vue'
-import { createResume, getResume, getResumeFacts, saveResume, confirmResume, getResumePdf } from '../api/client'
+import { createResume, getResume, getResumeFacts, saveResume, confirmResume, getResumePdfFile, type ResumeFacts } from '../api/client'
+import { sectionBody } from '../model/materials'
+import { pdfSummary, startPdfDownload } from '../model/pdf'
 import type { ResumeView, ResumeVersion, ResumeSection } from '../api/types'
 import { changedSections, sectionKinds, photoTemplate } from '../model/templates'
 import { blankResumeVersion, deferredResumeCreation } from '../model/blankDraft'
@@ -18,8 +20,9 @@ import { reviewForSnapshot } from '../model/copilotReview'
 import { resumeContent, saveWithRecovery } from '../model/saveRecovery'
 const route = useRoute(), router = useRouter(), account = useAccountSession()
 const journey = useJobJourney()
-const view = ref<ResumeView | null>(null), draft = ref<ResumeVersion | null>(null), facts = ref<ConfirmedProfile | null>(null)
+const view = ref<ResumeView | null>(null), draft = ref<ResumeVersion | null>(null), facts = ref<ResumeFacts | null>(null)
 const name = ref(''), busy = ref(false), error = ref(''), notice = ref(''), initial = ref(''), pdfUrl = ref('')
+const pdfInfo = ref(''), stalePdf = ref(false)
 const pdfPanel = ref<HTMLElement | null>(null), pdfPreviewButton = ref<HTMLButtonElement | null>(null)
 const proposal = ref<CopilotResult | null>(null), selected = ref<string[]>([])
 const firstSave = deferredResumeCreation(createResume)
@@ -34,13 +37,13 @@ const locked = computed(() => busy.value || saving.value || !!firstPending.value
 const id = computed(() => typeof route.query.id === 'string' ? route.query.id : typeof route.query.resumeId === 'string' ? route.query.resumeId : '')
 const dirty = computed(() => !!draft.value && (!!firstPending.value || initial.value !== JSON.stringify({ name: name.value, version: draft.value })))
 const editorPanels = computed(() => view.value ? ['settings', 'experiences'] : ['experiences', 'settings'])
-const unused = computed(() => facts.value?.experiences.filter(f => f.confirmed && f.originalText.trim() && f.originalText.length <= 6000 && !(f.module === 'SKILL' && f.mastery === 'NOT_MASTERED') && !draft.value?.snapshot.sections.some(s => s.factIds.includes(f.factId))) ?? [])
+const unused = computed(() => facts.value?.experiences.filter(f => usableExperience(f) && !draft.value?.snapshot.sections.some(s => s.factIds.includes(f.factId))) ?? [])
 const factsChanged = computed(() => !!view.value && !!facts.value && facts.value.revision !== draft.value?.snapshot.profileRevision)
 const edits = computed(() => draft.value && proposal.value?.proposal.candidate ? changedSections(draft.value.snapshot.sections, proposal.value.proposal.candidate.sections) : [])
 const staleProposal = computed(() => !!proposal.value && (!draft.value || proposal.value.proposal.baseRevision !== draft.value.snapshot.revision || proposal.value.proposal.baseVersionId !== draft.value.id))
 let serial = 0
 let scrollBeforePdf: number | null = null
-function releasePdf() { if (pdfUrl.value) URL.revokeObjectURL(pdfUrl.value); pdfUrl.value = ''; scrollBeforePdf = null }
+function releasePdf() { if (pdfUrl.value) URL.revokeObjectURL(pdfUrl.value); pdfUrl.value = ''; pdfInfo.value = ''; scrollBeforePdf = null }
 async function closePdfPreview() {
   const previousScroll = scrollBeforePdf
   releasePdf()
@@ -51,10 +54,20 @@ async function closePdfPreview() {
 function apply(value: ResumeView) {
   view.value = value; name.value = value.name
   draft.value = JSON.parse(JSON.stringify(value.versions.find(v => v.id === value.currentVersionId))) as ResumeVersion
-  journey.resume(value.id, value.currentVersionId, draft.value.snapshot.targetId)
+  journey.resume(value.id, value.currentVersionId, draft.value.snapshot.targetId, draft.value.snapshot.revision)
   initial.value = JSON.stringify({ name: name.value, version: draft.value }); proposal.value = null; selected.value = []; releasePdf()
 }
-async function run(action: () => Promise<void>) { busy.value = true; error.value = ''; notice.value = ''; try { await action() } catch (e) { error.value = e instanceof Error ? e.message : '操作失败，请重试。' } finally { busy.value = false } }
+async function run(action: () => Promise<void>) {
+  const ticket = serial
+  busy.value = true; error.value = ''; notice.value = ''; stalePdf.value = false
+  try { await action() }
+  catch (e) {
+    if (ticket !== serial) return
+    stalePdf.value = (e as { code?: string })?.code === 'RESUME_PDF_STALE'
+    if (stalePdf.value) releasePdf()
+    error.value = e instanceof Error ? e.message : '操作失败，请重试。'
+  } finally { if (ticket === serial) busy.value = false }
+}
 async function loadFacts(runId: number) {
   factsError.value = ''
   try {
@@ -110,6 +123,7 @@ async function save(nextName: string) {
   if (!view.value && firstFact.value) {
     const version = draft.value
     await persistFirst({ name: nextName, language: version.snapshot.language, targetId: version.snapshot.targetId,
+      expectedProfileRevision: version.snapshot.profileRevision, expectedTargetRevision: version.snapshot.targetRevision,
       design: version.design, contact: version.contact, factIds: [firstFact.value.factId] })
     return
   }
@@ -137,6 +151,7 @@ async function persistEdits(): Promise<boolean> {
       else {
         // Keep text typed during the request; advance only the authoritative save baseline.
         view.value = value; draft.value.snapshot.revision = version.snapshot.revision
+        journey.resume(value.id, version.id, version.snapshot.targetId, version.snapshot.revision)
         initial.value = JSON.stringify({ name: value.name, version })
         proposal.value = null; selected.value = []; releasePdf()
       }
@@ -163,9 +178,11 @@ async function openAi() {
 }
 function fitOnePage() {
   if (!draft.value) return
-  draft.value.design.fontSize = 10
-  draft.value.design.lineHeight = 1.4
-  draft.value.design.margin = 14
+  const design = draft.value.design
+  design.fontSize = Math.min(design.fontSize, 10)
+  design.lineHeight = Math.min(design.lineHeight, 1.4)
+  design.margin = Math.min(design.margin, 14)
+  notice.value = '已使用紧凑排版，请预览 PDF 核对实际页数。'
 }
 function scheduleSave() {
   clearTimeout(saveTimer)
@@ -180,7 +197,7 @@ async function addFact(fact: Experience) {
     openSave(fact)
     return
   }
-  draft.value.snapshot.sections.push({ sectionId: crypto.randomUUID(), title: fact.title, content: fact.originalText, factIds: [fact.factId], kind: fact.module, organization: fact.organization, startDate: fact.startDate, endDate: fact.endDate })
+  draft.value.snapshot.sections.push({ sectionId: crypto.randomUUID(), title: fact.title, content: sectionBody(facts.value, fact), factIds: [fact.factId], kind: fact.module, organization: fact.organization, startDate: fact.startDate, endDate: fact.endDate })
 }
 async function persistFirst(body?: Parameters<typeof firstSave.submit>[0]) {
   if (busy.value) return
@@ -243,22 +260,26 @@ async function confirm() {
   })
 }
 async function exportPdf(download = false) {
-  if (busy.value || !await persistEdits() || dirty.value) return
+  const ticket = serial
+  if (busy.value || !await persistEdits() || ticket !== serial || busy.value || dirty.value) return
   await run(async () => {
     if (!view.value || !draft.value || dirty.value) throw new Error('请先保存当前编辑，再导出对应版本。')
-    const blob = await getResumePdf(view.value.id, draft.value.id); releasePdf(); pdfUrl.value = URL.createObjectURL(blob)
-    if (!download) {
-      scrollBeforePdf = window.scrollY
-      await nextTick()
-      pdfPanel.value?.focus({ preventScroll: true })
-      pdfPanel.value?.scrollIntoView({ block: 'start', behavior: 'instant' })
+    const { id, name } = view.value, { versionId, revision, targetId } = draft.value.snapshot
+    const pdf = await getResumePdfFile(id, versionId, revision, true)
+    if (ticket !== serial || dirty.value || draft.value?.snapshot.revision !== revision || view.value?.id !== id) return
+    if (download) {
+      startPdfDownload(pdf, name)
+      journey.exported(id, versionId, targetId, pdf.revision)
+      notice.value = '已发起 PDF 下载。' + pdfSummary(pdf)
       return
     }
-    const a = document.createElement('a')
-    a.href = pdfUrl.value
-    a.download = `${view.value.name.replace(/[\\/:*?"<>|]/g, '-')}.pdf`
-    a.click()
-    journey.exported(view.value.id, draft.value.id, draft.value.snapshot.targetId)
+    releasePdf()
+    pdfInfo.value = pdfSummary(pdf)
+    pdfUrl.value = URL.createObjectURL(pdf.blob)
+    scrollBeforePdf = window.scrollY
+    await nextTick()
+    pdfPanel.value?.focus({ preventScroll: true })
+    pdfPanel.value?.scrollIntoView({ block: 'start', behavior: 'instant' })
   })
 }
 function beforeUnload(event: BeforeUnloadEvent) { if (dirty.value || photoProcessing.value) { event.preventDefault(); event.returnValue = '' } }
@@ -270,7 +291,7 @@ onBeforeRouteLeave(async () => {
 })
 watch(() => [route.query.id, route.query.draft, route.query.template], () => {
   if (id.value && view.value?.id === id.value) return
-  removedSection.value = null; clearTimeout(saveTimer); saveError.value = ''; saving.value = false; saveTask = null; firstSave.reset(); saveDialog.value = false; firstFact.value = null; view.value = null; draft.value = null; facts.value = null; proposal.value = null; selected.value = []; factsError.value = ''; initial.value = ''; void load()
+  releasePdf(); removedSection.value = null; clearTimeout(saveTimer); saveError.value = ''; saving.value = false; saveTask = null; firstSave.reset(); saveDialog.value = false; firstFact.value = null; view.value = null; draft.value = null; facts.value = null; proposal.value = null; selected.value = []; factsError.value = ''; initial.value = ''; void load()
 }, { immediate: true })
 watch(() => route.query.targetId, value => {
   if (typeof value === 'string' && draft.value && !locked.value && value !== draft.value.snapshot.targetId) {
@@ -278,7 +299,7 @@ watch(() => route.query.targetId, value => {
     void run(async () => { const target = await getTargetDetails(value); if (runId === serial) { chooseTarget(target); notice.value = '已带入新目标。' } })
   }
 })
-watch(account.epoch, () => { removedSection.value = null; clearTimeout(saveTimer); saveError.value = ''; saving.value = false; saveTask = null; serial++; firstSave.reset(); saveDialog.value = false; firstFact.value = null; factsError.value = ''; view.value = null; draft.value = null; facts.value = null; proposal.value = null; name.value = ''; initial.value = ''; error.value = ''; notice.value = ''; releasePdf() })
+watch(account.epoch, () => { busy.value = false; stalePdf.value = false; removedSection.value = null; clearTimeout(saveTimer); saveError.value = ''; saving.value = false; saveTask = null; serial++; firstSave.reset(); saveDialog.value = false; firstFact.value = null; factsError.value = ''; view.value = null; draft.value = null; facts.value = null; proposal.value = null; name.value = ''; initial.value = ''; error.value = ''; notice.value = ''; releasePdf() })
 watch(dirty, value => { if (value) releasePdf() })
 watch(() => route.query.conversationId, () => { proposal.value = null; selected.value = []; if (view.value && !dirty.value) void run(() => restoreReview(serial)) })
 onBeforeUnmount(() => { clearTimeout(saveTimer); serial++; firstSave.reset(); releasePdf(); window.removeEventListener('beforeunload', beforeUnload) })
@@ -291,7 +312,9 @@ function oldSection(section: ResumeSection) { return draft.value?.snapshot.secti
       <RouterLink v-if="view" class="version-link" :to="{ path: '/resumes/versions', query: { id: view.id } }">查看版本 <span aria-hidden="true">→</span></RouterLink>
     </template>
 
-    <p v-if="error" class="error" role="alert">{{ error }}</p>
+    <p v-if="error" class="error" role="alert">
+      {{ error }} <button v-if="stalePdf && !dirty" :disabled="locked" @click="load">读取最新版本</button>
+    </p>
     <p v-if="notice" class="success" role="status">{{ notice }}</p>
     <section v-if="!id && !blank" class="card empty-state">
       <h2>先选择一份简历</h2><p class="muted">创建或打开一份简历，即可开始编辑。</p>
@@ -370,7 +393,7 @@ function oldSection(section: ResumeSection) { return draft.value?.snapshot.secti
                   <button type="button" :disabled="locked" @click="refreshFacts">刷新经历依据</button>
                   <p v-if="facts && facts.revision !== draft.snapshot.profileRevision" class="error">经历库已更新，请先刷新依据并核对正文。</p>
                   <article v-for="fact in unused" :key="fact.factId" class="fact-option">
-                    <div><strong>{{ fact.title }}</strong><span class="excerpt">{{ fact.originalText }}</span></div>
+                    <div><strong>{{ fact.title }}</strong><span class="excerpt">{{ sectionBody(facts, fact) }}</span></div>
                     <button type="button" :disabled="locked || draft.snapshot.sections.length >= 20" @click="addFact(fact)">{{ !view ? '补入并保存' : '补入' }}</button>
                   </article>
                   <RouterLink :to="{ path: '/profile', query: draft.snapshot.targetId ? { targetId: draft.snapshot.targetId } : {} }">补充新的真实经历 →</RouterLink>
@@ -409,7 +432,7 @@ function oldSection(section: ResumeSection) { return draft.value?.snapshot.secti
                 <label>行距 {{ draft.design.lineHeight }}<input v-model.number="draft.design.lineHeight" type="range" min="1.3" max="2" step="0.1"></label>
                 <label>页边距 {{ draft.design.margin }} mm<input v-model.number="draft.design.margin" type="range" min="12" max="28" step="1"></label>
               </div>
-              <div class="actions"><button type="button" :disabled="locked" @click="fitOnePage">一键紧凑排版（适配一页 A4）</button></div>
+              <div class="actions"><button type="button" :disabled="locked" @click="fitOnePage">使用紧凑排版</button></div>
             </fieldset>
           </section>
         </div>
@@ -426,6 +449,7 @@ function oldSection(section: ResumeSection) { return draft.value?.snapshot.secti
 
       <section v-if="pdfUrl" ref="pdfPanel" class="card review-panel" tabindex="-1" aria-labelledby="pdf-preview-title">
         <div class="section-heading"><h2 id="pdf-preview-title">已保存版本 · PDF 分页预览</h2><button @click="closePdfPreview">关闭</button></div>
+        <p v-if="pdfInfo" role="status">{{ pdfInfo }}</p>
         <iframe :src="`${pdfUrl}#navpanes=0`" title="已保存版本 PDF 预览" class="pdf-frame"></iframe>
       </section>
       <section v-if="proposal" id="candidate-review" class="card review-panel">

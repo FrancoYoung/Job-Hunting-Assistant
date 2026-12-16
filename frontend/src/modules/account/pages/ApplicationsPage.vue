@@ -2,14 +2,17 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getTargetDetails } from '@/modules/jobs'
+import { getResume } from '@/modules/resume'
 import { ApiError } from '@/shared/api/http'
 import { useAccountSession } from '../session'
-import { applicationApi, appointmentOrder, appointmentTitle, hasAppointment, localDay, matchesApplication, stageLabels, stages, type Application, type Stage } from '../applications'
+import { useJobJourney } from '../journey'
+import { applicationApi, appointmentOrder, appointmentTitle, exportedResumeNote, hasAppointment, localDay, matchesApplication, stageLabels, stages, type Application, type ApplicationInitial, type Stage } from '../applications'
 import ApplicationCalendar from '../components/ApplicationCalendar.vue'
 import ApplicationEditor from '../components/ApplicationEditor.vue'
 
-type Editor = { item?: Application; initial?: Pick<Application, 'company' | 'position'>; day?: string }
+type Editor = { item?: Application; initial?: ApplicationInitial; day?: string }
 const account = useAccountSession()
+const journey = useJobJourney()
 const route = useRoute()
 const router = useRouter()
 const records = ref<Application[]>([])
@@ -72,7 +75,22 @@ async function fromTarget(id: unknown) {
     const result = await getTargetDetails(id)
     if (current !== importRun || editor.value) return
     if (result.target.targetId !== id) throw new Error('岗位信息不匹配')
-    openEditor({ initial: { company: result.company || '', position: result.target.title } })
+    const initial: ApplicationInitial = { company: result.company || '', position: result.target.title }
+    if (route.query.fromExport === '1') {
+      const receipt = journey.state.value.exported
+      if (receipt?.targetId === id && journey.state.value.active) {
+        try {
+          const resume = await getResume(receipt.resumeId)
+          if (current !== importRun || editor.value) return
+          initial.resumeNote = exportedResumeNote(resume, journey.state.value.exported, id)
+        } catch {
+          if (current !== importRun || editor.value) return
+          initial.resumeNotice = '暂时无法核对简历版本，仍可记录投递计划。'
+        }
+      }
+      if (!initial.resumeNote && !initial.resumeNotice) initial.resumeNotice = '导出记录已变化，请重新核对简历版本。'
+    }
+    openEditor({ initial })
     await router.replace({ name: 'ApplicationsPage' })
   } catch {
     if (current === importRun) targetError.value = '暂时无法带入岗位，可重试或手动添加。'
@@ -90,7 +108,7 @@ watch([account.epoch, () => account.user.value?.userId], () => {
   feedback.value = ''
   if (account.isAuthenticated.value) void load()
 }, { immediate: true, flush: 'sync' })
-watch([() => route.query.targetId, account.epoch], ([id]) => { void fromTarget(id) }, { immediate: true })
+watch([() => route.query.targetId, () => route.query.fromExport, account.epoch], ([id]) => { void fromTarget(id) }, { immediate: true })
 onMounted(() => { minuteTimer = setInterval(() => { now.value = new Date() }, 60_000) })
 onBeforeUnmount(() => {
   clearInterval(minuteTimer)
@@ -191,7 +209,7 @@ function timeLabel(value: string) {
       </section>
       <ApplicationCalendar v-if="records.length || (!loading && !loadError)" :entries="records" :now="now" @edit="openEditor({ item: $event })" @add="openEditor({ day: $event })" />
     </div>
-    <ApplicationEditor v-if="editor" :item="editor.item" :initial="editor.initial" :day="editor.day"
+    <ApplicationEditor v-if="editor" :item="editor.item" :initial="editor.initial" :day="editor.day" :records="records"
       @close="editor = undefined" @saved="saved" @removed="removed" @refresh="load" />
   </section>
 </template>

@@ -19,7 +19,9 @@ import java.util.*;
 public class PdfExportService {
     private final String configuredFont;
     public PdfExportService(@Value("${resume.pdf.font:${RESUME_PDF_FONT:}}") String font) { configuredFont = font; }
-    public byte[] render(Version version) {
+    public record RenderedPdf(byte[] bytes, int pageCount, int lastPageLines) {}
+    public byte[] render(Version version) { return renderWithInfo(version).bytes(); }
+    public RenderedPdf renderWithInfo(Version version) {
         ResumeRules.snapshot(version.snapshot()); var design = ResumeRules.design(version.design()); ResumeRules.contact(version.contact());
         try (var doc = new PDDocument(); var output = new ByteArrayOutputStream()) {
             PDFont font = font(doc, version);
@@ -31,7 +33,11 @@ public class PdfExportService {
             float photoWidth = (design.photo() == null ? 25 : design.photo().widthMm()) * 72f / 25.4f;
             float photoHeight = (design.photo() == null ? 35 : design.photo().heightMm()) * 72f / 25.4f;
             float titleWidth = photoTemplate && !sidebar ? width - photoWidth - 16 : width;
-            var heading = new Layout(doc, font, margin, titleWidth, margin, margin, margin, design, color, sidebar);
+            float sideWidth = photoTemplate ? Math.max(width * .27f, 50 * 72f / 25.4f) : width * .27f, gap = 22;
+            float tintWidth = sidebar ? margin + sideWidth + gap / 2 : 0;
+            var heading = new Layout(doc, font, margin, titleWidth, margin, margin, margin, design, color, tintWidth);
+            var columns = new ArrayList<Layout>();
+            columns.add(heading);
             if (photoTemplate && !sidebar) heading.photo(margin + width - photoWidth, heading.y, photoWidth, photoHeight);
             String name = heading.sanitize(c.name().isBlank() ? (english ? "Resume" : "个人简历") : c.name());
             if (heading.stringWidth(name, 23) > titleWidth) heading.paragraph(name, 23, color);
@@ -40,14 +46,15 @@ public class PdfExportService {
             if (photoTemplate && !sidebar) heading.y = Math.min(heading.y, PDRectangle.A4.getHeight() - margin - photoHeight);
             heading.width = width; heading.rule(); heading.y -= 14;
             if (sidebar) {
-                float sideWidth = photoTemplate ? Math.max(width * .27f, 50 * 72f / 25.4f) : width * .27f, gap = 22;
                 float firstTop = PDRectangle.A4.getHeight() - heading.y;
-                var side = new Layout(doc, font, margin, sideWidth, firstTop, margin, margin, design, color, true);
+                var side = new Layout(doc, font, margin, sideWidth, firstTop, margin, margin, design, color, tintWidth);
                 if (photoTemplate) { side.photo(margin + (sideWidth - photoWidth) / 2, side.y, photoWidth, photoHeight); side.y -= photoHeight + 16; }
                 side.groupHeader(english ? "CONTACT" : "联系方式");
                 for (String value : new String[]{c.phone(), c.email(), c.city()}) if (!value.isBlank()) side.paragraph(value, 9, Color.DARK_GRAY);
                 side.y -= 12;
-                var main = new Layout(doc, font, margin + sideWidth + gap, width - sideWidth - gap, firstTop, margin, margin, design, color, true);
+                var main = new Layout(doc, font, margin + sideWidth + gap, width - sideWidth - gap, firstTop, margin, margin, design, color, tintWidth);
+                columns.add(side);
+                columns.add(main);
                 var sideSections = new ArrayList<ResumeSnapshot.Section>();
                 var mainSections = new ArrayList<ResumeSnapshot.Section>();
                 for (var section : version.snapshot().sections()) {
@@ -62,7 +69,11 @@ public class PdfExportService {
                     stream.newLineAtOffset(PDRectangle.A4.getWidth() - margin - 30, 22); stream.showText((i + 1) + " / " + doc.getNumberOfPages()); stream.endText();
                 }
             }
-            doc.getDocumentInformation().setTitle(english ? "Resume" : "个人简历"); doc.save(output); return output.toByteArray();
+            int pages = doc.getNumberOfPages();
+            int lastPageLines = columns.stream().filter(column -> column.page == pages - 1).mapToInt(column -> column.lines).sum();
+            doc.getDocumentInformation().setTitle(english ? "Resume" : "个人简历");
+            doc.save(output);
+            return new RenderedPdf(output.toByteArray(), pages, lastPageLines);
         } catch (ResumeException e) { throw e; }
         catch (IllegalArgumentException e) { throw new ResumeException(422, "RESUME_PDF_GLYPH_UNSUPPORTED", "导出字体不支持正文中的部分字符，请调整字符或配置完整字体。"); }
         catch (IOException e) { throw new ResumeException(503, "RESUME_EXPORT_UNAVAILABLE", "PDF 导出暂不可用，已保存版本未改变。"); }
@@ -99,17 +110,17 @@ public class PdfExportService {
         return new PDType1Font(Standard14Fonts.FontName.HELVETICA);
     }
     private static class Layout {
-        final PDDocument doc; final PDFont font; final float x, pageTop, bottom; final Design design; final Color color; final boolean sidebar;
-        int page = 0; float y, width;
-        Layout(PDDocument doc, PDFont font, float x, float width, float firstTop, float pageTop, float bottom, Design design, Color color, boolean sidebar) throws IOException {
-            this.doc = doc; this.font = font; this.x = x; this.width = width; this.pageTop = pageTop; this.bottom = bottom; this.design = design; this.color = color; this.sidebar = sidebar;
+        final PDDocument doc; final PDFont font; final float x, pageTop, bottom; final Design design; final Color color; final float tintWidth;
+        int page = 0, lines = 0; float y, width;
+        Layout(PDDocument doc, PDFont font, float x, float width, float firstTop, float pageTop, float bottom, Design design, Color color, float tintWidth) throws IOException {
+            this.doc = doc; this.font = font; this.x = x; this.width = width; this.pageTop = pageTop; this.bottom = bottom; this.design = design; this.color = color; this.tintWidth = tintWidth;
             y = PDRectangle.A4.getHeight() - firstTop; ensure();
         }
         void ensure() throws IOException {
             while (doc.getNumberOfPages() <= page) {
                 var p = new PDPage(PDRectangle.A4); doc.addPage(p);
                 try (var s = new PDPageContentStream(doc, p)) {
-                    if (sidebar) { s.setNonStrokingColor(new Color(242, 246, 252)); s.addRect(0, 0, PDRectangle.A4.getWidth() * .31f, PDRectangle.A4.getHeight()); s.fill(); }
+                    if (tintWidth > 0) { s.setNonStrokingColor(new Color(242, 246, 252)); s.addRect(0, 0, tintWidth, PDRectangle.A4.getHeight()); s.fill(); }
                     if (ResumeRules.layout(design.templateId()).equals("business")) { s.setNonStrokingColor(color); s.addRect(0, PDRectangle.A4.getHeight() - 12, PDRectangle.A4.getWidth(), 12); s.fill(); }
                     if (ResumeRules.layout(design.templateId()).equals("technical")) { s.setNonStrokingColor(color); s.addRect(0, 0, 7, PDRectangle.A4.getHeight()); s.fill(); }
                 }
@@ -123,7 +134,13 @@ public class PdfExportService {
             }
         }
         void room(float height) throws IOException {
-            if (y - height < bottom + 10) { page++; y = PDRectangle.A4.getHeight() - Math.max(pageTop, 42); ensure(); }
+            // The full line height already includes leading. Keep the chosen margin and a
+            // 6 pt gap above the footer (baseline 22 pt, 8 pt text) without counting whitespace twice.
+            if (y - height < Math.max(bottom, 36)) {
+                page++; lines = 0;
+                y = PDRectangle.A4.getHeight() - Math.max(pageTop, 42);
+                ensure();
+            }
         }
         String sanitize(String input) {
             if (input == null || input.isEmpty()) return "";
@@ -151,7 +168,9 @@ public class PdfExportService {
         }
         void line(String value, float size, Color ink, boolean center) throws IOException {
             String safe = sanitize(value);
+            if (safe.isBlank()) { y -= size * .5f; return; }
             room(size * (float)design.lineHeight());
+            lines++;
             try (var s = new PDPageContentStream(doc, doc.getPage(page), PDPageContentStream.AppendMode.APPEND, true, true)) {
                 s.beginText(); s.setFont(font, size); s.setNonStrokingColor(ink);
                 float offset = center ? Math.max(0, (width - stringWidth(safe, size)) / 2) : 0;
@@ -162,7 +181,8 @@ public class PdfExportService {
         void paragraph(String value, float size, Color ink) throws IOException {
             String safe = sanitize(value);
             for (String paragraph : safe.split("\n", -1)) {
-                if (paragraph.isEmpty()) { room(size); y -= size * .5f; continue; }
+                // Blank separators must not create trailing pages containing only a footer.
+                if (paragraph.isBlank()) { y -= size * .5f; continue; }
                 var tokens = tokenize(paragraph);
                 var row = new StringBuilder();
                 for (String token : tokens) {
@@ -201,11 +221,22 @@ public class PdfExportService {
                     word.appendCodePoint(cp);
                 } else {
                     if (!word.isEmpty()) { tokens.add(word.toString()); word.setLength(0); }
-                    tokens.add(new String(Character.toChars(cp)));
+                    String glyph = new String(Character.toChars(cp));
+                    // Keep closing punctuation with its word, including a short CJK ending in narrow columns.
+                    if ("，。、；：！？）》」』】”’％".indexOf(cp) >= 0 && !tokens.isEmpty()
+                            && !tokens.getLast().isBlank() && tokens.getLast().length() <= 64) {
+                        String tail = tokens.removeLast();
+                        if (singleHan(tail) && !tokens.isEmpty() && singleHan(tokens.getLast())) tail = tokens.removeLast() + tail;
+                        glyph = tail + glyph;
+                    }
+                    tokens.add(glyph);
                 }
             }
             if (!word.isEmpty()) tokens.add(word.toString());
             return tokens;
+        }
+        private static boolean singleHan(String token) {
+            return token.codePointCount(0, token.length()) == 1 && Character.isIdeographic(token.codePointAt(0));
         }
         void rule() throws IOException {
             try (var s = new PDPageContentStream(doc, doc.getPage(page), PDPageContentStream.AppendMode.APPEND, true, true)) {
@@ -222,16 +253,21 @@ public class PdfExportService {
         void sections(List<ResumeSnapshot.Section> sections, boolean english) throws IOException {
             String previousKind = null;
             for (var section : sections) {
+                float size = design.fontSize(), leading = (float) design.lineHeight();
+                boolean metadata = !section.organization().isBlank() || !section.startDate().isBlank() || !section.endDate().isBlank();
+                float firstLines = (size + .5f + (metadata ? Math.max(8.5f, size - 1) : 0) + size) * leading;
                 if (!Objects.equals(previousKind, section.kind())) {
                     if (previousKind != null) y -= 4;
+                    // Keep the group label with at least the first title, metadata and a line of body text.
+                    room((size + 2) * leading + 12 + firstLines);
                     groupHeader(kind(section.kind(), english));
                     previousKind = section.kind();
                 }
+                room(firstLines);
                 sectionItem(section);
             }
         }
         void sectionItem(ResumeSnapshot.Section s) throws IOException {
-            room(44);
             paragraph(s.title(), design.fontSize() + 0.5f, new Color(20, 28, 38));
             String dates = s.startDate() + (s.endDate().isBlank() ? "" : " - " + s.endDate());
             String details = String.join("  |  ", java.util.stream.Stream.of(s.organization(), dates).filter(v -> !v.isBlank()).toList());

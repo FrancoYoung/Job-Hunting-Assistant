@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { ApiError } from '@/shared/api/http'
-import { applicationApi, appointmentTitle, stageLabels, stages, toInstant, toLocalInput, type Application, type ApplicationDraft } from '../applications'
+import { applicationApi, appointmentTitle, sameOpening, stageLabels, stages, toInstant, toLocalInput, type Application, type ApplicationDraft, type ApplicationInitial } from '../applications'
 
-const props = defineProps<{ item?: Application; initial?: Pick<Application, 'company' | 'position'>; day?: string }>()
+const props = defineProps<{ item?: Application; initial?: ApplicationInitial; day?: string; records?: Application[] }>()
 const emit = defineEmits<{ close: []; saved: [entry: Application]; removed: [id: string]; refresh: [] }>()
 const dialog = ref<HTMLDialogElement>()
 const companyInput = ref<HTMLInputElement>()
@@ -15,6 +15,11 @@ const draft = reactive({
   note: props.item?.note ?? '',
 })
 const original = JSON.stringify(draft)
+const existing = computed(() => !props.item && props.records?.find(row => row.stage !== 'CLOSED' && sameOpening(draft, row)))
+const suggestedNote = computed(() => {
+  if (!props.initial?.resumeNote || !sameOpening(draft, props.initial) || draft.note.includes(props.initial.resumeNote)) return ''
+  return [draft.note, props.initial.resumeNote].filter(Boolean).join('\n')
+})
 const scheduleChanged = computed(() => props.item?.nextAt && draft.stage !== props.item.stage &&
   draft.stage !== 'CLOSED' && draft.time === toLocalInput(props.item.nextAt))
 const action = ref<'edit' | 'remove' | 'discard'>('edit')
@@ -104,6 +109,7 @@ async function submit() {
       <fieldset v-if="action === 'edit'" :disabled="busy || (!!pendingCreate && !conflict)">
         <label>公司名称<input ref="companyInput" v-model="draft.company" maxlength="100" required placeholder="填写公司或机构名称" /></label>
         <label>岗位名称<input v-model="draft.position" maxlength="100" required placeholder="例如：前端开发实习生" /></label>
+        <small v-if="existing" class="duplicate" role="status">已有同公司同岗位记录，当前为“{{ stageLabels[existing.stage] }}”。请核对是否属于另一批次。</small>
         <div class="dates">
           <label>投递阶段
             <select v-model="draft.stage">
@@ -118,6 +124,12 @@ async function submit() {
         <small v-else-if="draft.stage !== 'CLOSED'">按设备所在时区 {{ timeZone }} 记录，可在日程里导出至个人日历。</small>
         <small v-else>结束后将清除该记录的待办时间。</small>
         <label>备注（选填）<textarea v-model="draft.note" maxlength="1000" rows="3" placeholder="记录岗位渠道、面试轮次、地点或下一步安排"></textarea></label>
+        <small v-if="initial?.resumeNotice" role="status">{{ initial.resumeNotice }}</small>
+        <div v-else-if="suggestedNote" class="export-note">
+          <small>{{ initial?.resumeNote }}</small>
+          <button type="button" :disabled="suggestedNote.length > 1000" @click="draft.note = suggestedNote">将简历版本加入备注</button>
+          <small v-if="suggestedNote.length > 1000">请先精简备注，最多 1000 字。</small>
+        </div>
       </fieldset>
       <p v-else-if="action === 'remove'">将同时删除「{{ item?.company }} · {{ item?.position }}」的备注和日程。删除后无法恢复。</p>
       <p v-else>关闭后将丢失本次填写的内容。</p>
@@ -146,6 +158,10 @@ input, select, textarea { color: var(--jh-ink); font: 400 14px/1.5 var(--jh-sans
 textarea { resize: vertical; }
 .dates { display: grid; grid-template-columns: 1fr 1.85fr; gap: 14px; }
 small { color: var(--jh-muted); line-height: 1.6; margin-top: -7px; }
+.duplicate { color: #92531b; }
+.export-note { display: grid; gap: 6px; justify-items: start; padding: 10px 12px; border-radius: 10px; background: #f0f6ff; }
+.export-note small { margin: 0; overflow-wrap: anywhere; }
+.export-note button { font-size: 13px; padding: 5px 9px; color: var(--jh-accent); }
 button { border: 1px solid #d3dfe8; background: white; color: var(--jh-ink); border-radius: 8px; padding: 9px 16px; font-size: 14px; }
 button:hover { filter: brightness(.96); }
 .close { font-size: 23px; border: none; padding: 2px 9px; }
