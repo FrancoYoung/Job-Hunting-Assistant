@@ -5,7 +5,7 @@ import { usableExperience, type MissingField } from '@/modules/profile'
 import { useAccountSession } from '../session'
 import { accountProfileEditLink } from '../useAccountProfileOverview'
 import { useJourneyResources } from '../useJourneyResources'
-import { journeyProgress, journeySteps, useJobJourney, type JourneyStep } from '../journey'
+import { journeyProgress, journeySteps, matchesJourneyConversation, useJobJourney, type JourneyStep } from '../journey'
 
 const account = useAccountSession()
 const journey = useJobJourney()
@@ -38,13 +38,21 @@ const done = computed(() => journeyProgress({
 const completed = computed(() => done.value.filter(Boolean).length)
 const active = computed(() => journeySteps[state.value.step - 1]!)
 const mismatched = computed(() => !!version.value && !!target.data && version.value.snapshot.targetId !== target.data.target.targetId)
-const conversationMatches = computed(() => !!conversation.data && conversation.data.base.resumeId === resume.data?.id &&
-  conversation.data.base.versionId === version.value?.id && conversation.data.base.targetId === state.value.targetId)
-const reviewReady = computed(() => conversationMatches.value && conversation.data?.state === 'ENDED' && conversation.data.result?.status === 'READY')
+const conversationMatches = computed(() => conversation.data?.source === 'MODULE_SNAPSHOT' &&
+  matchesJourneyConversation(conversation.data.base, version.value?.snapshot, state.value.targetId))
+const reviewReady = computed(() => {
+  const chat = conversation.data
+  return conversationMatches.value && chat?.state === 'ENDED' && chat.result?.status === 'READY' &&
+    chat.adoption?.status === 'NOT_ADOPTED' && (!chat.autoAdoption || chat.autoAdoption.state === 'FAILED')
+})
 const conversationNotice = computed(() => {
-  if (!conversationMatches.value) return '原对话基于旧版本，可基于当前简历重新优化'
-  if (conversation.data?.adoption?.status === 'ADOPTED') return '这轮建议已有采纳记录'
-  return reviewReady.value ? '修改建议已生成，等待审核' : '已有本轮对话记录'
+  const chat = conversation.data
+  if (chat?.adoption?.status === 'ADOPTED' && chat.adoption.currentVersion && chat.adoption.versionId === version.value?.id) {
+    return '本轮修改已采纳，可查看并下载新版本。'
+  }
+  if (!conversationMatches.value) return '当前简历或岗位已更新，请基于最新内容开始优化。'
+  if (reviewReady.value) return '修改建议已生成，等待审核。'
+  return '已有本轮对话记录。'
 })
 
 function fillMissing(field: MissingField['field']) {
@@ -151,6 +159,9 @@ function restart() {
             <div v-else-if="target.data && done[1]" class="step-status">
               <strong>{{ target.data.target.title }}</strong>
               <p>{{ target.data.company || '已核对的岗位描述' }} · {{ target.data.target.coreRequirements.length }} 项核心要求</p>
+              <RouterLink v-if="account.isAuthenticated.value" class="inline-action" :to="{ name: 'ApplicationsPage', query: { targetId: state.targetId } }">
+                加入投递追踪 <span aria-hidden="true">→</span>
+              </RouterLink>
             </div>
             <div class="job-entries">
               <button @click="go(2, '/jobs')"><strong>浏览招聘职位</strong><small>按岗位、城市和学历筛选</small><b aria-hidden="true">→</b></button>

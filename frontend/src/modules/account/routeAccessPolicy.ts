@@ -16,7 +16,7 @@ export interface AccessSession {
 
 /** A owns the entry policy; B/C/D/E keep their route definitions and resource authorization. */
 export function routeAccessPolicy(path: string): RouteAccess {
-  const normalized = path.replace(/\/+$/, '') || '/'
+  const normalized = path.toLowerCase().replace(/\/+$/, '') || '/'
   if (normalized === '/account/continuation') return 'USER'
   if (/^\/admin(?:\/|$)/.test(normalized)) return 'ADMIN'
   if (requiresFeatureLogin(normalized)) return 'USER'
@@ -53,7 +53,7 @@ export function accountEntryLocation(route: Pick<RouteLocationNormalized, 'path'
   if (route.path === '/account') return { name: 'AccountPage', query: route.query }
   if (route.path === '/account/continuation' && isWorkflowId(route.query.intentId))
     return { name: 'AccountPage', query: { intentId: route.query.intentId } }
-  return { name: 'AccountPage', query: route.path === '/' || /^\/(?:journey|profile|jobs|resumes|ai-tools)(?:\/|$)/.test(route.path) ? { redirect: route.fullPath } : {} }
+  return { name: 'AccountPage', query: route.path === '/' || /^\/(?:journey|applications|profile|jobs|resumes|ai-tools)(?:\/|$)/.test(route.path) ? { redirect: route.fullPath } : {} }
 }
 
 function accountDestination(route: AccessRoute, reason?: string, preserveDestination = true) {

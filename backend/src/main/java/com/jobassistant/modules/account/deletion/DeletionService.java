@@ -52,7 +52,7 @@ public class DeletionService {
         boolean deletable=Set.of("ACTIVE","DISABLED").contains(user.status())&&existing==null;
         return new Preview(user.adminSummary(),user.rowVersion(),dependencies,ready&&deletable,
             !deletable?"ACCOUNT_STATE_CONFLICT":ready?null:"DEPENDENCY_NOT_READY",
-            List.of("ACCOUNT_CREDENTIALS","GUEST_AND_FLOW_REFERENCES","PROFILE_DATA_AND_UPLOADS","PRIVATE_JOB_TARGETS",
+            List.of("ACCOUNT_CREDENTIALS","GUEST_AND_FLOW_REFERENCES","JOB_APPLICATIONS","PROFILE_DATA_AND_UPLOADS","PRIVATE_JOB_TARGETS",
                 "RESUMES_VERSIONS_EXPORTS","AI_CHATS_AND_PHOTOS"),existing==null?null:existing.id());
     }
     public JobView submit(String userId,String confirmation,Long expectedVersion) {

@@ -13,6 +13,7 @@ const routes: RouteRecordRaw[] = [
   { path: '/jobs', name: 'JobsPage', component },
   { path: '/account', name: 'AccountPage', component },
   { path: '/account/continuation', name: 'AccountContinuationPage', component },
+  { path: '/applications', name: 'ApplicationsPage', component },
   { path: '/profile', name: 'ProfilePage', component },
   { path: '/profile/import', name: 'PdfImportPage', component },
   { path: '/jobs/jd', name: 'JdAnalysisPage', component },
@@ -49,11 +50,13 @@ describe('account route policy', () => {
     } finally { dispose() }
   })
   it('requires login for experiences, resumes and all AI tools while jobs remain available to guests', () => {
+    expect(routeAccessPolicy('/applications')).toBe('USER')
     expect(routeAccessPolicy('/profile/import')).toBe('USER')
     expect(routeAccessPolicy('/jobs/jd')).toBe('GUEST')
     expect(routeAccessPolicy('/resumes/editor')).toBe('USER')
     expect(routeAccessPolicy('/ai-tools')).toBe('USER')
     expect(routeAccessPolicy('/admin/jobs')).toBe('ADMIN')
+    expect(routeAccessPolicy('/Admin/Users')).toBe('ADMIN')
     expect(routeAccessPolicy('/ai-tools/photo/')).toBe('USER')
     expect(routeAccessPolicy('/account/continuation')).toBe('USER')
   })
@@ -79,11 +82,11 @@ describe('account route policy', () => {
     } finally { dispose() }
   })
 
-  it('prompts on all three protected entries, keeps the current page and preserves the selected destination', async () => {
+  it('prompts on protected entries including case-insensitive route matches, keeps the current page and preserves the selected destination', async () => {
     const { router, ensureGuest, prompt, session, dispose } = setup('GUEST')
     try {
       await router.push('/jobs/jd?keyword=test')
-      for (const path of ['/profile', '/resumes/editor?resumeId=demo', '/ai-tools']) {
+      for (const path of ['/profile', '/resumes/editor?resumeId=demo', '/ai-tools', '/applications?targetId=demo', '/Applications']) {
         await router.push(path)
         expect(router.currentRoute.value.fullPath).toBe('/jobs/jd?keyword=test')
         expect(prompt.destination.value).toBe(path)

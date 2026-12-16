@@ -146,6 +146,26 @@ class AccountDeletionTest {
         assertThat(repository.countJobs()).isEqualTo(1); assertThat(result.completedAt()).isNotNull();
         assertThat(worker.runNext()).isFalse(); assertThatThrownBy(()->service.retry(job.jobId())).isInstanceOf(AccountException.class);
     }
+    @Test void applicationsRemainPrivateUntilFinalizationAndOtherOwnersAreUnaffected() {
+        String other = UUID.randomUUID().toString();
+        jdbc.update("""
+            INSERT INTO account_user(id,username,username_normalized,password_hash,role,status,auth_version,row_version,created_at,updated_at)
+            VALUES (?,'another_owner','another_owner','TEST_ONLY','STUDENT','ACTIVE',1,1,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)
+            """, other);
+        for (String owner : List.of(userId, other)) {
+            jdbc.update("""
+                INSERT INTO account_job_application(id,owner_id,request_id,request_hash,company,position_name,stage,note,
+                    row_version,created_at_ms,updated_at_ms)
+                VALUES (?,?,?,?,'account-owned company','developer','INTERVIEW','private note',1,1,1)
+                """, UUID.randomUUID().toString(), owner, UUID.randomUUID().toString(), "a".repeat(64));
+        }
+        assertThat(service.preview(userId).impactCategories()).contains("JOB_APPLICATIONS");
+        submit();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM account_job_application", Integer.class)).isEqualTo(2);
+        drain();
+        assertThat(status()).isEqualTo("DELETED");
+        assertThat(jdbc.queryForList("SELECT owner_id FROM account_job_application", String.class)).containsExactly(other);
+    }
     @Test void failedPreparePreventsCleanupAndManualRetryDoesNotReplayCompletedPreparations() {
         FakeParticipant failed=participants.stream().filter(p->p.module.equals("aitools")).findFirst().orElseThrow();
         failed.prepare=context->new DeletionParticipantResult(DeletionParticipantResult.State.RETRY_REQUIRED,"private/path with material",true);

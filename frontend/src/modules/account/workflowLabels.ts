@@ -1,5 +1,6 @@
 export const cleanupModuleLabels: Record<string, string> = { account: '账号及流程引用', profile: '经历与上传资料', jobs: '私有岗位目标', resume: '简历与导出', aitools: 'AI 对话与照片' }
 export const impactLabels: Record<string, string> = {
+  JOB_APPLICATIONS: '投递记录与面试日程',
   ACCOUNT_CREDENTIALS: '账号身份与登录凭据', GUEST_AND_FLOW_REFERENCES: '游客绑定和求职流程引用',
   PROFILE_DATA_AND_UPLOADS: '经历档案、上传文件及解析资料', PRIVATE_JOB_TARGETS: '个人保存的岗位目标',
   RESUMES_VERSIONS_EXPORTS: '简历、历史版本和导出文件', AI_CHATS_AND_PHOTOS: 'AI 对话、照片及生成产物',

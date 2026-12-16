@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createJourneyStore, journeyProgress, readJourney } from './journey'
+import { createJourneyStore, journeyProgress, matchesJourneyConversation, readJourney } from './journey'
 
 function fixture() {
   const values = new Map<string, string>()
@@ -47,6 +47,32 @@ describe('guided application journey', () => {
     expect(journeyProgress({ ...ready, completeness: { complete: false, missing } })).toEqual([false, true, true, false])
     expect(journeyProgress({ ...ready, completeness: { complete: true, missing } })[0]).toBe(false)
     expect(journeyProgress(ready)).toEqual([true, true, true, false])
+  })
+  it('rejects old AI suggestions after an in-place edit even when the version ID is unchanged', () => {
+    const base = { resumeId: 'resume-a', versionId: 'v1', revision: 'rev1', targetId: 'target-a', targetRevision: 't1' }
+    expect(matchesJourneyConversation(base, base, 'target-a')).toBe(true)
+    expect(matchesJourneyConversation(base, { ...base, revision: 'rev2' }, 'target-a')).toBe(false)
+    expect(matchesJourneyConversation(base, { ...base, targetRevision: 't2' }, 'target-a')).toBe(false)
+    expect(matchesJourneyConversation(base, base, 'target-b')).toBe(false)
+  })
+  it('preserves the chosen résumé and receipt when another conversation is opened in history', () => {
+    const { store } = fixture()
+    store.bindOwner('alice')
+    store.start(4)
+    store.target('target-a')
+    store.resume('resume-a', 'v2', 'target-a')
+    store.conversation('current', 'resume-a', 'v2', 'target-a')
+    store.exported('resume-a', 'v2', 'target-a')
+    store.conversation('other', 'resume-b', 'v1', 'target-b')
+    store.conversation('other-resume', 'resume-b', 'v1', 'target-a')
+    store.conversation('old-version', 'resume-a', 'v1', 'target-a')
+    expect(store.state.value).toMatchObject({
+      targetId: 'target-a', resumeId: 'resume-a', versionId: 'v2', conversationId: 'current',
+      exported: { targetId: 'target-a', resumeId: 'resume-a', versionId: 'v2' },
+    })
+    store.target('target-b')
+    store.conversation('previous-job', 'resume-a', 'v2', 'target-a')
+    expect(store.state.value.conversationId).toBe('')
   })
   it('a new saved version clears export completion; loading old AI history cannot undo a current export', () => {
     const { store } = fixture(); store.bindOwner('alice'); store.start(); store.target('target-a'); store.resume('resume-a', 'v1')
