@@ -9,7 +9,9 @@ export interface CopilotStart {
   resumeId?: string; versionId?: string; localResume?: ResumeSnapshot; localFacts?: ProfileSnapshot
   localConfirmed: boolean; externalProcessingConsent: boolean
   allowAutonomousChanges?: boolean
+  shareResumeContact?: boolean
   targetId?: string
+  expectedResumeRevision?: string
 }
 export interface AnswerSyncInput { id: string; question: string; answer: string; factId?: string }
 export interface AnswerSubmission { requestId: string; answers: AnswerSyncInput[]; allowProfileSync: boolean }
@@ -31,6 +33,7 @@ export interface CopilotConversation {
   assistantIntent?: 'DISCUSS' | 'CLARIFY' | 'EDIT'
   questions?: { id: string; prompt: string; options: string[]; kind?: 'FACT' | 'PREFERENCE' | null }[]
   allowAutonomousChanges?: boolean
+  shareResumeContact?: boolean
 }
 const root = '/api/ai-tools/copilot'
 let info: CopilotInfo | null = null

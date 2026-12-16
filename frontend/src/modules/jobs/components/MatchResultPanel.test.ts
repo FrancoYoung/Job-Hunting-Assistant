@@ -33,10 +33,21 @@ describe('岗位匹配结果的解释与状态', () => {
     expect(html).toContain('补充真实经历')
     expect(html).not.toContain('已明确不满足')
     expect(html).not.toContain('学习缓存与持久化')
-    expect(html).toContain('0.0')
+    expect(html).toContain('暂无法判断匹配度')
+    expect(html).not.toContain('/ 100')
     expect(html).toContain('不代表录用概率')
   })
 
+  it('明确不满足时保留真实零分，并说明混合结果中待核对的数量', async () => {
+    const data = result()
+    data.items.push({ ...data.items[0], requirement: { ...data.items[0].requirement, id: 'r2', key: 'sql' },
+      status: 'UNMET', reason: 'EXPLICIT_ABSENCE', action: 'LEARN' })
+    const html = await render({ state: 'ready', result: data, stale: false })
+    expect(html).toContain('0.0')
+    expect(html).toContain('/ 100')
+    expect(html).toContain('已判断 1 / 2 项')
+    expect(html).not.toContain('暂无法判断匹配度')
+  })
   it('无法计算与零分不同', async () => {
     const data = { ...result(), status: 'NOT_COMPUTABLE' as const, score: null, evidenceCoverage: null, items: [] }
     const html = await render({ state: 'ready', result: data, stale: false })

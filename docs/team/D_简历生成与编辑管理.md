@@ -141,6 +141,10 @@
 | `frontend/src/modules/resume/model/copilotReview.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/resume/model/creationNavigation.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/resume/model/creationNavigation.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/resume/model/materials.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/resume/model/materials.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/resume/model/pdf.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/resume/model/pdf.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/resume/model/photo.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/resume/model/photo.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/resume/model/resumeSearch.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
@@ -151,6 +155,8 @@
 | `frontend/src/modules/resume/model/templateCatalog.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/resume/model/templates.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/resume/model/templates.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/resume/model/useResumeMaterials.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/resume/model/useResumeMaterials.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/resume/pages/ResumeEditorPage.vue` | 编辑、AI 候选预览及确认保存页面 |
 | `frontend/src/modules/resume/pages/ResumeListPage.vue` | 新建、复制、重命名与删除页面 |
 | `frontend/src/modules/resume/pages/ResumeVersionsPage.vue` | 查看历史、恢复与 PDF 导出页面 |

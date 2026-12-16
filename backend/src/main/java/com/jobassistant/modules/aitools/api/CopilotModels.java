@@ -10,13 +10,17 @@ public final class CopilotModels {
     private CopilotModels() { }
     public record Start(String resumeId, String versionId, ResumeSnapshot localResume,
                         ProfileSnapshot localFacts, Boolean localConfirmed, Boolean externalProcessingConsent,
-                        Boolean allowAutonomousChanges, String targetId) {
+                        Boolean allowAutonomousChanges, String targetId, Boolean shareResumeContact, String expectedResumeRevision) {
+        public Start(String resumeId, String versionId, ResumeSnapshot localResume, ProfileSnapshot localFacts,
+                     Boolean localConfirmed, Boolean externalProcessingConsent, Boolean allowAutonomousChanges, String targetId) {
+            this(resumeId, versionId, localResume, localFacts, localConfirmed, externalProcessingConsent, allowAutonomousChanges, targetId, false, null);
+        }
         public Start(String resumeId, String versionId, ResumeSnapshot localResume, ProfileSnapshot localFacts, Boolean localConfirmed, Boolean externalProcessingConsent) {
-            this(resumeId, versionId, localResume, localFacts, localConfirmed, externalProcessingConsent, true, null);
+            this(resumeId, versionId, localResume, localFacts, localConfirmed, externalProcessingConsent, false, null);
         }
         public Start(String resumeId, String versionId, ResumeSnapshot localResume, ProfileSnapshot localFacts,
                      Boolean localConfirmed, Boolean externalProcessingConsent, String targetId) {
-            this(resumeId, versionId, localResume, localFacts, localConfirmed, externalProcessingConsent, true, targetId);
+            this(resumeId, versionId, localResume, localFacts, localConfirmed, externalProcessingConsent, false, targetId);
         }
     }
     public record Message(String requestId, String content) { }
@@ -50,5 +54,6 @@ public final class CopilotModels {
                                Result result, String errorCode, String errorMessage, ScoreModels.Origin scoreOrigin,
                                com.jobassistant.modules.jobs.api.JobTargetDetails target, Analysis analysis,
                                com.jobassistant.modules.resume.api.ResumeApi.ProposalAdoption adoption,
-                               String assistantIntent, List<Question> questions, boolean allowAutonomousChanges, AutoAdoption autoAdoption) { }
+                               String assistantIntent, List<Question> questions, boolean allowAutonomousChanges,
+                               AutoAdoption autoAdoption, boolean shareResumeContact) { }
 }

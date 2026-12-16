@@ -14,7 +14,7 @@ public class EvidenceNormalizer {
     private final ObjectMapper mapper;
     public EvidenceNormalizer(JobsAiClient ai, ObjectMapper mapper) { this.ai = ai; this.mapper = mapper; }
     public EvidenceBatch normalize(ProfileSnapshot profile, List<Requirement> requirements) {
-        var facts = profile.facts().stream().filter(ProfileSnapshot.Fact::confirmed).toList();
+        var facts = profile.confirmedExperienceFacts();
         if (facts.isEmpty() || requirements.isEmpty()) return new EvidenceBatch(profile.profileId(), profile.revision(), "empty-evidence-v1", List.of());
         try {
             String json = ai.extract("""

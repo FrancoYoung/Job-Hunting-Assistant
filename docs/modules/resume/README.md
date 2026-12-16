@@ -8,6 +8,13 @@
 
 2026-11-04 新增五款证件照模板，支持一寸/二寸/自定义尺寸、等比例裁剪、随版本保存和带照片 PDF 导出。共十一款模板；旧版本兼容，无新增依赖或迁移。规格、协议与验收见 [证件照模板说明](photo-templates-20261104.md)。
 
+## 定向选材与导出（2026-12-16）
+
+- 新建页复用岗位模块的本地证据。优先保留首条教育经历，随后按新增的核心、加分要求权重选材，同等条件优先项目和实践。没有直接依据时由学生手选。改选、排序和恢复建议都在提交前完成，不会改写经历库。
+- `GET /api/resume/facts` 保留已确认档案字段。新增的 `bodyOffsets` 按经历编号标记导入正文起点，采用 UTF-16 偏移。仅移除与标题和日期字段一致的重复行，保留原文及证据引用。首次创建和编辑器补入遵循同一规则。
+- `POST /api/resume` 可传 `expectedProfileRevision` 和 `expectedTargetRevision`。来源变化时返回 HTTP 409 和 `RESUME_SOURCE_CHANGED`，允许重读后再次提交。已成功请求的回执优先返回。网络异常仍按原请求号与原内容重试。
+- `GET /api/resume/{id}/versions/{versionId}/pdf` 可传 `expectedRevision` 和 `currentOnly`。生成前后校验修订，过期返回 HTTP 409 和 `RESUME_PDF_STALE`。成功时响应头 `X-Resume-Revision`、`X-Resume-Current`、`X-Resume-Pages`、`X-Resume-Last-Page-Lines` 分别指明内容修订、是否当前版本、页数和末页非空行数。行数按栏累计，含标题，不含页脚。多页稿的末页至多五行时会提示复查排版。
+
 ## 对外契约
 
 2026-11-02 新增只读 `ResumeApi.getProposalAdoption(resumeId, taskId)`：在当前可信账号归属校验后，查询 D 随正式版本一同持久化的幂等采纳回执。返回 `ADOPTED`（正式版本 ID、序号、标签、保存时间、是否当前版本）或 `NOT_ADOPTED`；资源不存在或不属于本人均返回 404。恢复旧版本不删除回执，复制简历不会继承原任务的采纳记录。E 通过此接口恢复采纳状态，无需跨模块写表或额外数据库迁移。

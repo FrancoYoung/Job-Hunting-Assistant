@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { useAccountSession } from '@/modules/account'
+import { useAccountSession, useJobJourney } from '@/modules/account'
 import ResumeLayout from '../components/ResumeLayout.vue'
 import ResumePreview from '../components/ResumePreview.vue'
-import { getResume, restoreResume, getResumePdf } from '../api/client'
+import { getResume, restoreResume, getResumePdfFile } from '../api/client'
+import { pdfSummary, startPdfDownload } from '../model/pdf'
 import { templates } from '../model/templates'
 import type { ResumeView } from '../api/types'
-const route = useRoute(), account = useAccountSession()
+const route = useRoute(), account = useAccountSession(), journey = useJobJourney()
 const view = ref<ResumeView | null>(null), selectedId = ref(''), busy = ref(false), error = ref(''), notice = ref('')
 const selected = computed(() => view.value?.versions.find(v => v.id === selectedId.value))
 const id = computed(() => typeof route.query.id === 'string' ? route.query.id : typeof route.query.resumeId === 'string' ? route.query.resumeId : '')
@@ -38,16 +39,33 @@ async function restore() {
   try { const value = await restoreResume(view.value.id, view.value.revision, selected.value.id, pending.requestId); if (run !== serial) return; view.value = value; selectedId.value = value.currentVersionId; pending = null; notice.value = '已用历史内容创建新的当前版本，历史记录保留。' }
   catch (e) { if (run === serial) error.value = e instanceof Error ? e.message : '恢复失败' } finally { if (run === serial) busy.value = false }
 }
-async function download() { if (!view.value || !selected.value) return; busy.value = true; error.value = ''; try { const blob = await getResumePdf(view.value.id, selected.value.id); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = `${(view.value.name || '个人简历').replace(/[\\/:*?"<>|]/g, '-')}-${selected.value.label.replace(/[\\/:*?"<>|]/g, '-')}.pdf`; a.click(); window.setTimeout(() => URL.revokeObjectURL(url), 1000) } catch (e) { error.value = e instanceof Error ? e.message : '导出失败' } finally { busy.value = false } }
+async function download() {
+  if (busy.value || !view.value || !selected.value) return
+  busy.value = true; error.value = ''; notice.value = ''
+  const run = serial, { id, name } = view.value, { snapshot, label } = selected.value
+  try {
+    const pdf = await getResumePdfFile(id, snapshot.versionId, snapshot.revision)
+    if (run !== serial || selected.value?.snapshot.revision !== snapshot.revision) return
+    startPdfDownload(pdf, (name || '个人简历') + '-' + label)
+    notice.value = (pdf.current ? '已发起当前版本下载。' : '已发起历史版本下载，向导进度不变。') + pdfSummary(pdf)
+    const progress = journey.state.value
+    if (pdf.current && progress.active && progress.resumeId === id && snapshot.targetId && progress.targetId === snapshot.targetId) {
+      journey.resume(id, snapshot.versionId, snapshot.targetId, pdf.revision)
+      journey.exported(id, snapshot.versionId, snapshot.targetId, pdf.revision)
+    }
+  } catch (e) { if (run === serial) error.value = e instanceof Error ? e.message : '导出失败' }
+  finally { if (run === serial) busy.value = false }
+}
+watch(selectedId, () => { notice.value = '' }, { flush: 'sync' })
 watch([id, () => route.query.versionId], () => { view.value = null; selectedId.value = ''; pending = null; notice.value = ''; void load() }, { immediate: true })
-watch(account.epoch, () => { serial++; view.value = null; selectedId.value = ''; error.value = ''; notice.value = ''; pending = null })
+watch(account.epoch, () => { serial++; busy.value = false; view.value = null; selectedId.value = ''; error.value = ''; notice.value = ''; pending = null })
 onBeforeUnmount(() => { serial++ })
 </script>
 <template>
   <ResumeLayout>
     <template #title>简历版本</template>
     <template #description>查看已保存的版本，核对内容或下载对应的 PDF。</template>
-    <p v-if="error" role="alert" class="error">{{ error }}</p>
+    <p v-if="error" role="alert" class="error">{{ error }} <button :disabled="busy" @click="load">重新读取版本</button></p>
     <p v-if="notice" role="status" class="success">{{ notice }}</p>
     <p v-if="busy" role="status" class="muted">正在处理…</p>
     <section v-if="!id" class="card empty-state">

@@ -62,7 +62,7 @@ class ScoringServiceTest {
         when(resumes.getCurrentSnapshot("r1")).thenReturn(CopilotWorkflowTest.base());
         when(resumes.getContact("r1", "v1")).thenReturn(new ResumeModels.Contact("", "", email, ""));
         when(profiles.getConfirmedSnapshot("alice")).thenReturn(profileWithContacts());
-        return chat.start(OWNER, new Start("r1", "v1", null, null, false, true)).id();
+        return chat.start(OWNER, new Start("r1", "v1", null, null, false, true, true, null, true, CopilotWorkflowTest.base().revision())).id();
     }
 
     private void assertOnlyExperienceEvidence(List<Map<String, String>> messages) {
@@ -74,7 +74,7 @@ class ScoringServiceTest {
         assertThat(transmitted).contains("负责前端页面开发。");
     }
 
-    @Test void modelRequestsUseVersionContactForChatAndExperienceEvidenceForScoringAndAudit() {
+    @Test void contactOptInAppliesOnlyToTheOriginalChatAndNeverToScoringFollowUpsOrAudit() {
         String id = startFormal(VERSION_EMAIL);
         when(ai.stream(anyList(), any())).thenReturn(mapper.readTree(
             "{\"reply\":\"已读取版本。\",\"intent\":\"DISCUSS\",\"questions\":[]}"));
@@ -82,6 +82,8 @@ class ScoringServiceTest {
         output(List.of());
         var report = scoring.score(OWNER, id, request("score", null));
         var fork = scoring.optimize(OWNER, report.id(), report.suggestions().getFirst().id(), new ScoreModels.Handoff("handoff"));
+        assertThat(fork.shareResumeContact()).isFalse();
+        assertThat(fork.allowAutonomousChanges()).isFalse();
         chat.streamMessage(OWNER, fork.id(), new Message("m2", "请核对版本联系方式"), (event, data) -> {});
 
         when(ai.complete(anyList())).thenReturn(mapper.readTree("""
@@ -93,10 +95,9 @@ class ScoringServiceTest {
 
         ArgumentCaptor<List<Map<String, String>>> chats = ArgumentCaptor.captor();
         verify(ai, times(2)).stream(chats.capture(), any());
-        for (var messages : chats.getAllValues()) {
-            assertOnlyExperienceEvidence(messages);
-            assertThat(messages.get(1).get("content")).contains(VERSION_EMAIL);
-        }
+        for (var messages : chats.getAllValues()) assertOnlyExperienceEvidence(messages);
+        assertThat(chats.getAllValues().getFirst().get(1).get("content")).contains(VERSION_EMAIL);
+        assertThat(chats.getAllValues().getLast().get(1).get("content")).doesNotContain(VERSION_EMAIL, "resumeContact");
         ArgumentCaptor<List<Map<String, String>>> evaluations = ArgumentCaptor.captor();
         verify(ai, times(2)).complete(evaluations.capture());
         for (var messages : evaluations.getAllValues()) {
@@ -107,12 +108,12 @@ class ScoringServiceTest {
 
     @ParameterizedTest
     @ValueSource(strings = {VERSION_EMAIL, ""})
-    void oldConversationWithoutFrozenContactLoadsTheBoundVersionIncludingAnEmptyEmail(String email) {
+    void historicalSessionsWithoutConsentDoNotForwardEvenPreviouslyStoredContact(String email) {
         String id = startFormal(email);
         var store = chat.storage();
         var entry = store.find(CopilotStore.Kind.CONVERSATION, OWNER, id).orElseThrow();
         var historical = mapper.readValue(entry.payload(), tools.jackson.databind.node.ObjectNode.class);
-        historical.remove("contact");
+        historical.remove("shareResumeContact");
         historical.set("facts", mapper.valueToTree(profileWithContacts()));
         store.save(new CopilotStore.Entry(entry.kind(), entry.id(), entry.owner(), entry.parentId(), entry.taskId(),
             entry.requestId(), entry.revision(), mapper.writeValueAsString(historical), entry.createdAt(), entry.expiresAt()));
@@ -124,8 +125,18 @@ class ScoringServiceTest {
         assertOnlyExperienceEvidence(messages);
         String content = messages.get(1).get("content");
         var sent = mapper.readTree(content.substring(content.indexOf('{')));
-        assertThat(sent.path("resumeContact").path("email").isString()).isTrue();
-        assertThat(sent.path("resumeContact").path("email").asText()).isEqualTo(email);
+        assertThat(sent.has("resumeContact")).isFalse();
+        assertThat(content).doesNotContain(VERSION_EMAIL);
+    }
+    @Test void defaultChatDoesNotFetchResumeContactAndRejectsEditsWithinTheSameVersion() {
+        startFormal(VERSION_EMAIL);
+        clearInvocations(resumes);
+        var session = chat.start(OWNER, new Start("r1", "v1", null, null, false, true));
+        assertThat(session.shareResumeContact()).isFalse();
+        assertThat(session.allowAutonomousChanges()).isFalse();
+        assertThatThrownBy(() -> chat.start(OWNER, new Start("r1", "v1", null, null, false, true, false, null, true, "outdated")))
+                .isInstanceOfSatisfying(CopilotException.class, e -> assertThat(e.code()).isEqualTo("STALE_CONTEXT"));
+        verify(resumes, never()).getContact(anyString(), anyString());
     }
     @Test void generalScoreUsesVersionedWeightsAndNoFakeMatchingScore() {
         output(List.of()); String id = start(); var report = scoring.score("alice", id, request("q1", null));

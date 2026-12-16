@@ -2,7 +2,7 @@
 import { h, nextTick, ref, shallowRef } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
 import { ApiError } from '@/shared/api/http'
-import { confirmResume, getResume, getResumePdf, type ResumeView } from '@/modules/resume'
+import { confirmResume, getResume, getResumePdfFile, type ResumeView } from '@/modules/resume'
 import { getConversation, type CopilotConversation } from '../api/copilot'
 import ConversationReview from './ConversationReview.vue'
 import { node, renderer, renderedText, type TestNode } from './vueTestRenderer'
@@ -10,8 +10,11 @@ import { node, renderer, renderedText, type TestNode } from './vueTestRenderer'
 const epoch = ref(1)
 const journeyState = ref({ active: true, resumeId: 'r', targetId: 'target' })
 const exported = vi.fn()
-vi.mock('@/modules/account', () => ({ useAccountSession: () => ({ epoch }), useJobJourney: () => ({ state: journeyState, exported }) }))
-vi.mock('@/modules/resume', () => ({ confirmResume: vi.fn(), getResume: vi.fn(), getResumePdf: vi.fn() }))
+vi.mock('@/modules/account', () => ({ useAccountSession: () => ({ epoch }), useJobJourney: () => ({ state: journeyState, resume: vi.fn(), exported }) }))
+vi.mock('@/modules/resume', () => ({
+  confirmResume: vi.fn(), getResume: vi.fn(), getResumePdfFile: vi.fn(),
+  pdfSummary: () => '', startPdfDownload: () => document.createElement('a').click(),
+}))
 vi.mock('../api/copilot', () => ({ getConversation: vi.fn() }))
 vi.mock('vue-router', () => ({ RouterLink: { props: ['to'], template: '<a :data-version="to.query.versionId"><slot /></a>' } }))
 
@@ -41,6 +44,18 @@ function mount(value = conversation()) {
 function click(button: TestNode | undefined) { expect(button).toBeDefined(); (button!.props.onClick as () => void)() }
 function uncheck(box: TestNode) { box.checked = false; box.listeners.change!() }
 
+it('把修改清单的段落标识替换成对应标题，保留理由中的标点和无关文本', () => {
+  const view = conversation()
+  const proposal = view.result!.proposal
+  proposal.candidate!.sections[0].title = '课程项目'
+  proposal.changes = ['a：依据目标岗位（companyTarget）调整表达', '说明：保留原文']
+  proposal.conflicts = ['a: 请核对本人职责']
+  const text = renderedText(mount(view).root)
+  expect(text).toContain('课程项目 · 依据目标岗位调整表达')
+  expect(text).toContain('说明：保留原文')
+  expect(text).toContain('课程项目 · 请核对本人职责')
+  expect(text).not.toContain('companyTarget')
+})
 it('同一候选刷新保留用户选择，有未完成请求时不会重复确认', async () => {
   const view = conversation()
   vi.mocked(getConversation).mockResolvedValue(view)
@@ -123,6 +138,9 @@ it('历史入口总是定位到该任务的采纳版本', () => {
   expect(elements(ui.root, 'a').find(link => renderedText(link).includes('查看已保存版本'))?.props['data-version']).toBe('historical-v2')
 })
 
+function pdfFile() {
+  return { blob: new Blob(['%PDF-']), revision: 'rev2', current: true, pages: 1, lastPageLines: 12 }
+}
 function downloadFixture() {
   const view = conversation()
   view.adoption = { ...view.adoption!, status: 'ADOPTED', versionId: 'v2' }
@@ -138,27 +156,36 @@ it.each([
   ['v2', 'other', false],
 ])('当前版本 %s、下载版本绑定岗位 %s 时按实际版本登记向导', async (currentVersionId, targetId, shouldRecord) => {
   const ui = downloadFixture()
-  vi.mocked(getResumePdf).mockResolvedValue(new Blob(['%PDF-']))
-  vi.mocked(getResume).mockResolvedValue({ currentVersionId, versions: [{ id: 'v2', snapshot: { targetId } }] } as ResumeView)
+  vi.mocked(getResumePdfFile).mockResolvedValue(pdfFile())
+  vi.mocked(getResume).mockResolvedValue({ currentVersionId, versions: [{ id: 'v2', snapshot: { targetId, revision: 'rev2' } }] } as ResumeView)
   await ui.download()
-  expect(getResumePdf).toHaveBeenCalledWith('r', 'v2')
+  expect(getResumePdfFile).toHaveBeenCalledWith('r', 'v2', undefined)
   expect(ui.clicked).toHaveBeenCalledOnce()
   expect(getResume).toHaveBeenCalledWith('r')
-  if (shouldRecord) expect(exported).toHaveBeenCalledWith('r', 'v2', 'target')
+  if (shouldRecord) expect(exported).toHaveBeenCalledWith('r', 'v2', 'target', 'rev2')
   else expect(exported).not.toHaveBeenCalled()
 })
 
+it('手动编辑未改变版本号时，旧 PDF 不登记为最新导出', async () => {
+  const ui = downloadFixture()
+  vi.mocked(getResumePdfFile).mockResolvedValue(pdfFile())
+  vi.mocked(getResume).mockResolvedValue({ currentVersionId: 'v2', versions: [{ id: 'v2', snapshot: { targetId: 'target', revision: 'rev3' } }] } as ResumeView)
+  await ui.download()
+  expect(ui.clicked).toHaveBeenCalledOnce()
+  expect(exported).not.toHaveBeenCalled()
+  expect(renderedText(ui.root)).toContain('简历有更新')
+})
 it('PDF 请求失败保留原进度并显示错误，下载后核对失败只提示进度', async () => {
   const ui = downloadFixture()
-  vi.mocked(getResumePdf).mockRejectedValueOnce(new Error('PDF 服务暂不可用'))
+  vi.mocked(getResumePdfFile).mockRejectedValueOnce(new Error('PDF 服务暂不可用'))
   await ui.download()
   expect(ui.clicked).not.toHaveBeenCalled()
   expect(getResume).not.toHaveBeenCalled()
   expect(renderedText(ui.root)).toContain('PDF 服务暂不可用')
-  vi.mocked(getResumePdf).mockResolvedValue(new Blob(['%PDF-']))
+  vi.mocked(getResumePdfFile).mockResolvedValue(pdfFile())
   vi.mocked(getResume).mockRejectedValue(new Error('暂时无法查询'))
   await ui.download()
   expect(ui.clicked).toHaveBeenCalledOnce()
-  expect(renderedText(ui.root)).toContain('PDF 已下载，暂时无法核对向导进度')
+  expect(renderedText(ui.root)).toContain('已发起 PDF 下载，暂时无法核对向导进度')
   expect(exported).not.toHaveBeenCalled()
 })

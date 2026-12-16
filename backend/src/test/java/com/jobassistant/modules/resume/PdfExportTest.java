@@ -23,10 +23,17 @@ class PdfExportTest {
                     new ResumeSnapshot.Section("s2", "专业技能", "已确认的 Java 与 SQL 基础。\n".repeat(15) + "技能结尾标识", List.of("f2"), "SKILL", "", "", ""));
             var snapshot = new ResumeSnapshot("r", "v", "rev", "zh-CN", "", "", "1", sections);
             var version = new Version("v", "虚构验收", Instant.EPOCH, snapshot, new Contact("测试同学", "", "fictional@example.test", "上海"), new Design(template, 1, "#24594b", 11, 1.6, 18), null);
-            byte[] bytes = new PdfExportService(font).render(version);
+            var rendered = new PdfExportService(font).renderWithInfo(version);
+            byte[] bytes = rendered.bytes();
             try (var document = Loader.loadPDF(bytes)) {
+                assertThat(rendered.pageCount()).isEqualTo(document.getNumberOfPages());
+                assertThat(rendered.lastPageLines()).isPositive();
                 assertThat(document.getNumberOfPages()).isBetween(2, 6);
+                if (ResumeRules.layout(template).equals("sidebar")) {
+                    assertThat(document.getNumberOfPages()).as(template + " should not orphan the final project line").isEqualTo(2);
+                }
                 String text = new PDFTextStripper().getText(document);
+                assertThat(text.lines().map(String::strip).toList()).doesNotContain("。", "、", "，");
                 assertThat(text).contains("测试同学", "课程开发项目", "项目经历结尾标识", "技能结尾标识", "fictional@example.test");
                 if (!destination.isBlank()) {
                     var directory = Path.of(destination); Files.createDirectories(directory); Files.write(directory.resolve(template + ".pdf"), bytes);
@@ -61,6 +68,18 @@ class PdfExportTest {
                     Files.write(directory.resolve("upload-fixture.jpg"), java.util.Base64.getDecoder().decode(photo.dataUrl().substring("data:image/jpeg;base64,".length())));
                 }
             }
+        }
+    }
+    @Test void trailingLineBreaksNeverCreateFooterOnlyPages() throws Exception {
+        var snapshot = new ResumeSnapshot("r", "v", "rev", "en", "", "", "1",
+                List.of(new ResumeSnapshot.Section("s", "Title", "Final body line" + "\n".repeat(200), List.of("f"))));
+        var version = new Version("v", "test", Instant.EPOCH, snapshot, new Contact("Student", "", "", ""),
+                new Design("english", 1, "#24594b", 11, 1.6, 18), null);
+        var rendered = new PdfExportService("").renderWithInfo(version);
+        assertThat(rendered.pageCount()).isOne();
+        assertThat(rendered.lastPageLines()).isEqualTo(4);
+        try (var document = Loader.loadPDF(rendered.bytes())) {
+            assertThat(new PDFTextStripper().getText(document)).contains("Final body line");
         }
     }
     @Test void invalidDesignCannotBeExportedAsAFakeSuccess() {

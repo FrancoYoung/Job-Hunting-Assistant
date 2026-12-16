@@ -29,6 +29,8 @@ public final class CopilotState {
         public List<Question> questions = List.of();
         /** User-granted permission for fact-checked candidates to be adopted automatically. */
         public boolean allowAutonomousChanges = false;
+        /** Never infer consent from an old session's stored contact. */
+        public boolean shareResumeContact = false;
         public List<com.jobassistant.modules.profile.api.ProfileDocument.Experience> experiences = List.of();
         public List<Turn> turns = new ArrayList<>();
         public Map<String, String> requests = new HashMap<>();

@@ -1,4 +1,6 @@
 import { request } from '@/shared/api/http'
+import type { ResumeView } from '@/modules/resume'
+import type { JourneyState } from './journey'
 
 export const stageLabels = {
   PLANNED: '待投递', APPLIED: '已投递', INTERVIEW: '面试中', OFFER: '已录用', CLOSED: '已结束',
@@ -19,6 +21,24 @@ export interface Application extends ApplicationDraft {
   version: number
   createdAt: string
   updatedAt: string
+}
+
+export type ApplicationInitial = Pick<Application, 'company' | 'position'> & { resumeNote?: string; resumeNotice?: string }
+
+/** A download is a preparation step. The student chooses whether to add this label to their private note. */
+export function exportedResumeNote(view: ResumeView, receipt: JourneyState['exported'], targetId: string) {
+  if (!receipt || !targetId || receipt.targetId !== targetId || receipt.resumeId !== view.id ||
+      receipt.versionId !== view.currentVersionId) return ''
+  const index = view.versions.findIndex(v => v.id === receipt.versionId)
+  const version = view.versions[index]
+  if (!version || version.snapshot.targetId !== targetId || version.snapshot.revision !== receipt.revision) return ''
+  return ['已导出简历', view.name, '第 ' + (index + 1) + ' 版', version.label].join(' · ')
+}
+
+export function sameOpening(first: Pick<Application, 'company' | 'position'>, second: Pick<Application, 'company' | 'position'>) {
+  const normalize = (s: string) => s.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase()
+  return !!first.company.trim() && !!first.position.trim() && normalize(first.company) === normalize(second.company)
+    && normalize(first.position) === normalize(second.position)
 }
 
 const endpoint = '/api/account/applications'

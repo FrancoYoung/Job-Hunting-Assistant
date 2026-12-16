@@ -84,6 +84,44 @@ class JobsWorkflowTest {
         return snapshot;
     }
 
+    @Test void materialSuggestionsArePrivateRevisionBoundAndNeverCallTheModel() throws Exception {
+        direction(); student("alice");
+        String id = jobs.select("CATALOG", "direction", 1).id();
+        var entries = List.of(
+                experience("js", ProfileDocument.Module.PROJECT, "前端", "我使用 JavaScript 开发。", true, ProfileDocument.Mastery.UNSPECIFIED),
+                experience("other", ProfileDocument.Module.PROJECT, "服务", "队友使用 Java。", true, ProfileDocument.Mastery.UNSPECIFIED),
+                experience("neg", ProfileDocument.Module.PROJECT, "展示", "未使用 Java。", true, ProfileDocument.Mastery.UNSPECIFIED),
+                experience("draft", ProfileDocument.Module.PROJECT, "草稿", "我使用 Java。", false, ProfileDocument.Mastery.UNSPECIFIED),
+                experience("ok", ProfileDocument.Module.PROJECT, "服务", "我使用 Java 开发接口。负责 Java 联调。", true, ProfileDocument.Mastery.UNSPECIFIED));
+        profile("alice", "7", entries, ProfileDocument.empty().preferences());
+        var response = mvc.perform(get("/api/jobs/target-snapshots/{id}/materials", id).param("profileRevision", "7"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.targetId").value(id))
+                .andExpect(jsonPath("$.data.targetRevision").value("1")).andExpect(jsonPath("$.data.profileRevision").value("7"))
+                .andExpect(jsonPath("$.data.requirements[0].factIds.length()").value(1))
+                .andExpect(jsonPath("$.data.requirements[0].factIds[0]").value("ok")).andReturn();
+        assertThat(response.getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8)).doesNotContain("开发接口");
+        assertThatThrownBy(() -> jobs.materialEvidence(id, "6")).isInstanceOf(JobsException.class);
+        student("bob");
+        assertThatThrownBy(() -> jobs.materialEvidence(id, "7")).isInstanceOf(JobsException.class);
+        assertThat(store.list(Kind.MATCH)).isEmpty();
+        verifyNoInteractions(ai, normalizer);
+    }
+
+    @Test void aiEvidenceNeverReceivesContactFieldsOrUnconfirmedFacts() {
+        var contacts = List.of("name", "phone", "email", "city").stream()
+                .map(k -> new ProfileSnapshot.Fact("p:" + k, "BASIC", k + "=private", true)).toList();
+        var extractor = new EvidenceNormalizer(ai, mapper);
+        extractor.normalize(new ProfileSnapshot("p", "1", contacts), List.of(requirement()));
+        verifyNoInteractions(ai);
+        var facts = new ArrayList<>(contacts);
+        var confirmed = new ProfileSnapshot.Fact("project", "PROJECT", "使用 Java", true);
+        facts.add(confirmed);
+        facts.add(new ProfileSnapshot.Fact("draft", "PROJECT", "未确认的内容", false));
+        when(ai.extract(anyString(), any())).thenReturn("{\"items\":[]}");
+        extractor.normalize(new ProfileSnapshot("p", "2", facts), List.of(requirement()));
+        verify(ai).extract(anyString(), eq(Map.of("facts", List.of(confirmed), "requirements", List.of(requirement()))));
+    }
+
     @Test void categoriesRejectDuplicatesCyclesReferencesAndStaleWrites() {
         var root = catalog.saveCategory("category", 0, new Category("开发", ""));
         assertThatThrownBy(() -> catalog.saveCategory("other", 0, new Category("开发", ""))).isInstanceOf(JobsException.class);

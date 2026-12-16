@@ -104,7 +104,7 @@ class AgentStreamWorkflowTest {
         var base = new ResumeSnapshot("r1", "v1", "rev1", "zh-CN", "", "", "1", List.of(new ResumeSnapshot.Section("s1", "项目", "负责前端页面开发。", List.of("f1"))));
         when(resumes.getCurrentSnapshot("r1")).thenReturn(base);
         var facts = new ProfileSnapshot("p", "1", List.of(new ProfileSnapshot.Fact("f1", "project", "负责前端页面开发。", true))); when(profiles.getConfirmedSnapshot("u1")).thenReturn(facts);
-        var session = formal.start("u1", new Start("r1", "v1", null, null, false, true));
+        var session = formal.start("u1", new Start("r1", "v1", null, null, false, true, true, null));
         assertThat(session.allowAutonomousChanges()).isTrue();
         var asked = formal.streamMessage("u1", session.id(), new Message("q1", "请补充结果"), (event, data) -> {});
         var updated = new ResumeSnapshot("r1", "v2", "rev2", "zh-CN", "", "", "2", CopilotWorkflowTest.base().sections());
@@ -113,6 +113,8 @@ class AgentStreamWorkflowTest {
         when(resumes.refreshAnswerFacts(any(), eq("2"), anyString())).thenReturn(updated);
         var q = asked.questions();
         var optedOut = formal.start("u1", new Start("r1", "v1", null, null, false, true));
+        assertThat(optedOut.allowAutonomousChanges()).isFalse();
+        assertThat(optedOut.shareResumeContact()).isFalse();
         var dialogOnly = formal.streamMessage("u1", optedOut.id(), new Message("m2", "先只讨论"), (event, data) -> {}).questions().getFirst();
         var kept = formal.syncAnswers("u1", optedOut.id(), new AnswerSyncRequest(
             List.of(new Answer(dialogOnly.id(), dialogOnly.prompt(), "只供本轮参考", null)), false, "no-sync"));

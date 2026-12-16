@@ -57,7 +57,7 @@ public class ResumeService implements ResumeApi {
     }
     public String mode() { return store.mode(); }
     public String owner() { return access.owner(); }
-    public ConfirmedProfile facts() { return profiles.getConfirmedDetails(owner()); }
+    public ResumeGenerationService.Materials facts() { return generation.materials(profiles.getConfirmedDetails(owner())); }
     @Override public ResumeSnapshot refreshAnswerFacts(ResumeSnapshot expected, String profileRevision, String requestId) {
         if (expected == null) throw ResumeException.invalid("简历依据不能为空。");
         ResumeRules.text(requestId, 100, true);
@@ -126,9 +126,12 @@ public class ResumeService implements ResumeApi {
             }
             if (store.list(owner).size() >= 100) throw ResumeException.invalid("最多保存 100 份简历，请先整理旧简历。");
             var facts = profiles.getConfirmedDetails(owner);
-            var sections = generation.assemble(facts, input.factIds());
             String targetId = input.targetId() == null ? "" : input.targetId();
             var target = targetId.isBlank() ? null : jobs.getTarget(targetId);
+            if ((input.expectedProfileRevision() != null && !input.expectedProfileRevision().equals(facts.revision()))
+                    || (input.expectedTargetRevision() != null && !input.expectedTargetRevision().equals(target == null ? "" : target.revision())))
+                throw new ResumeException(409, "RESUME_SOURCE_CHANGED", "经历库或岗位已更新，请重新读取并核对选材。");
+            var sections = generation.assemble(facts, input.factIds());
             String versionId = UUID.randomUUID().toString();
             var snapshot = new ResumeSnapshot(id, versionId, UUID.randomUUID().toString(), input.language(), targetId, target == null ? "" : target.revision(), facts.revision(), sections);
             ResumeRules.snapshot(snapshot);
