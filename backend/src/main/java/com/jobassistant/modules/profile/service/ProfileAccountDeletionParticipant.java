@@ -21,14 +21,16 @@ public class ProfileAccountDeletionParticipant implements AccountDeletionPartici
     private final ProfileRepository profiles;
     private final PdfOriginalRepository originals;
     private final ObjectProvider<ProfileContinuationService> continuations;
+    private final ForumService forum;
     @Autowired
     public ProfileAccountDeletionParticipant(AccountDeletionAuthority authority, ProfileRepository profiles, PdfOriginalRepository originals,
-                                             ObjectProvider<ProfileContinuationService> continuations) {
+                                             ObjectProvider<ProfileContinuationService> continuations, ForumService forum) {
+        this.forum = forum;
         this.authority = authority; this.profiles = profiles; this.originals = originals; this.continuations = continuations;
     }
     /** USER-only fixture constructor. Production always requires the real continuation store. */
     public ProfileAccountDeletionParticipant(AccountDeletionAuthority authority, ProfileRepository profiles, PdfOriginalRepository originals) {
-        this(authority, profiles, originals, null);
+        this(authority, profiles, originals, null, null);
     }
     @Override public String module() { return "profile"; }
     @Override public boolean ready() { return continuations != null && continuations.getIfAvailable() != null; }
@@ -56,6 +58,7 @@ public class ProfileAccountDeletionParticipant implements AccountDeletionPartici
             service.deleteContinuationDataForAccount(context.targetUserId(), sources);
             for (String guestId : guests) originals.deleteAll(ProfileOwner.guest(guestId));
         }
+        if (forum != null) forum.deleteByAuthor(context.targetUserId());
         originals.deleteAll(context.targetUserId()); profiles.delete(context.targetUserId());
         return DeletionParticipantResult.completed();
     }

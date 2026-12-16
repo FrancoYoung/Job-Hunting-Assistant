@@ -206,7 +206,7 @@ onBeforeUnmount(() => { password.value = ''; confirmPassword.value = ''; clearIn
           <p v-if="status === 'DISABLED'" class="error-message" role="alert">{{ error?.message || '账号暂不可用，请联系管理员。' }}</p>
           <p v-if="status === 'GUEST'" class="purpose-message">当前以游客身份浏览。个人经历、简历和 AI 工具需登录后使用。</p>
           <p v-if="validIntentId" class="purpose-message">登录后核对原经历资料和目标岗位的接续。</p>
-          <p v-if="route.query.redirect" class="purpose-message">登录后将自动返回：{{ String(route.query.redirect).startsWith('/ai-tools') ? 'AI 工具' : String(route.query.redirect).startsWith('/resumes') ? '我的简历' : String(route.query.redirect).startsWith('/profile') ? '我的经历' : String(route.query.redirect).startsWith('/jobs') ? '找岗位' : '原页面' }}。</p>
+          <p v-if="route.query.redirect" class="purpose-message">登录后将自动返回：{{ String(route.query.redirect).startsWith('/ai-tools') ? 'AI 工具' : String(route.query.redirect).startsWith('/resumes') ? '我的简历' : String(route.query.redirect).startsWith('/community') ? '求职社区' : String(route.query.redirect).startsWith('/profile') ? '我的经历' : String(route.query.redirect).startsWith('/jobs') ? '找岗位' : '原页面' }}。</p>
           <div class="mode-switch" aria-label="选择登录或注册">
             <button type="button" :class="{ active: !isRegister }" :aria-pressed="!isRegister" :disabled="Boolean(busy)" @click="switchMode('login')">登录</button>
             <button type="button" :class="{ active: isRegister }" :aria-pressed="isRegister" :disabled="Boolean(busy)" @click="switchMode('register')">注册</button>

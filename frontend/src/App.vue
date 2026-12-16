@@ -11,7 +11,7 @@ const isResumeWorkspace = computed(() => /^\/resumes(?:\/|$)/.test(route.path))
 const isResumeLibrary = computed(() => route.path === '/resumes' && route.query.new !== '1')
 const isJobsWorkspace = computed(() => /^\/jobs(?:\/|$)/.test(route.path))
 const isProfileWorkspace = computed(() => /^\/profile(?:\/|$)/.test(route.path))
-const usesGlassShell = computed(() => isJobsWorkspace.value || isResumeWorkspace.value || isProfileWorkspace.value || String(route.name) === 'HomePage')
+const usesGlassShell = computed(() => isJobsWorkspace.value || isResumeWorkspace.value || isProfileWorkspace.value || route.name === 'ForumPage' || String(route.name) === 'HomePage')
 const usesAccountShell = computed(() => route.name === 'AccountPage' && session.isAuthenticated.value)
 const usesPageFrame = computed(() => usesGlassShell.value || ['JourneyPage', 'AccountPage'].includes(String(route.name)))
 const isAiWorkspace = computed(() => /^\/ai-tools(?:\/|$)/.test(route.path) && canShowPage.value && session.isAuthenticated.value)
@@ -29,7 +29,8 @@ const links = [{ to: '/', title: '首页' },
 { to: '/jobs', title: '找岗位' },
 { to: '/resumes', title: '我的简历' },
 { to: '/ai-tools', title: 'AI 工具' },
-{ to: '/applications', title: '投递追踪' }]
+{ to: '/applications', title: '投递追踪' },
+{ to: '/community', title: '求职社区' }]
 </script>
 <template>
   <div class="app-shell" :class="{ 'index-shell': usesPageFrame, 'glass-shell': usesGlassShell, 'account-shell': usesAccountShell, 'ai-workspace-shell': isAiWorkspace }">
@@ -141,7 +142,7 @@ const links = [{ to: '/', title: '首页' },
   .primary-navigation a.is-active::after { inset-inline: 6px; }
 }
 @media (max-width: 575px) {
-  .primary-navigation { display: grid; grid-template-columns: repeat(3, 1fr); }
+  .primary-navigation { display: grid; grid-template-columns: repeat(4, 1fr); }
   .primary-navigation a { min-height: 36px; font-size: 13px; }
 }
 @media (prefers-reduced-transparency: reduce) {

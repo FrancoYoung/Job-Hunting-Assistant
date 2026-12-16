@@ -1,7 +1,7 @@
 import { readonly, ref } from 'vue'
 
 export function requiresFeatureLogin(path: string) {
-  return /^\/(?:applications|profile|resumes|ai-tools)(?:\/|$)/i.test(path)
+  return /^\/(?:applications|community|profile|resumes|ai-tools)(?:\/|$)/i.test(path)
 }
 
 export function createFeatureLoginPrompt() {

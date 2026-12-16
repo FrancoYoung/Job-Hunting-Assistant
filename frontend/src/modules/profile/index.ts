@@ -6,3 +6,5 @@ export { loadConfirmedProfile, loadConfirmedProfileAt, uploadPdf, loadOriginals,
 export { readServerGuestDraft, saveServerGuestDraft, readContinuationReview, createContinuationResolution } from './api/client'
 export { prepareProfileLogin, claimProfileContinuation, inspectProfileContinuation, applyProfileContinuation } from './api/client'
 export { inspectAccountProfileContinuation, readProfileContinuations } from './api/client'
+
+export { default as CommunityHighlights } from './components/CommunityHighlights.vue'
