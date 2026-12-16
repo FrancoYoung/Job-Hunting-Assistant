@@ -16,6 +16,24 @@ function serialLock(): GuestLock {
   }
 }
 describe('draft persistence under concurrent work', () => {
+  it('only marks changes to editable content as unsaved and clears the flag after a revert', async () => {
+    const storage = memoryStorage()
+    const draft = createProfileDraft(storage, serialLock())
+    draft.reload()
+    draft.state.document.basics.name = '虚构课程同学'
+    draft.touch()
+    await draft.save()
+    draft.touch()
+    expect(draft.state.dirty).toBe(false)
+
+    draft.state.document.basics.name = '临时编辑'
+    draft.touch()
+    expect(draft.state.dirty).toBe(true)
+    draft.state.document.basics.name = '虚构课程同学'
+    draft.touch()
+    expect(draft.state.dirty).toBe(false)
+    expect(readGuest(storage).revision).toBe(1)
+  })
   it('saves filtered and restored reactive entries without leaking Vue proxies into storage', async () => {
     const storage = memoryStorage(), draft = createProfileDraft(storage, serialLock()); draft.reload()
     draft.state.document.experiences = ['甲', '乙'].map(title => ({ ...newExperience('PROJECT'), title, originalText: '真实项目描述。' }))

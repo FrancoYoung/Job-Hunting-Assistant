@@ -1,0 +1,38 @@
+.tool-workspace {
+  flex: 1; min-height: 0; min-width: 0; overflow: auto; width: 100%;
+  padding: 24px clamp(20px, 2.4vw, 38px) 32px;
+  color: var(--studio-ink);
+}
+.tool-content { max-width: 1300px; margin: 0 auto; }
+.tool-heading {
+  display: flex; align-items: center; justify-content: space-between; gap: 18px;
+  margin: 0 0 22px;
+}
+.tool-heading h1 { margin: 0; font-size: clamp(32px, 2.8vw, 45px); line-height: 1.18; letter-spacing: -.05em; }
+.tool-heading p { margin: 8px 0 0; color: var(--studio-muted); font-size: 14px; line-height: 1.6; }
+.glass-panel {
+  border: 1px solid #ffffffed; border-radius: 20px;
+  background: linear-gradient(115deg, #ffffffdb, #f1f8ffbd);
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  box-shadow: inset 0 1px 1px white, 0 5px 19px #537eb01a;
+}
+.tool-workspace :is(button, input, select, textarea) { font-family: inherit; }
+.tool-workspace button, .tool-link {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 34px;
+  padding: 6px 12px; border: 1px solid #c4d8ec; border-radius: 9px;
+  background: #ffffffbf; color: var(--studio-blue); font-size: 13px; font-weight: 550; text-decoration: none;
+}
+.tool-workspace .primary {
+  min-height: 40px; padding-inline: 18px; border-color: #4e83fa;
+  background: linear-gradient(180deg, #337aff, #1c51d7); box-shadow: inset 0 1px 0 #ffffff60; color: white;
+}
+.tool-workspace button:hover:not(:disabled), .tool-link:hover { background: #edf5ff; border-color: #9ab8e5; }
+.tool-workspace .primary:hover:not(:disabled) { background: #1a53d7; }
+.tool-workspace button:disabled { cursor: default; opacity: .55; }
+.tool-workspace :is(a, button, input, select, textarea):focus-visible { outline: 2px solid #306bcd; outline-offset: 2px; }
+.notice, .error {
+  padding: 10px 14px; margin: 10px 0; border: 1px solid #c4dbef; border-radius: 10px;
+  background: #eff7ffdf; color: #315779; font-size: 13px; line-height: 1.6;
+}
+.error { color: #903a32; border-color: #e9c8c2; background: #fff4f1; }
+.tool-note { margin: 13px 1px 0; color: var(--studio-muted); font-size: 12px; line-height: 1.75; }

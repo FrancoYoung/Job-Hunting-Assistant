@@ -35,6 +35,8 @@ export function createProfileSync(draft: ReturnType<typeof useProfileDraft>,
       const local = draft.copy()
       const empty = saver.content(local) === saver.content(emptyProfile())
       if (empty && !draft.state.dirty && saver.content(local) !== saver.content(remote)) {
+        // These values are already durable in the account while the optional browser copy is being written.
+        remember(remote, epoch)
         draft.replace({ ...remote, profileId: local.profileId, revision: local.revision, migrationKeys: [] })
         await draft.save()
         if (ticket !== generation || epoch !== identity()) return

@@ -1,11 +1,19 @@
 import { ref } from 'vue'
 import type { Page, Posting, Recommendation, RecommendationFilters, Resource } from '../api/business'
 
-export interface RecruitmentFilters { keyword: string; city: string; education: string; categoryId: string; page: number }
+export interface RecruitmentFilters { keyword: string; city: string; education: string; categoryId: string; employmentType?: string; page: number }
 export function recruitmentFilters(query: Record<string, unknown>): RecruitmentFilters {
   const text = (key: string, max: number) => typeof query[key] === 'string' ? query[key].trim().slice(0, max) : ''
   const page = typeof query.page === 'string' && /^\d+$/.test(query.page) ? Number(query.page) : 1
-  return { keyword: text('keyword', 100), city: text('city', 100), education: text('education', 100), categoryId: text('categoryId', 100), page: Number.isSafeInteger(page) && page > 0 && page <= 100000 ? page : 1 }
+  const employmentType = text('employmentType', 40)
+  return {
+    keyword: text('keyword', 100),
+    city: text('city', 100),
+    education: text('education', 100),
+    categoryId: text('categoryId', 100),
+    ...(employmentType ? { employmentType } : {}),
+    page: Number.isSafeInteger(page) && page > 0 && page <= 100000 ? page : 1,
+  }
 }
 export function recruitmentQuery(filters: RecruitmentFilters): Record<string, string> {
   return Object.fromEntries(Object.entries(filters).filter(([key, value]) => key === 'page' ? value !== 1 : Boolean(value)).map(([key, value]) => [key, String(value)]))
@@ -27,8 +35,7 @@ export function deadlineDate(value: string): string {
 
 interface CatalogApi {
   listPostings(kind: 'recruitments', query: Record<string, string>): Promise<Page<Resource<Posting>>>
-  profileRevision(): Promise<{ revision: string }>
-  recommend(kind: 'recruitments', revision: string, filters: RecommendationFilters): Promise<Recommendation[]>
+  recommend(kind: 'recruitments', filters: RecommendationFilters, options: { includeAlternatives: true }): Promise<Recommendation[]>
 }
 /** Both sorting modes share cancellation, filters and error semantics. */
 export function useRecruitmentCatalog(api: CatalogApi) {
@@ -42,9 +49,9 @@ export function useRecruitmentCatalog(api: CatalogApi) {
     mode.value = recommended ? 'recommended' : 'latest'
     try {
       if (recommended) {
-        const profile = await api.profileRevision()
-        if (ticket !== serial) return
-        const result = await api.recommend('recruitments', profile.revision, { keyword: filters.keyword, city: filters.city, education: filters.education, categoryId: filters.categoryId, directionId: '' })
+        const result = await api.recommend('recruitments', {
+          keyword: filters.keyword, city: filters.city, education: filters.education, categoryId: filters.categoryId, directionId: '',
+        }, { includeAlternatives: true })
         if (ticket !== serial) return
         ranked.value = result; items.value = result.map(r => r.posting); total.value = result.length
       } else {

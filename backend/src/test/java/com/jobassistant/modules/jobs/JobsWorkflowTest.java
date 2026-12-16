@@ -46,7 +46,7 @@ class JobsWorkflowTest {
         catalog = new CatalogService(records, access); jd = new JdParserService(records, access, ai, mapper, catalog);
         jobs = new JobsService(records, access, catalog, jd, profiles, normalizer, new MatchingService());
         recruitment = new RecruitmentService(source, records, access, catalog); seeds = new CatalogSeedService(catalog, records, access);
-        recommendations = new RecommendationService(records, access, profiles, normalizer, new MatchingService(), catalog);
+        recommendations = new RecommendationService(access, profiles, new MatchingService(), catalog);
         mvc = MockMvcBuilders.standaloneSetup(new JobsBusinessController(catalog, jobs, jd, recruitment, recommendations, records, ai, source, seeds))
                 .setControllerAdvice(new JobsErrorHandler()).build();
     }
@@ -61,10 +61,27 @@ class JobsWorkflowTest {
     }
     private void student(String id) { when(accounts.currentUser()).thenReturn(new CurrentUser(id, id, "STUDENT")); }
     private void profile(String owner, String revision) {
-        var profile = new ProfileSnapshot(owner + "-profile", revision, List.of(new ProfileSnapshot.Fact("f1", "project", "我有 Java 使用经验", true)));
-        when(profiles.getConfirmedSnapshot(owner)).thenReturn(profile);
+        var project = experience("f1", ProfileDocument.Module.PROJECT, "课程设计", "我有 Java 使用经验", true, ProfileDocument.Mastery.UNSPECIFIED);
+        var profile = profile(owner, revision, List.of(project), ProfileDocument.empty().preferences());
         when(normalizer.normalize(eq(profile), anyList())).thenReturn(new EvidenceBatch(profile.profileId(), revision, "test-v1",
                 List.of(new EvidenceBatch.SkillEvidence("java", "f1", "我有 Java 使用经验", null, false))));
+    }
+    private ProfileDocument.Experience experience(String id, ProfileDocument.Module module, String title, String text,
+                                                    boolean confirmed, ProfileDocument.Mastery mastery) {
+        return new ProfileDocument.Experience(id, module, "", title, "", "", "", text, confirmed, mastery,
+                new ProfileDocument.Source(ProfileDocument.Origin.MANUAL, ""));
+    }
+    private ProfileSnapshot profile(String owner, String revision, List<ProfileDocument.Experience> experiences,
+                                    ProfileDocument.Preferences preferences) {
+        String profileId = owner + "-profile";
+        var facts = experiences.stream().map(entry -> new ProfileSnapshot.Fact(entry.factId(), entry.module().name(),
+                entry.title() + "\n" + entry.originalText() + (entry.module() == ProfileDocument.Module.SKILL ? "\nmastery=" + entry.mastery() : ""),
+                entry.confirmed())).toList();
+        var snapshot = new ProfileSnapshot(profileId, revision, facts);
+        when(profiles.getConfirmedSnapshot(owner)).thenReturn(snapshot);
+        when(profiles.getConfirmedDetails(owner)).thenReturn(new ConfirmedProfile(profileId, revision,
+                ProfileDocument.empty().basics(), experiences, preferences, null));
+        return snapshot;
     }
 
     @Test void categoriesRejectDuplicatesCyclesReferencesAndStaleWrites() {
@@ -101,6 +118,31 @@ class JobsWorkflowTest {
         catalog.archive(Kind.RECRUITMENT, "visible", 1);
         mvc.perform(get("/api/jobs/recruitments/visible")).andExpect(status().isNotFound());
         mvc.perform(get("/api/jobs/recruitments/unknown")).andExpect(status().isNotFound());
+    }
+
+    @Test void marketHomeSummarizesOnlyCurrentlyVisiblePublicJobsAcrossCompanies() throws Exception {
+        direction();
+        var job = posting("ACTIVE");
+        for (int i = 0; i < 9; i++) records.save(Kind.RECRUITMENT, "a" + i, "PUBLIC", 0, job, Posting.class);
+        var second = new Posting("工程实习", "category", "direction", "乙企业", "", "raw-jd",
+                List.of(requirement()), new Conditions("杭州市、杭州、上海", "", ""), "ACTIVE", "manual", "", "", job.validUntil());
+        records.save(Kind.RECRUITMENT, "second", "PUBLIC", 0, second, Posting.class);
+        records.save(Kind.RECRUITMENT, "private", "USER:alice", 0, job, Posting.class);
+        records.save(Kind.RECRUITMENT, "hidden", "PUBLIC", 0, CatalogService.withStatus(job, "DRAFT"), Posting.class);
+        var stale = new Posting("待复核", "category", "direction", "来源公司", "", "", job.requirements(), job.conditions(),
+                "ACTIVE", "test", "", "", null, new SourceEvidence("test", Instant.EPOCH, "", "", List.of("南京"), Instant.EPOCH, ""));
+        records.save(Kind.RECRUITMENT, "recheck", "PUBLIC", 0, stale, Posting.class);
+        mvc.perform(get("/api/jobs/market-home")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalJobs").value(10))
+                .andExpect(jsonPath("$.data.totalCompanies").value(2))
+                .andExpect(jsonPath("$.data.cities.length()").value(2))
+                .andExpect(jsonPath("$.data.companies[0].jobCount").value(9))
+                .andExpect(jsonPath("$.data.categories[0].jobCount").value(10))
+                .andExpect(jsonPath("$.data.jobs.length()").value(6))
+                .andExpect(jsonPath("$.data.jobs[1].id").value("second"))
+                .andExpect(jsonPath("$.data.jobs[1].cities[0]").value("杭州"))
+                .andExpect(jsonPath("$.data.jobs[1].employmentType").value(""))
+                .andExpect(jsonPath("$.data.jobs[1].rawJd").doesNotExist());
     }
 
     @Test void studentCannotMutateAdminResourcesEvenWithoutSecurityFilter() {
@@ -169,6 +211,31 @@ class JobsWorkflowTest {
         assertThat(parsed.value().status()).isEqualTo("NEEDS_CONFIRMATION");
         assertThat(parsed.value().candidate().conditions().education()).isEmpty();
         assertThatThrownBy(() -> jobs.select("JD", parsed.id(), parsed.revision())).isInstanceOf(JobsException.class);
+    }
+
+    @Test void aiJdResponsibilitiesArrayPreservesEachDuty() {
+        var duties = List.of("参与订单服务的接口开发与维护。", "编写接口测试。");
+        var draft = jd.create(String.join("\n", duties) + "\n岗位要求：Java 使用经验。");
+        when(ai.extract(anyString(), any())).thenReturn(mapper.writeValueAsString(Map.of(
+                "title", "Java 后端实习生", "responsibilities", duties, "requirements", List.of(requirement()),
+                "conditions", new Conditions("", "", ""))));
+
+        var parsed = jd.parse(draft.id(), draft.revision()).value();
+        assertThat(parsed.status()).isEqualTo("NEEDS_CONFIRMATION");
+        assertThat(parsed.candidate().responsibilities()).isEqualTo("参与订单服务的接口开发与维护。\n编写接口测试。");
+        assertThat(parsed.candidate().requirements()).containsExactly(requirement());
+    }
+
+    @Test void aiJdRejectsNonTextResponsibilitiesInArray() {
+        var draft = jd.create("参与订单服务的接口开发与维护。");
+        when(ai.extract(anyString(), any())).thenReturn(mapper.writeValueAsString(Map.of(
+                "title", "Java 后端实习生", "responsibilities", List.of("参与订单服务的接口开发与维护。", 4),
+                "requirements", List.of(), "conditions", new Conditions("", "", ""))));
+
+        var parsed = jd.parse(draft.id(), draft.revision()).value();
+        assertThat(parsed.status()).isEqualTo("FAILED");
+        assertThat(parsed.errorCode()).isEqualTo("JOBS_AI_INVALID_OUTPUT");
+        assertThat(parsed.candidate()).isEqualTo(draft.value().candidate());
     }
 
     @Test void evidenceNormalizationAcceptsOnlyRequestedKeysAndEmptyFactsNeedNoAi() {
@@ -257,6 +324,165 @@ class JobsWorkflowTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(0));
     }
 
+    @Test void recommendationsUseOnlyConfirmedPersonalEvidenceAndNeverCallAi() throws Exception {
+        direction();
+        var p = posting("ACTIVE");
+        catalog.save(Kind.RECRUITMENT, "java-job", 0, p);
+        catalog.save(Kind.RECRUITMENT, "spring-job", 0, vacancy("Java 服务端实习", "上海",
+                new Requirement("spring", "spring_boot", "Spring Boot", Requirement.Group.CORE, 1, null, "", "")));
+        catalog.save(Kind.RECRUITMENT, "python-job", 0, vacancy("Python 实习", "上海",
+                new Requirement("python", "python", "Python", Requirement.Group.CORE, 1, null, "", "")));
+        catalog.save(Kind.RECRUITMENT, "sql-job", 0, vacancy("数据库实习", "上海",
+                new Requirement("sql", "sql", "SQL 与数据查询", Requirement.Group.CORE, 1, null, "SQL", "")));
+        student("alice");
+        var project = experience("course", ProfileDocument.Module.PROJECT, "课程项目",
+                "我用 Java 和 Spring Boot 实现了课程管理接口，使用 MySQL 编写 SQL 查询。没有使用 Python。团队使用 Python 做数据分析。",
+                true, ProfileDocument.Mastery.UNSPECIFIED);
+        var pending = experience("draft", ProfileDocument.Module.SKILL, "Python", "", false, ProfileDocument.Mastery.MASTERED);
+        profile("alice", "v1", List.of(project, pending), ProfileDocument.empty().preferences());
+        mvc.perform(post("/api/jobs/recruitment-recommendations").contentType("application/json")
+                        .content("{\"expectedProfileRevision\":\"v1\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(3))
+                .andExpect(jsonPath("$.data[0].posting.id").value("java-job"))
+                .andExpect(jsonPath("$.data[0].match.items[0].evidence[0].factId").value("course"))
+                .andExpect(jsonPath("$.data[0].match.items[0].evidence[0].quote").value("我用 Java 和 Spring Boot 实现了课程管理接口"))
+                .andExpect(jsonPath("$.data[0].experienceTitles.course").value("课程项目"));
+        verifyNoInteractions(normalizer, ai);
+    }
+
+    @Test void recommendationsCheckAllPublicActiveCandidatesBeforeRankingByPreferences() {
+        direction();
+        catalog.save(Kind.RECRUITMENT, "z-old", 0, vacancy("Java 实习", "北京", requirement()));
+        for (int i = 0; i < 100; i++) catalog.save(Kind.RECRUITMENT, "new-" + i, 0, vacancy("Java 实习", "上海", requirement()));
+        records.save(Kind.RECRUITMENT, "private", "USER:other", 0, vacancy("Java 实习", "北京", requirement()), Posting.class);
+        records.save(Kind.RECRUITMENT, "archive", "PUBLIC", 0,
+                CatalogService.withStatus(vacancy("Java 实习", "北京", requirement()), "ARCHIVED"), Posting.class);
+        student("alice");
+        var skill = experience("skill", ProfileDocument.Module.SKILL, "Java", "", true, ProfileDocument.Mastery.MASTERED);
+        var preferences = new ProfileDocument.Preferences(List.of("Java 实习"), List.of("北京市"), null, null, null, true);
+        profile("alice", "v1", List.of(skill), preferences);
+        var ranked = recommendations.recommend(Kind.RECRUITMENT, "v1", "", "");
+        assertThat(ranked).hasSize(100);
+        assertThat(ranked.getFirst().posting().id()).isEqualTo("z-old");
+        assertThat(ranked).noneMatch(r -> Set.of("private", "archive").contains(r.posting().id()));
+        assertThat(ranked.getFirst().conditions()).anyMatch(c -> c.field().equals("求职方向") && c.status().equals("MATCHED"));
+        assertThat(recommendations.recommend(Kind.RECRUITMENT, "v1", "上海", ""))
+                .hasSize(100).allMatch(r -> r.posting().id().startsWith("new-"));
+        verifyNoInteractions(normalizer, ai);
+    }
+
+    @Test void recommendationsDoNotConfuseJavaScriptAndJavaOrCountExplicitInability() {
+        direction();
+        catalog.save(Kind.RECRUITMENT, "java-job", 0, posting("ACTIVE"));
+        var programming = new Requirement("programming", "programming_language", "编程语言", Requirement.Group.CORE, 1, null, "JavaScript", "");
+        catalog.save(Kind.RECRUITMENT, "javascript-job", 0, vacancy("JavaScript 实习", "上海", programming));
+        student("alice");
+        var project = experience("course", ProfileDocument.Module.PROJECT, "课程项目", "使用 JavaScript 完成课程项目。计划学习 Java。",
+                true, ProfileDocument.Mastery.UNSPECIFIED);
+        var absent = experience("negative", ProfileDocument.Module.SKILL, "Java", "尚未掌握", true, ProfileDocument.Mastery.NOT_MASTERED);
+        profile("alice", "v1", List.of(project, absent), ProfileDocument.empty().preferences());
+        assertThat(recommendations.recommend(Kind.RECRUITMENT, "v1", "", "")).extracting(r -> r.posting().id()).containsExactly("javascript-job");
+    }
+
+    @Test void alternativeRecommendationsAreOptInAndLeaveUnprovenPositionsUnscored() throws Exception {
+        direction();
+        catalog.save(Kind.RECRUITMENT, "available", 0, posting("ACTIVE"));
+        student("alice");
+        var unrelated = experience("course", ProfileDocument.Module.PROJECT, "课程作业", "使用 Python 实现接口。",
+                true, ProfileDocument.Mastery.UNSPECIFIED);
+        profile("alice", "v1", List.of(unrelated), ProfileDocument.empty().preferences());
+
+        mvc.perform(post("/api/jobs/recruitment-recommendations").contentType("application/json")
+                        .content("{\"expectedProfileRevision\":\"v1\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(0));
+        mvc.perform(post("/api/jobs/recruitment-recommendations").contentType("application/json")
+                        .content("{\"includeAlternatives\":true,\"city\":\"上海\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data[0].posting.id").value("available"))
+                .andExpect(jsonPath("$.data[0].basis").value("DISCOVERY"))
+                .andExpect(jsonPath("$.data[0].match").value(org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$.data[0].experienceTitles").isEmpty());
+        verifyNoInteractions(normalizer, ai);
+    }
+
+    @Test void alternativesPreferSavedPreferencesButAvailableExperienceComesFirst() {
+        direction();
+        var unrelated = new Requirement("python", "python", "Python", Requirement.Group.CORE, 1, null, "", "");
+        catalog.save(Kind.RECRUITMENT, "preferred", 0, vacancy("Python 实习", "北京", unrelated));
+        catalog.save(Kind.RECRUITMENT, "discovery-old", 0, vacancy("Python 招聘", "上海", unrelated));
+        catalog.save(Kind.RECRUITMENT, "discovery-new", 0, vacancy("Python 招聘", "上海", unrelated));
+        catalog.save(Kind.RECRUITMENT, "experience", 0, vacancy("Java 实习", "上海", requirement()));
+        catalog.save(Kind.RECRUITMENT, "to-fill", 0, vacancy("Python 招聘", "上海", unrelated));
+        catalog.save(Kind.RECRUITMENT, "too-old-to-fill", 0, vacancy("Python 招聘", "上海", unrelated));
+        student("alice");
+        var project = experience("course", ProfileDocument.Module.PROJECT, "课程项目", "我用 Java 实现了管理接口。",
+                true, ProfileDocument.Mastery.UNSPECIFIED);
+        var preferences = new ProfileDocument.Preferences(List.of("后端开发"), List.of("北京"), null, null, null, true);
+        profile("alice", "v1", List.of(project), preferences);
+
+        var ranked = recommendations.recommend(Kind.RECRUITMENT, null, "", "", "", "", "", true);
+        assertThat(ranked).hasSize(5).extracting(r -> r.posting().id()).doesNotHaveDuplicates();
+        assertThat(ranked).extracting(RecommendationService.Recommendation::basis)
+                .containsExactly(RecommendationService.Basis.EXPERIENCE, RecommendationService.Basis.PREFERENCE,
+                        RecommendationService.Basis.DISCOVERY, RecommendationService.Basis.DISCOVERY, RecommendationService.Basis.DISCOVERY);
+        assertThat(ranked.getFirst().posting().id()).isEqualTo("experience");
+        assertThat(ranked.getFirst().experienceTitles()).containsEntry("course", "课程项目");
+        assertThat(ranked.get(1).posting().id()).isEqualTo("preferred");
+        assertThat(ranked.subList(1, ranked.size())).allMatch(r -> r.match() == null && r.experienceTitles().isEmpty());
+        assertThat(ranked.subList(2, ranked.size())).extracting(r -> r.posting().updatedAt()).isSortedAccordingTo(Comparator.reverseOrder());
+
+        profile("alice", "v2", List.of(), preferences);
+        assertThat(recommendations.recommend(Kind.RECRUITMENT, null, "", "", "", "", "", true).getFirst().basis())
+                .isEqualTo(RecommendationService.Basis.PREFERENCE);
+    }
+
+    @Test void absentProfileCanDiscoverOnlyCurrentPublicPositionsWithinTheFilters() throws Exception {
+        direction();
+        var available = vacancy("Java 实习", "上海", requirement());
+        catalog.save(Kind.RECRUITMENT, "available", 0, available);
+        catalog.save(Kind.RECRUITMENT, "wrong-city", 0, vacancy("Java 实习", "北京", requirement()));
+        catalog.save(Kind.RECRUITMENT, "wrong-keyword", 0, vacancy("数据分析实习", "上海", requirement()));
+        catalog.save(Kind.RECRUITMENT, "archived", 0, CatalogService.withStatus(available, "ARCHIVED"));
+        records.save(Kind.RECRUITMENT, "private", "USER:other", 0, available, Posting.class);
+        var expired = new Posting(available.title(), available.categoryId(), available.directionId(), available.company(),
+                available.responsibilities(), available.rawJd(), available.requirements(), available.conditions(), available.status(),
+                available.source(), available.sourceUrl(), available.sourceKey(), Instant.EPOCH);
+        records.save(Kind.RECRUITMENT, "expired", "PUBLIC", 0, expired, Posting.class);
+        student("alice");
+        when(profiles.getConfirmedSnapshot("alice")).thenThrow(new com.jobassistant.shared.error.ModuleApiException(404, "PROFILE_NOT_FOUND", "test"));
+
+        mvc.perform(post("/api/jobs/recruitment-recommendations").contentType("application/json")
+                        .content("{\"includeAlternatives\":true,\"city\":\"上海\",\"keyword\":\"Java\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].posting.id").value("available"))
+                .andExpect(jsonPath("$.data[0].basis").value("DISCOVERY"));
+        mvc.perform(post("/api/jobs/recommendations").contentType("application/json")
+                        .content("{\"includeAlternatives\":true}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].posting.id").value("direction"));
+        verify(profiles, never()).getConfirmedDetails(anyString());
+    }
+
+    @Test void alternativesRecheckImplicitProfileRevisionAndPropagateProfileServiceFailures() throws Exception {
+        direction();
+        student("alice");
+        var first = profile("alice", "v1", List.of(), ProfileDocument.empty().preferences());
+        var second = new ProfileSnapshot(first.profileId(), "v2", first.facts());
+        when(profiles.getConfirmedSnapshot("alice")).thenReturn(first, second);
+        mvc.perform(post("/api/jobs/recommendations").contentType("application/json")
+                        .content("{\"includeAlternatives\":true}"))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("JOBS_REVISION_CONFLICT"));
+
+        var failure = new com.jobassistant.shared.error.ModuleApiException(503, "PROFILE_UNAVAILABLE", "test");
+        doThrow(failure).when(profiles).getConfirmedSnapshot("alice");
+        assertThatThrownBy(() -> recommendations.recommend(Kind.PROFILE, null, "", "", "", "", "", true)).isSameAs(failure);
+    }
+
+    private Posting vacancy(String title, String city, Requirement requirement) {
+        var p = posting("ACTIVE");
+        return new Posting(title, p.categoryId(), p.directionId(), p.company(), p.responsibilities(), p.rawJd(), List.of(requirement),
+                new Conditions(city, "", ""), p.status(), p.source(), p.sourceUrl(), p.sourceKey(), p.validUntil());
+    }
+
     @Test void guestPreflightAndPrivateActionsDoNotReportAnExpiredLogin() throws Exception {
         doReturn(CurrentActor.forGuest(new CurrentGuest("guest-c-test", Instant.now().plusSeconds(3600)))).when(accounts).currentActor();
         mvc.perform(get("/api/jobs/profile-readiness")).andExpect(status().isOk())
@@ -276,6 +502,11 @@ class JobsWorkflowTest {
         mvc.perform(get("/api/jobs/profile-revision")).andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.code").value("JOBS_PROFILE_NOT_READY"));
         doReturn(new ProfileSnapshot("p", "v1", List.of(new ProfileSnapshot.Fact("f", "skills", "待确认经历", false)))).when(profiles).getConfirmedSnapshot("alice");
+        assertThat(jobs.profileReadiness().status()).isEqualTo("EMPTY");
+        doThrow(new com.jobassistant.shared.error.ModuleApiException(404, "PROFILE_NOT_FOUND", "test")).when(profiles).getConfirmedSnapshot("alice");
+        assertThat(jobs.profileReadiness().status()).isEqualTo("EMPTY");
+        doReturn(new ProfileSnapshot("p", "v1", List.of(new ProfileSnapshot.Fact("p:name", "BASIC", "name=测试", true))))
+                .when(profiles).getConfirmedSnapshot("alice");
         assertThat(jobs.profileReadiness().status()).isEqualTo("EMPTY");
         profile("alice", "v1");
         assertThat(jobs.profileReadiness().status()).isEqualTo("READY");
@@ -332,14 +563,16 @@ class JobsWorkflowTest {
 
     @Test void explicitDeadlineTakesPrecedenceOverStaleReviewWindow() {
         direction();
-        var stale = importedPosting(Instant.now().minusSeconds(8 * 86400L), Instant.now().minusSeconds(86400));
+        var now = Instant.now();
+        var deadline = now.plusSeconds(86400);
+        var stale = importedPosting(now.minusSeconds(8 * 86400L), now.minusSeconds(86400));
         var withDeadline = new Posting(stale.title(), stale.categoryId(), stale.directionId(), stale.company(), stale.responsibilities(),
                 stale.rawJd(), stale.requirements(), stale.conditions(), stale.status(), stale.source(), stale.sourceUrl(), stale.sourceKey(),
-                Instant.parse("2027-02-10T23:59:59Z"), stale.sourceEvidence());
+                deadline, stale.sourceEvidence());
         catalog.save(Kind.RECRUITMENT, "deadline", 0, withDeadline);
         assertThat(catalog.list(Kind.RECRUITMENT, "", "", "", "", false, 1, 20).items()).hasSize(1);
         assertThat(catalog.publicOne(Kind.RECRUITMENT, "deadline").value().status()).isEqualTo("ACTIVE");
-        assertThat(catalog.publicOne(Kind.RECRUITMENT, "deadline").value().validUntil()).isEqualTo(Instant.parse("2027-02-10T23:59:59Z"));
+        assertThat(catalog.publicOne(Kind.RECRUITMENT, "deadline").value().validUntil()).isEqualTo(deadline);
     }
 
     @Test void foreignOrOverlongVerificationWindowsCannotPublishWithoutADeadline() {

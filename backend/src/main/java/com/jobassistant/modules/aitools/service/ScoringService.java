@@ -1,5 +1,6 @@
 package com.jobassistant.modules.aitools.service;
 
+import com.jobassistant.modules.profile.api.ProfileSnapshot;
 import com.jobassistant.modules.aitools.api.ScoreModels.*;
 import com.jobassistant.modules.aitools.api.CopilotModels.Conversation;
 import com.jobassistant.modules.aitools.domain.CopilotState.*;
@@ -15,7 +16,6 @@ import java.time.Instant;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.*;
-import java.util.regex.Pattern;
 
 /** Versioned AI-assisted rubric. Weights, totals, and requirement coverage are computed here, not by the model. */
 @Service
@@ -24,7 +24,6 @@ public class ScoringService {
     public static final String RUBRIC = "resume-quality-v1";
     private static final List<String> CODES = List.of("clarity", "structure", "evidence", "specificity");
     private static final List<String> LABELS = List.of("表达清晰度", "结构与信息组织", "事实支撑", "职责与成果具体性");
-    private static final Pattern ATOM = Pattern.compile("[A-Za-z][A-Za-z0-9+#.\\-]*|\\d+(?:[.,]\\d+)*(?:%|％)?");
     private final ChatService chat;
     private final DeepSeekClient ai;
     private final JobsApi jobs;
@@ -39,7 +38,10 @@ public class ScoringService {
         var context = chat.scoringContext(owner, conversationId);
         var target = resolveTarget(context, input.localTarget());
         String hash = hash(context, target);
+        var proposed = new Job(owner, conversationId, input.requestId(), hash, target, context.expiresAt());
         Job job = publish(owner, () -> {
+            // A successful answer sync may rebind this same conversation while the account lock is pending.
+            ensureFresh(owner, proposed);
             var existing = store().list(SCORE, owner, conversationId).stream().map(this::decode)
                 .filter(j -> j.requestId.equals(input.requestId())).findFirst();
             if (existing.isPresent()) {
@@ -52,14 +54,13 @@ public class ScoringService {
             }
             if (store().list(SCORE, owner, conversationId).size() >= 5)
                 throw new CopilotException(429, "SCORE_LIMIT", "本轮评分次数达到限制，请新开会话或复用已有请求重试。");
-            // Recheck after the publication guard is held; deletion may have occurred since the first read.
-            chat.scoringContext(owner, conversationId);
-            var created = new Job(owner, conversationId, input.requestId(), hash, target, context.expiresAt());
-            save(created); return created;
+            save(proposed); return proposed;
         });
         if (job.report != null) { ensureFresh(owner, job); return job.report; }
         try {
-            var output = ai.complete(List.of(Map.of("role", "system", "content", prompt()), Map.of("role", "user", "content", payload(context, target))));
+            String reference = payload(context, target, ModelEvidence.select(context.facts(), context.base().sections(), "", true));
+            ensureFresh(owner, job);
+            var output = ai.complete(List.of(Map.of("role", "system", "content", prompt()), Map.of("role", "user", "content", reference)));
             var report = parse(job, context, output);
             // Check freshness while holding A's publication guard, then commit only this reserved revision.
             publish(owner, () -> { ensureFresh(owner, job); job.report = report; job.state = "READY"; job.leaseUntil = null; save(job); return null; });
@@ -71,11 +72,12 @@ public class ScoringService {
         }
     }
     public List<Report> list(String owner, String conversationId) {
-        chat.scoringContext(owner, conversationId);
+        var context = chat.scoringContext(owner, conversationId);
+        var now = Instant.now();
         List<Report> reports = new ArrayList<>();
         for (var entry : store().list(SCORE, owner, conversationId).reversed()) {
             var job = decode(entry);
-            if (job.report != null) { ensureFresh(owner, job); reports.add(job.report); }
+            if (job.report != null && job.expiresAt.isAfter(now) && matchesContext(context, job)) reports.add(job.report);
         }
         return List.copyOf(reports);
     }
@@ -128,9 +130,11 @@ public class ScoringService {
     private void ensureFresh(String owner, Job job) {
         if (job.expiresAt.isBefore(Instant.now())) throw new CopilotException(404, "NOT_FOUND", "评分已过期。");
         var context = chat.scoringContext(owner, job.conversationId);
-        if (!hash(context, job.target).equals(job.hash)) throw new CopilotException(409, "STALE_SCORE", "评分基准已改变，请重新评分。");
-        if ("MODULE_SNAPSHOT".equals(context.source()) && job.target != null && !job.target.equals(jobs.getTarget(job.target.targetId())))
-            throw new CopilotException(409, "STALE_SCORE", "岗位目标已更新，请重新读取简历目标后评分。");
+        if (!matchesContext(context, job)) throw new CopilotException(409, "STALE_SCORE", "简历、经历或岗位目标已更新，请重新评分。");
+    }
+    private boolean matchesContext(ChatService.ScoringContext context, Job job) {
+        return hash(context, job.target).equals(job.hash) && (!"MODULE_SNAPSHOT".equals(context.source())
+            || job.target == null || job.target.equals(jobs.getTarget(job.target.targetId())));
     }
     private JobTarget resolveTarget(ChatService.ScoringContext context, JobTarget local) {
         if ("MODULE_SNAPSHOT".equals(context.source())) {
@@ -152,13 +156,16 @@ public class ScoringService {
         for (String text : target.bonusRequirements()) valid(nonblank(text, 500), "岗位加分要求不能为空且最多 500 字。");
     }
     private String hash(ChatService.ScoringContext context, JobTarget target) {
-        try { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(payload(context, target).getBytes(StandardCharsets.UTF_8))); }
+        // Keep the persisted score fingerprint compatible with reports created before contact filtering.
+        var confirmed = context.facts().facts().stream().filter(ProfileSnapshot.Fact::confirmed).toList();
+        byte[] localFingerprint = payload(context, target, confirmed).getBytes(StandardCharsets.UTF_8);
+        try { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(localFingerprint)); }
         catch (java.security.NoSuchAlgorithmException e) { throw new IllegalStateException(e); }
     }
-    private String payload(ChatService.ScoringContext context, JobTarget target) {
+    private String payload(ChatService.ScoringContext context, JobTarget target, List<ProfileSnapshot.Fact> facts) {
         Map<String, Object> data = new LinkedHashMap<>(); data.put("resume", context.base()); data.put("source", context.source()); data.put("rubric", RUBRIC);
         data.put("profileRevision", context.facts().revision());
-        data.put("confirmedFacts", context.facts().facts().stream().filter(f -> f.confirmed()).toList());
+        data.put("confirmedFacts", facts);
         data.put("target", target);
         if (target != null) {
             var requirements = new ArrayList<Map<String, String>>();
@@ -240,18 +247,15 @@ public class ScoringService {
     }
     private boolean supported(ChatService.ScoringContext context, Quote quote) {
         if (quote.factIds().isEmpty()) return false;
-        String text = String.join("\n", context.facts().facts().stream().filter(f -> f.confirmed() && quote.factIds().contains(f.factId())).map(f -> f.originalText()).toList());
-        var terms = atoms(quote.quote()); terms.removeAll(atoms(text)); return terms.isEmpty();
+        var facts = context.facts().confirmedExperienceFacts().stream()
+            .filter(f -> quote.factIds().contains(f.factId())).toList();
+        if (!facts.stream().map(ProfileSnapshot.Fact::factId).toList().containsAll(quote.factIds())) return false;
+        return ResumeFactClaims.unsupported(quote.quote(), facts.stream().map(ProfileSnapshot.Fact::originalText).toList()).isEmpty();
     }
     private boolean supportsRequirement(ChatService.ScoringContext context, String requirement, String status, List<Quote> evidence) {
         if (evidence.isEmpty() || evidence.stream().anyMatch(q -> !supported(context, q))) return false;
-        var required = atoms(requirement);
-        if (required.isEmpty()) return true;
-        var cited = atoms(String.join("\n", evidence.stream().map(Quote::quote).toList()));
-        if (status.equals("FULL")) return cited.containsAll(required);
-        cited.retainAll(required); return !cited.isEmpty();
+        return ResumeFactClaims.coversRequirement(requirement, status, evidence.stream().map(Quote::quote).toList());
     }
-    private Set<String> atoms(String text) { Set<String> values = new HashSet<>(); var matcher = ATOM.matcher(text); while (matcher.find()) values.add(matcher.group().toLowerCase(Locale.ROOT).replaceAll("[.]$", "")); return values; }
     private boolean nonblank(String value, int max) { return value != null && !value.isBlank() && value.length() <= max; }
     private void valid(boolean valid, String message) { if (!valid) throw new CopilotException(400, "INVALID_SCORE_OPTIONS", message); }
     private String prompt() { return """
@@ -265,6 +269,7 @@ public class ScoringService {
         非零等级必须引用至少一处简历原文，factIds 仅使用该段关联且已确认的 ID；没有事实支撑时留空并说明。
         有 target 且有 coreRequirements 时，逐个返回 r1/r2 等核心要求的 FULL/PARTIAL/MISSING/UNVERIFIED 与依据。
         FULL/PARTIAL 必须有简历原文及确认事实支撑，不得把“前端”当成 Vue，不得把未知当满足；空目标或无核心要求时 requirements 必须 []。
+        中英文忠实翻译和同义润色可作为证据。逐项核对职责、技能、数值、成果及否定表述，不把普通英文措辞当成技能。
         岗位覆盖分由服务端按规则计算，你只返回证据判定。加分要求可作讨论背景，不进入覆盖分分母。
         返回 0–8 条可执行建议，关联已有 sectionId；kind 为 REPHRASE 或 CONFIRM_FACT。没有真实可改进问题时返回空 suggestions，不编造问题。
         证据不足的新增内容建议用 CONFIRM_FACT，提示先补充真实资料，不直接写入简历。建议不得提供虚构成果数值或技能作为替换文本。

@@ -7,13 +7,43 @@ import com.jobassistant.modules.profile.api.*;
 import com.jobassistant.modules.jobs.api.JobsApi;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.ObjectMapper;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
 
 /** D alone publishes formal resumes. E writes only through the explicit public answer-context API. */
 @Service
 public class ResumeService implements ResumeApi {
-    public record Receipt(String key, String fingerprint, String versionId) { }
+    private static final Duration CONFIRMATION_LEASE = Duration.ofMinutes(5);
+    record ConfirmationStart(View view, boolean alreadyConfirmed) { }
+    public record Receipt(String key, String fingerprint, String versionId) {
+        private static final java.util.regex.Pattern SELECTION_LENGTH = java.util.regex.Pattern.compile("[1-9][0-9]{0,2}:");
+
+        static String sectionFingerprint(Collection<String> selected) {
+            return selected.stream().sorted().map(id -> id.length() + ":" + id).collect(java.util.stream.Collectors.joining());
+        }
+
+        /** Decode the original selection even if the published version has since been edited. */
+        List<String> selectedSectionIds() {
+            if (fingerprint == null || fingerprint.isEmpty()) return null;
+            var ids = new ArrayList<String>();
+            var lengthPrefix = SELECTION_LENGTH.matcher(fingerprint);
+            int offset = 0;
+            while (offset < fingerprint.length()) {
+                if (ids.size() == 20 || !lengthPrefix.region(offset, fingerprint.length()).lookingAt()) return null;
+                int start = lengthPrefix.end();
+                int length = Integer.parseInt(fingerprint, offset, start - 1, 10);
+                if (length > 100 || length > fingerprint.length() - start) return null;
+                String id = fingerprint.substring(start, start + length);
+                try { ResumeRules.text(id, 100, true); }
+                catch (ResumeException invalidId) { return null; }
+                if (!ids.isEmpty() && ids.getLast().compareTo(id) >= 0) return null;
+                ids.add(id);
+                offset = start + length;
+            }
+            return List.copyOf(ids);
+        }
+    }
     public record Document(String name, String currentVersionId, List<Version> versions, List<Receipt> receipts) { }
     private final ResumeStore store;
     private final ResumeAccess access;
@@ -45,7 +75,7 @@ public class ResumeService implements ResumeApi {
             if (!facts.revision().equals(profileRevision) || !facts.profileId().equals(profiles.getConfirmedDetails(owner).profileId())) throw ResumeException.conflict();
             var ids = facts.facts().stream().filter(ProfileSnapshot.Fact::confirmed).map(ProfileSnapshot.Fact::factId).collect(java.util.stream.Collectors.toSet());
             if (expected.sections().stream().anyMatch(s -> !ids.containsAll(s.factIds()))) throw ResumeException.conflict();
-            if (!expected.targetId().isBlank() && !jobs.getTarget(expected.targetId()).revision().equals(expected.targetRevision())) throw ResumeException.conflict();
+            requireCurrentTarget(expected);
             var rebound = new ResumeSnapshot(expected.resumeId(), expected.versionId(), expected.revision(), expected.language(), expected.targetId(), expected.targetRevision(), profileRevision, expected.sections());
             var saved = append(entry, document, rebound, version.contact(), version.design(), "问答补充经历依据", key, fingerprint, null);
             return saved.versions().stream().filter(v -> v.id().equals(saved.currentVersionId())).findFirst().orElseThrow().snapshot();
@@ -60,16 +90,22 @@ public class ResumeService implements ResumeApi {
     public Version current(Document d) { return d.versions().stream().filter(v -> v.id().equals(d.currentVersionId())).findFirst().orElseThrow(ResumeException::missing); }
     public Version version(String id, String versionId) { return decode(owned(id)).versions().stream().filter(v -> v.id().equals(versionId)).findFirst().orElseThrow(ResumeException::missing); }
     @Override public ResumeSnapshot getSnapshot(String resumeId, String versionId) { return version(resumeId, versionId).snapshot(); }
+    @Override public ResumeSnapshot getCurrentSnapshot(String resumeId) { return current(decode(owned(resumeId))).snapshot(); }
     @Override public Contact getContact(String resumeId, String versionId) { return version(resumeId, versionId).contact(); }
     @Override public ProposalAdoption getProposalAdoption(String resumeId, String taskId) {
         ResumeRules.text(taskId, 100, true);
         var d = decode(owned(resumeId));
         var receipt = d.receipts().stream().filter(r -> r.key().equals("proposal:" + taskId)).findFirst();
         if (receipt.isEmpty()) return new ProposalAdoption("NOT_ADOPTED", resumeId, null, 0, null, null, false);
+        int index = proposalVersionIndex(d, receipt.get(), taskId);
+        var version = d.versions().get(index);
+        return new ProposalAdoption("ADOPTED", resumeId, version.id(), index + 1, version.label(), version.createdAt(),
+            version.id().equals(d.currentVersionId()), receipt.get().selectedSectionIds());
+    }
+    private int proposalVersionIndex(Document d, Receipt receipt, String taskId) {
         for (int i = 0; i < d.versions().size(); i++) {
-            var v = d.versions().get(i);
-            if (v.id().equals(receipt.get().versionId()))
-                return new ProposalAdoption("ADOPTED", resumeId, v.id(), i + 1, v.label(), v.createdAt(), v.id().equals(d.currentVersionId()));
+            var version = d.versions().get(i);
+            if (version.id().equals(receipt.versionId()) && taskId.equals(version.taskId())) return i;
         }
         throw ResumeException.missing();
     }
@@ -120,24 +156,40 @@ public class ResumeService implements ResumeApi {
             return persist(entry, new Document(input.name().trim(), d.currentVersionId(), d.versions().stream().map(v -> v.id().equals(old.id()) ? replacement : v).toList(), d.receipts()));
         });
     }
-    public View publishCandidate(String id, long revision, String taskId, String fingerprint, ResumeSnapshot candidate) {
+    ConfirmationStart reserveConfirmation(String id, String taskId, String fingerprint, String token) {
         String owner = owner();
         return access.write(owner, () -> {
-            var entry = owned(id); var d = decode(entry);
-            var receipt = d.receipts().stream().filter(r -> r.key().equals("proposal:" + taskId)).findFirst();
-            if (receipt.isPresent()) { if (!receipt.get().fingerprint().equals(fingerprint)) throw ResumeException.conflict(); return view(entry); }
-            var old = current(d).snapshot();
-            if (entry.revision() != revision || !old.versionId().equals(candidate.versionId()) || !old.revision().equals(candidate.revision()) || !id.equals(candidate.resumeId()) || !old.targetId().equals(candidate.targetId()) || !old.targetRevision().equals(candidate.targetRevision())) throw ResumeException.conflict();
-            if (!profiles.getConfirmedSnapshot(owner).revision().equals(candidate.profileRevision())) throw ResumeException.conflict();
-            if (!candidate.targetId().isBlank() && !jobs.getTarget(candidate.targetId()).revision().equals(candidate.targetRevision())) throw ResumeException.conflict();
-            return append(entry, d, candidate, current(d).contact(), current(d).design(), "AI 优化", "proposal:" + taskId, fingerprint, taskId);
+            var entry = owned(id);
+            var document = decode(entry);
+            var receipt = document.receipts().stream().filter(r -> r.key().equals("proposal:" + taskId)).findFirst();
+            if (receipt.isPresent()) {
+                proposalVersionIndex(document, receipt.get(), taskId);
+                if (fingerprint != null && !fingerprint.equals(receipt.get().fingerprint())) throw ResumeException.conflict();
+                return new ConfirmationStart(view(entry), true);
+            }
+            var now = Instant.now();
+            if (!store.reserveConfirmation(id, taskId, token, now, now.plus(CONFIRMATION_LEASE))) throw ResumeException.confirming();
+            return new ConfirmationStart(view(entry), false);
         });
     }
-    public Optional<View> confirmed(String id, String taskId, String fingerprint) {
-        var entry = owned(id); var receipt = decode(entry).receipts().stream().filter(r -> r.key().equals("proposal:" + taskId)).findFirst();
-        if (receipt.isEmpty()) return Optional.empty();
-        if (!receipt.get().fingerprint().equals(fingerprint)) throw ResumeException.conflict();
-        return Optional.of(view(entry));
+    void releaseConfirmation(String id, String taskId, String token) {
+        String owner = owner();
+        access.write(owner, () -> { store.releaseConfirmation(id, taskId, token); return null; });
+    }
+    void requireCurrentTarget(ResumeSnapshot snapshot) {
+        if (!snapshot.targetId().isBlank() && !snapshot.targetRevision().equals(jobs.getTarget(snapshot.targetId()).revision()))
+            throw ResumeException.conflict();
+    }
+    View publishCandidate(String id, long revision, String taskId, String fingerprint, ResumeSnapshot candidate, String token) {
+        String owner = owner();
+        return access.write(owner, () -> {
+            var entry = owned(id); var d = decode(entry); var version = current(d); var old = version.snapshot();
+            if (entry.revision() != revision || !old.versionId().equals(candidate.versionId()) || !old.revision().equals(candidate.revision()) || !id.equals(candidate.resumeId()) || !old.targetId().equals(candidate.targetId()) || !old.targetRevision().equals(candidate.targetRevision())) throw ResumeException.conflict();
+            if (!profiles.getConfirmedSnapshot(owner).revision().equals(candidate.profileRevision())) throw ResumeException.conflict();
+            requireCurrentTarget(candidate);
+            var document = appendVersion(entry, d, candidate, version.contact(), version.design(), "AI 优化", "proposal:" + taskId, fingerprint, taskId);
+            return view(store.saveConfirmed(id, owner, revision, mapper.writeValueAsString(document), taskId, token, Instant.now()));
+        });
     }
     public View restore(String id, Restore input) {
         if (input == null) throw ResumeException.invalid("请选择版本。");
@@ -168,12 +220,15 @@ public class ResumeService implements ResumeApi {
     }
     public void delete(String id, long revision) { String owner = owner(); access.write(owner, () -> { owned(id); store.delete(id, owner, revision); return null; }); }
     private View append(ResumeStore.Entry e, Document d, ResumeSnapshot s, Contact contact, Design design, String label, String key, String fingerprint, String taskId) {
+        return persist(e, appendVersion(e, d, s, contact, design, label, key, fingerprint, taskId));
+    }
+    private Document appendVersion(ResumeStore.Entry e, Document d, ResumeSnapshot s, Contact contact, Design design, String label, String key, String fingerprint, String taskId) {
         if (d.versions().size() >= 100) throw ResumeException.invalid("此简历已达 100 个版本，请复制后继续。");
         String versionId = UUID.randomUUID().toString();
         var snapshot = new ResumeSnapshot(e.id(), versionId, UUID.randomUUID().toString(), s.language(), s.targetId(), s.targetRevision(), s.profileRevision(), s.sections()); ResumeRules.snapshot(snapshot);
         var versions = new ArrayList<>(d.versions()); versions.add(new Version(versionId, label, Instant.now(), snapshot, contact, design, taskId));
         var receipts = new ArrayList<>(d.receipts()); receipts.add(new Receipt(key, fingerprint, versionId));
-        return persist(e, new Document(d.name(), versionId, List.copyOf(versions), List.copyOf(receipts)));
+        return new Document(d.name(), versionId, List.copyOf(versions), List.copyOf(receipts));
     }
     private View persist(ResumeStore.Entry e, Document d) { return view(store.save(e.id(), e.owner(), e.revision(), mapper.writeValueAsString(d))); }
     private View view(ResumeStore.Entry e) { var d = decode(e); return new View(e.id(), d.name(), d.currentVersionId(), e.revision(), d.versions(), mode()); }

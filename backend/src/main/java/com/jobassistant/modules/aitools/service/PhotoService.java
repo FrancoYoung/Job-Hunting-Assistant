@@ -191,13 +191,28 @@ public class PhotoService {
 
     public synchronized PhotoAsset deleteOriginal(String owner, String id) throws IOException {
         Properties data = owned(owner, id);
-        Files.deleteIfExists(folder(id).resolve("original.jpg"));
-        return view(id, data);
+        return publish(owner, () -> {
+            Files.deleteIfExists(folder(id).resolve("original.jpg"));
+            return view(id, data);
+        });
     }
 
     public synchronized void delete(String owner, String id) throws IOException {
         owned(owner, id);
-        removeFiles(folder(id));
+        publish(owner, () -> {
+            removeFiles(folder(id));
+            return null;
+        });
+    }
+
+    public synchronized void deleteOwner(String owner) throws IOException {
+        try (var folders = Files.list(root)) {
+            for (Path directory : folders.filter(Files::isDirectory).toList()) {
+                if (!Files.exists(directory.resolve("metadata.properties"))) continue;
+                Properties data = read(directory);
+                if (owner.equals(data.getProperty("owner"))) removeFiles(directory);
+            }
+        }
     }
 
     public synchronized byte[] image(String owner, String id, String kind) throws IOException {
@@ -288,7 +303,8 @@ public class PhotoService {
         try (var folders = Files.list(root)) {
             for (Path directory : folders.filter(Files::isDirectory).toList()) {
                 Path metadata = directory.resolve("metadata.properties");
-                if (Files.exists(metadata) && Instant.parse(read(directory).getProperty("createdAt"))
+                if (Files.exists(metadata) && !Files.exists(directory.resolve("saved.png"))
+                        && Instant.parse(read(directory).getProperty("createdAt"))
                         .isBefore(Instant.now().minus(Duration.ofHours(24)))) removeFiles(directory);
             }
         }

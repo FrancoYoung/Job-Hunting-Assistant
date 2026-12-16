@@ -50,7 +50,7 @@ function failureMessage(cause: unknown): string {
   if (cause.code === 'RESOURCE_NOT_FOUND' || cause.status === 404) return '接续入口不存在或不属于当前账号，请从自己的岗位选择重新开始。'
   if (cause.code === 'FLOW_INTENT_EXPIRED' || cause.status === 410) return '接续入口已过期，请重新选择目标岗位；此页面不会删除原资料。'
   if (cause.code === 'GUEST_ALREADY_BOUND') return '这个游客空间已绑定其他账号，无法接续到当前账号。'
-  if (cause.status === 501) return '接续功能需要启动 MySQL 模式。'
+  if (cause.status === 501) return '资料接续服务当前不可用，请稍后重试或联系管理员。'
   return cause.message
 }
 

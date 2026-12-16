@@ -12,6 +12,17 @@ public class CatalogService {
     private final JobsAccess access;
     public CatalogService(JobRecords records, JobsAccess access) { this.records = records; this.access = access; }
     public List<Resource<Category>> categories() { return records.list(Kind.CATEGORY, Category.class); }
+    public MarketHome marketHome() {
+        var active = publicRecords(Kind.RECRUITMENT, Posting.class).stream().map(this::effective)
+                .filter(row -> "ACTIVE".equals(row.value().status()))
+                .sorted(Comparator.<Resource<Posting>, Instant>comparing(Resource::updatedAt).reversed().thenComparing(Resource::id))
+                .toList();
+        return MarketHome.from(active, publicRecords(Kind.CATEGORY, Category.class));
+    }
+    private <T> List<Resource<T>> publicRecords(Kind kind, Class<T> type) {
+        return records.store().list(kind).stream().filter(entry -> "PUBLIC".equals(entry.owner()))
+                .map(entry -> records.resource(entry, type)).toList();
+    }
     public synchronized Resource<Category> saveCategory(String id, long revision, Category value) {
         access.admin();
         if (value == null) throw JobsException.invalid("分类内容不能为空");
@@ -29,8 +40,10 @@ public class CatalogService {
     }
     public synchronized void deleteCategory(String id, long revision) {
         access.admin();
-        if (categories().stream().anyMatch(c -> id.equals(c.value().parentId())) || records.list(Kind.PROFILE, Posting.class).stream()
-                .anyMatch(p -> id.equals(p.value().categoryId()))) throw JobsException.invalid("分类仍被引用，不能删除");
+        if (categories().stream().anyMatch(c -> id.equals(c.value().parentId()))
+                || records.list(Kind.PROFILE, Posting.class).stream().anyMatch(p -> id.equals(p.value().categoryId()))
+                || records.list(Kind.RECRUITMENT, Posting.class).stream().anyMatch(p -> id.equals(p.value().categoryId())))
+            throw JobsException.invalid("分类仍被引用，不能删除");
         records.store().delete(Kind.CATEGORY, id, revision);
     }
     public Resource<Posting> save(Kind kind, String id, long revision, Posting posting) {
@@ -57,10 +70,25 @@ public class CatalogService {
     }
     public Page<Resource<Posting>> list(Kind kind, String keyword, String category, String direction, String city,
                                         String education, boolean admin, int page, int size) {
+        return list(kind, keyword, category, direction, city, education, "", admin, page, size);
+    }
+    public Page<Resource<Posting>> list(Kind kind, String keyword, String category, String direction, String city,
+                                        String education, String employmentType, boolean admin, int page, int size) {
         if (page < 1 || size < 1 || size > 100) throw JobsException.invalid("分页参数不合法");
         if (admin) access.admin();
+        var values = filteredPostings(kind, keyword, category, direction, city, education, employmentType, admin);
+        return new Page<>(values.stream().skip((long)(page - 1) * size).limit(size).toList(), values.size(), page, size);
+    }
+    List<Resource<Posting>> filteredPostings(Kind kind, String keyword, String category, String direction, String city,
+                                             String education, boolean admin) {
+        return filteredPostings(kind, keyword, category, direction, city, education, "", admin);
+    }
+    List<Resource<Posting>> filteredPostings(Kind kind, String keyword, String category, String direction, String city,
+                                             String education, String employmentType, boolean admin) {
         String query = keyword == null ? "" : keyword.strip().toLowerCase(Locale.ROOT);
-        var values = records.list(kind, Posting.class).stream().map(this::effective)
+        String typeFilter = employmentType == null ? "" : employmentType.strip();
+        var postings = admin ? records.list(kind, Posting.class) : publicRecords(kind, Posting.class);
+        return postings.stream().map(this::effective)
                 .filter(p -> admin || (kind == Kind.PROFILE ? "PUBLISHED".equals(p.value().status()) : "ACTIVE".equals(p.value().status())))
                 .filter(p -> query.isBlank() || (p.value().title() + " " + p.value().company()).toLowerCase(Locale.ROOT).contains(query))
                 .filter(p -> category == null || category.isBlank() || category.equals(p.value().categoryId()))
@@ -68,8 +96,16 @@ public class CatalogService {
                 .filter(p -> city == null || city.isBlank() || cityMatches(p.value(), city))
                 .filter(p -> education == null || education.isBlank() || (p.value().conditions() != null
                         && Objects.toString(p.value().conditions().education(), "").contains(education.strip())))
+                .filter(p -> typeFilter.isBlank() || employmentTypeMatches(p.value(), typeFilter))
                 .sorted(Comparator.<Resource<Posting>, Instant>comparing(Resource::updatedAt).reversed().thenComparing(Resource::id)).toList();
-        return new Page<>(values.stream().skip((long)(page - 1) * size).limit(size).toList(), values.size(), page, size);
+    }
+    private static boolean employmentTypeMatches(Posting p, String filter) {
+        String actual = p.sourceEvidence() == null ? "" : Objects.toString(p.sourceEvidence().employmentType(), "");
+        if (actual.isBlank()) actual = Objects.toString(p.title(), "");
+        if ("实习".equals(filter) || "实习生".equals(filter)) return actual.contains("实习");
+        if ("校招".equals(filter) || "应届".equals(filter) || "应届生".equals(filter))
+            return actual.contains("应届") || actual.contains("校招") || (!actual.isBlank() && !actual.contains("实习"));
+        return actual.contains(filter);
     }
     public Resource<Posting> effective(Resource<Posting> value) {
         var p = value.value();
@@ -148,9 +184,15 @@ public class CatalogService {
     public static boolean cityMatches(Posting p, String city) {
         if (city == null || city.isBlank()) return true;
         String expected = normalizeCity(city);
-        var cities = p.sourceEvidence() != null ? p.sourceEvidence().cities()
-                : p.conditions() == null ? List.<String>of() : Arrays.asList(Objects.toString(p.conditions().city(), "").split("[、,，/;；]"));
-        return cities != null && cities.stream().anyMatch(c -> normalizeCity(c).equals(expected));
+        return citiesOf(p).contains(expected);
+    }
+    static List<String> citiesOf(Posting posting) {
+        var evidence = posting.sourceEvidence();
+        var cities = evidence != null ? evidence.cities()
+                : posting.conditions() == null ? List.<String>of()
+                : Arrays.asList(Objects.toString(posting.conditions().city(), "").split("[、,，/;；]"));
+        if (cities == null) return List.of();
+        return cities.stream().map(CatalogService::normalizeCity).filter(city -> !city.isEmpty()).distinct().toList();
     }
     private static String normalizeCity(String city) { return Objects.toString(city, "").strip().replaceFirst("市$", ""); }
     public static void required(String text, String field, int max) {

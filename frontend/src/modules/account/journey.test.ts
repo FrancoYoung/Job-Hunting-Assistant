@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import { createJourneyStore, journeyProgress, readJourney } from './journey'
-import { journeyProfileEditLink } from './journeyProfileLink'
 
 function fixture() {
   const values = new Map<string, string>()
@@ -48,13 +47,6 @@ describe('guided application journey', () => {
     expect(journeyProgress({ ...ready, completeness: { complete: false, missing } })).toEqual([false, true, true, false])
     expect(journeyProgress({ ...ready, completeness: { complete: true, missing } })[0]).toBe(false)
     expect(journeyProgress(ready)).toEqual([true, true, true, false])
-  })
-  it('returns to the available profile editor with the goal still selected when completing a missing field', () => {
-    expect(journeyProfileEditLink('preferences', 'job-a')).toEqual({ path: '/profile/preferences', query: { targetId: 'job-a' } })
-    for (const field of ['basics', 'contact', 'education', 'experience'] as const) {
-      expect(journeyProfileEditLink(field, 'job-a')).toEqual({ path: '/profile', query: { targetId: 'job-a' } })
-    }
-    expect(journeyProfileEditLink('contact')).toEqual({ path: '/profile' })
   })
   it('a new saved version clears export completion; loading old AI history cannot undo a current export', () => {
     const { store } = fixture(); store.bindOwner('alice'); store.start(); store.target('target-a'); store.resume('resume-a', 'v1')

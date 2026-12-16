@@ -41,6 +41,23 @@ describe('经历库自动保存协调', () => {
     expect(api.save).not.toHaveBeenCalled(); expect(sync.preview.value).not.toBeNull()
     await sync.confirm('REPLACE'); expect(api.save).toHaveBeenCalledTimes(1)
   })
+  it('账号已保存的资料在本机备份尚未完成时也视为已同步', async () => {
+    const { sync, draft, api, remote } = setup()
+    const document = emptyProfile()
+    document.basics.name = '账号中的虚构同学'
+    document.revision = 4
+    remote(document)
+    let finishBackup!: () => void
+    vi.spyOn(draft, 'save').mockImplementationOnce(() => new Promise(resolve => { finishBackup = resolve }))
+
+    const initializing = sync.initialize()
+    await Promise.resolve()
+    expect(draft.state.dirty).toBe(true)
+    expect(sync.synced.value).toBe(true)
+    expect(api.save).not.toHaveBeenCalled()
+    finishBackup()
+    await initializing
+  })
   it('输入发生在初次读取期间也能继续保存，不会被迟到响应覆盖', async () => {
     const { sync, draft, api } = setup()
     let resolve!: (value: ProfileDocument) => void

@@ -1,0 +1,52 @@
+/* The hero establishes the stacking context. Light on this layer remains visible through the cards. */
+.hero-scenery {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 12% 29%, #eaf6fd 0%, transparent 52%),
+    radial-gradient(ellipse at 82% -15%, #bdd8fd 0%, transparent 62%),
+    linear-gradient(120deg, #d7e8fb, #dfedff 54%, #d0e5fd);
+}
+
+/* A single curved surface with a narrow highlight along its upper rim. */
+.hero-scenery::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 143% 215% at 152% 200%,
+    transparent 69%, #a5d2fa52 81%, #98c9fb9e 91%, #75b8f9ba 97%,
+    #8ecaffeb 99.25%, #e8f8fff7 99.86%, #ffffffcc 99.98%, transparent 100.18%);
+  mask-image: linear-gradient(155deg, #0000 20%, #0009 42%, #000 65%, #000b 92%);
+}
+
+/* A low-contrast silhouette along the horizon. The clipped fill fades towards both ends. */
+.hero-scenery::after {
+  content: "";
+  position: absolute;
+  inset: auto 18% 0 0;
+  height: clamp(42px, 4.6vw, 78px);
+  opacity: .5;
+  background:
+    linear-gradient(0deg, #c6dff5, transparent 75%),
+    repeating-linear-gradient(90deg, #8eb8df75 0 2px, #abc9e880 2px 5px);
+  mask-image: linear-gradient(90deg, #0000, #0006 12%, #000b 35%, #000 57%, #0004 86%, #0000);
+  clip-path: polygon(
+    0 100%, 0 87%, 3% 87%, 3% 66%, 4% 66%, 4% 83%, 5% 83%, 5% 75%, 7% 75%, 7% 88%,
+    9% 88%, 9% 78%, 11% 78%, 11% 60%, 12.5% 56%, 12.5% 81%, 15% 81%, 15% 70%,
+    17% 70%, 17% 83%, 19% 83%, 19% 55%, 20.6% 55%, 20.6% 74%, 22% 74%, 22% 80%,
+    24% 80%, 24% 65%, 26% 65%, 26% 85%, 28% 85%, 28% 59%, 29.4% 56%, 29.4% 81%,
+    32% 81%, 32% 71%, 34% 71%, 34% 78%, 36% 78%, 36% 43%, 37% 40%, 37.4% 46%,
+    37.4% 79%, 40% 79%, 40% 64%, 41.5% 64%, 41.5% 83%, 44% 83%, 44% 56%, 46% 56%,
+    46% 74%, 48% 74%, 48% 61%, 49.4% 61%, 49.4% 83%, 51% 83%, 51% 31%, 52.2% 24%,
+    52.2% 76%, 54% 76%, 54% 50%, 56% 46%, 56% 70%, 57.4% 70%, 57.4% 16%, 58.2% 8%,
+    59% 19%, 59% 76%, 61% 76%, 61% 32%, 62.6% 28%, 62.6% 65%, 65% 65%, 65% 49%,
+    66.5% 49%, 66.5% 73%, 69% 73%, 69% 39%, 70% 39%, 70% 33%, 70.5% 33%, 70.5% 38%,
+    71% 38%, 71% 73%, 73% 73%, 73% 59%, 75% 59%, 75% 83%, 77% 83%, 77% 70%,
+    80% 70%, 80% 77%, 82% 77%, 82% 61%, 84% 61%, 84% 88%, 87% 88%, 87% 76%,
+    90% 76%, 90% 84%, 92% 84%, 92% 72%, 94% 72%, 94% 92%, 97% 92%, 97% 83%,
+    100% 83%, 100% 100%
+  );
+}

@@ -34,6 +34,9 @@ public class MemoryCopilotStore implements CopilotStore {
         if (old.revision() != revision) throw CopilotStore.conflict();
         rows.values().removeIf(e -> e.owner().equals(owner) && (e.id().equals(id) || id.equals(e.parentId())));
     }
+    public synchronized void deleteOwner(String owner) {
+        rows.values().removeIf(e -> owner.equals(e.owner()));
+    }
     public synchronized void purgeExpired(String owner, Instant now) {
         Set<String> expired = new HashSet<>();
         rows.values().stream().filter(e -> e.owner().equals(owner) && !e.expiresAt().isAfter(now)).forEach(e -> expired.add(e.id()));

@@ -18,7 +18,7 @@ const scoringRequests = ref(0), discussion = ref<HTMLElement | null>(null)
 const source = ref<'local' | 'module'>('module')
 const resumeId = ref(props.resumeId ?? (typeof route.query.resumeId === 'string' ? route.query.resumeId : '')), versionId = ref(props.versionId ?? (typeof route.query.versionId === 'string' ? route.query.versionId : ''))
 const title = ref('项目经历'), content = ref(''), facts = ref('')
-const confirmed = ref(false), consent = ref(false)
+const confirmed = ref(false), consent = ref(false), autoSave = ref(true)
 const storageKey = 'ai-tools.copilot.conversation'
 const account = useAccountSession()
 const journey = useJobJourney()
@@ -27,7 +27,7 @@ const resumes = ref<ResumeSummary[]>([]), targetId = ref(''), savedTargetId = re
 const chosenTarget = ref<JobTargetDetails | null>(null)
 const targetNeedsSave = computed(() => source.value === 'module' && targetId.value !== savedTargetId.value)
 watch(account.epoch, () => {
-  current.value = null; message.value = ''; content.value = ''; facts.value = ''; consent.value = false; confirmed.value = false
+  current.value = null; message.value = ''; content.value = ''; facts.value = ''; consent.value = false; confirmed.value = false; autoSave.value = true
   pendingMessage = null; error.value = ''; sessionStorage.removeItem(storageKey)
   history.value = []
   resumes.value = []; targetId.value = ''; savedTargetId.value = ''; chosenTarget.value = null
@@ -37,6 +37,9 @@ const processing = computed(() => busy.value || scoringRequests.value > 0 || ['C
 const canSend = computed(() => current.value?.state === 'OPEN' && !processing.value)
 const result = computed(() => current.value?.result)
 const adopted = computed(() => current.value?.adoption?.status === 'ADOPTED')
+const autoProcessing = computed(() => current.value?.adoption?.status === 'NOT_ADOPTED' &&
+  ['PENDING', 'RUNNING', 'DONE'].includes(current.value.autoAdoption?.state || ''))
+const manualReview = computed(() => current.value?.adoption?.status === 'NOT_ADOPTED' && !autoProcessing.value)
 const statusLabel = computed(() => ({ OPEN: '讨论中', CHATTING: '正在回复', ENDING: '正在提取需求与校验', END_FAILED: '生成失败，可重试', ENDED: '建议已生成' })[current.value?.state ?? 'OPEN'])
 async function run(action: () => Promise<void>) {
   busy.value = true; error.value = ''
@@ -81,6 +84,7 @@ async function selectConversation(id: string) {
   })
 }
 function newConversation() {
+  consent.value = false; autoSave.value = true
   current.value = null; pendingMessage = null; message.value = ''; error.value = ''
   sessionStorage.removeItem(storageKey)
 }
@@ -97,7 +101,7 @@ function chooseTarget(value: JobTargetDetails | null) { chosenTarget.value = val
 async function start() {
   await run(async () => {
     if (targetNeedsSave.value) throw new Error('请先在简历工作台保存所选公司岗位，再开启优化。')
-    const input: CopilotStart = { localConfirmed: confirmed.value, externalProcessingConsent: consent.value, allowAutonomousChanges: source.value === 'module', ...(targetId.value ? { targetId: targetId.value } : {}) }
+    const input: CopilotStart = { localConfirmed: confirmed.value, externalProcessingConsent: consent.value, allowAutonomousChanges: source.value === 'module' && autoSave.value, ...(targetId.value ? { targetId: targetId.value } : {}) }
     if (source.value === 'module') { input.resumeId = resumeId.value.trim(); input.versionId = versionId.value.trim() }
     else {
       const rows = facts.value.split('\n').map(value => value.trim()).filter(Boolean)
@@ -129,7 +133,6 @@ async function end() {
   await run(async () => {
     current.value = await endCopilot(current.value!.id)
     if (current.value.source === 'MODULE_SNAPSHOT') current.value = await getConversation(current.value.id)
-    if (current.value.result) emit('proposal', current.value.result)
     history.value = await listConversations()
   })
 }
@@ -138,7 +141,10 @@ function supplement(requirement: string, factIds: string[]) {
   message.value = `针对岗位要求“${requirement}”，请从已确认经历 ${factIds.join('、')} 中补入当前简历遗漏的真实经历，保留单位和日期，不添加未经证实的技能或成果。`
   void nextTick(() => discussion.value?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
 }
-watch(() => current.value, value => { if (value?.result && value.adoption?.status !== 'ADOPTED') emit('proposal', value.result) })
+watch(() => (manualReview.value || current.value?.source === 'LOCAL_USER_SUPPLIED')
+  ? current.value?.result?.proposal.taskId : null, taskId => {
+  if (taskId && current.value?.result) emit('proposal', current.value.result)
+})
 async function clear() {
   if (!current.value) return
   await run(async () => {
@@ -191,7 +197,7 @@ function download() {
         <details><summary>查看填写示例</summary><button type="button" class="secondary" :disabled="busy" @click="example">填入虚构示例（需自行替换）</button></details>
       </template>
       <template v-else>
-        <p class="muted">从账号读取已保存简历和确认经历；通过事实核对的修改会自动保存为新版本，原版本保留。</p>
+        <p class="muted">从账号读取所选简历和确认经历。</p>
         <label v-if="!props.resumeId">选择简历<select v-model="resumeId" :disabled="busy" @change="chooseResume"><option value="">请选择一份简历</option><option v-for="item in resumes" :key="item.id" :value="item.id">{{ item.name }}</option></select></label>
         <p v-if="!props.resumeId && !resumes.length" class="muted">还没有已保存简历。<RouterLink to="/resumes?new=1">从经历库创建 →</RouterLink></p>
       </template>
@@ -199,6 +205,8 @@ function download() {
       <p v-if="targetNeedsSave" class="notice">所选目标与当前简历不同。<RouterLink :to="{ path: '/resumes/editor', query: { id: resumeId, targetId } }">先在工作台保存此目标 →</RouterLink></p>
       <p v-else-if="!targetId" class="muted">未指定目标时可进行通用润色；定向经历分析需要选择具体岗位或核对后的 JD。</p>
       <label class="check"><input v-model="consent" type="checkbox" :disabled="busy">允许将本轮简历、事实资料和消息发送至 DeepSeek 处理</label>
+      <label v-if="source === 'module'" class="check"><input v-model="autoSave" type="checkbox" :disabled="busy">允许自动采纳通过核对的修改，保存为新版本</label>
+      <p v-if="source === 'module' && !autoSave" class="muted">本轮生成候选后，由你逐项选择并确认保存。</p>
       <button class="primary" :disabled="busy || !consent || targetNeedsSave || (source === 'local' ? !confirmed : !resumeId)" @click="start">{{ busy ? '正在开启…' : '开启定向优化' }}</button>
     </div>
     <template v-else>
@@ -214,7 +222,7 @@ function download() {
         <p v-if="!current.messages.length" class="muted">例如：让项目描述更简洁，突出已有职责，不添加技术栈或成果数字。</p>
         <article v-for="(turn, index) in current.messages" :key="index" :class="['turn', turn.role]"><strong>{{ turn.role === 'user' ? '你' : 'DeepSeek' }}</strong><p class="text">{{ turn.content }}</p></article>
       </div>
-      <form @submit.prevent="send"><label>本轮消息<textarea v-model="message" rows="3" maxlength="2000" :disabled="!canSend" placeholder="描述你的修改需求；新增事实请先去经历库确认"></textarea></label><div class="actions"><button class="primary" :disabled="!canSend || !message.trim()">{{ busy ? '处理中…' : '发送消息' }}</button><button type="button" class="secondary" :disabled="processing || !current.messages.length || !['OPEN', 'END_FAILED'].includes(current.state)" @click="end">{{ current.state === 'END_FAILED' ? '重试生成候选' : '生成修改建议' }}</button></div></form>
+      <form @submit.prevent="send"><label>本轮消息<textarea v-model="message" rows="3" maxlength="2000" :disabled="!canSend" placeholder="描述你的修改需求；新增事实请先去经历库确认"></textarea></label><div class="actions"><button class="primary" :disabled="!canSend || !message.trim()">{{ busy ? '处理中…' : '发送消息' }}</button><button type="button" class="secondary" :disabled="processing || !!current.questions?.length || !current.messages.length || !['OPEN', 'END_FAILED'].includes(current.state)" @click="end">{{ current.state === 'END_FAILED' ? '重试生成候选' : '生成修改建议' }}</button></div></form>
       <p v-if="current.errorMessage" class="error">{{ current.errorMessage }}</p>
       <section v-if="result" class="result">
         <h3>3. {{ result.status === 'READY' ? '候选已通过本轮一致性检查' : '候选被拦截，请先解决冲突' }}</h3>
@@ -223,10 +231,10 @@ function download() {
         <ul class="checks"><li v-for="check in result.checks" :key="check.sectionId">{{ check.sectionId }} · {{ check.status === 'SUPPORTED' ? '一致' : '未通过' }}：{{ check.reason }}<small>事实引用：{{ check.factIds.join('、') || '无有效引用' }}</small><blockquote v-for="(evidence, index) in check.evidence" :key="index">{{ evidence.factId }}：“{{ evidence.quote }}”</blockquote></li></ul>
         <ul v-if="result.proposal.conflicts.length" class="error"><li v-for="item in result.proposal.conflicts" :key="item">{{ item }}</li></ul>
         <div v-if="result.proposal.candidate" class="comparisons"><article v-for="section in result.proposal.candidate.sections" :key="section.sectionId"><h4>{{ section.title }}</h4><div class="comparison"><div><strong>修改前</strong><p class="text">{{ current.base.sections.find(item => item.sectionId === section.sectionId)?.content }}</p></div><div><strong>候选内容</strong><p class="text">{{ section.content }}</p></div></div></article></div>
-        <p v-if="adopted" class="notice" role="status">已采纳所选修改并保存为正式简历 · 版本 {{ current.adoption!.versionNumber }}（{{ current.adoption!.label }}）。{{ current.adoption!.currentVersion ? '这是当前版本。' : '此采纳记录已保留在历史版本中。' }}<RouterLink :to="{ path: '/resumes/versions', query: { id: current.base.resumeId } }">查看已保存版本 →</RouterLink></p>
-        <RouterLink v-else-if="result.status === 'READY' && current.source === 'MODULE_SNAPSHOT' && current.adoption?.status === 'NOT_ADOPTED' && !props.resumeId" :to="{ path: '/resumes/editor', query: { id: current.base.resumeId, conversationId: current.id } }">前往工作台审核并保存 →</RouterLink>
+        <p v-if="adopted" class="notice" role="status">已采纳所选修改并保存为正式简历 · 版本 {{ current.adoption!.versionNumber }}（{{ current.adoption!.label }}）。{{ current.adoption!.currentVersion ? '这是当前版本。' : '此采纳记录已保留在历史版本中。' }}<RouterLink v-if="current.adoption?.versionId" :to="{ path: '/resumes/versions', query: { id: current.base.resumeId, versionId: current.adoption.versionId } }">查看已保存版本 →</RouterLink></p>
+        <RouterLink v-else-if="result.status === 'READY' && current.source === 'MODULE_SNAPSHOT' && manualReview && !props.resumeId" :to="{ path: '/resumes/editor', query: { id: current.base.resumeId, conversationId: current.id } }">前往工作台审核并保存 →</RouterLink>
         <button v-if="result.status === 'READY' && current.source === 'LOCAL_USER_SUPPLIED'" class="secondary" @click="download">下载手动资料候选 JSON</button>
-        <p class="muted">任务 {{ result.proposal.taskId }} · 基准版本 {{ result.proposal.baseVersionId }}。<template v-if="current.source === 'LOCAL_USER_SUPPLIED' || current.adoption?.status === 'NOT_ADOPTED'">尚未保存为正式简历。</template><template v-else-if="!adopted">暂时无法确认采纳状态，请刷新状态或前往工作台查看。</template>一致性校验不能证明现实经历真实发生。</p>
+        <p class="muted">任务 {{ result.proposal.taskId }} · 基准版本 {{ result.proposal.baseVersionId }}。<template v-if="autoProcessing">正在确认服务器上的采纳结果。</template><template v-else-if="current.source === 'LOCAL_USER_SUPPLIED' || manualReview">尚未保存为正式简历。</template><template v-else-if="!adopted">暂时无法确认采纳状态，请刷新状态或前往工作台查看。</template>一致性校验不能证明现实经历真实发生。</p>
         <button v-if="current.source === 'MODULE_SNAPSHOT'" class="secondary" :disabled="processing" @click="refreshAdoption">刷新采纳状态</button>
       </section>
     </template>

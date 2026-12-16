@@ -14,9 +14,10 @@ public class ProfileImportCapabilitiesController {
     public ProfileImportCapabilitiesController(ObjectProvider<PdfTextExtractor> extractors, Environment environment) {
         this.extractors = extractors; this.environment = environment;
     }
-    public record Capabilities(boolean pdfUpload, int maxBytes, int maxPages) { }
+    public record Capabilities(boolean pdfUpload, int maxBytes, int maxPages, boolean aiParsing) { }
     @GetMapping public ApiResponse<Capabilities> read() {
         return ApiResponse.ok(new Capabilities(environment.acceptsProfiles(Profiles.of("mysql")) && extractors.getIfAvailable() != null,
-            PdfTextExtractor.MAX_BYTES, PdfTextExtractor.MAX_PAGES));
+            PdfTextExtractor.MAX_BYTES, PdfTextExtractor.MAX_PAGES,
+            !environment.getProperty("profile.import.ai-key", environment.getProperty("DEEPSEEK_API_KEY", "")).isBlank()));
     }
 }

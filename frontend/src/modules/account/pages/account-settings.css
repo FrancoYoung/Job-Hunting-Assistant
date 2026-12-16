@@ -1,0 +1,45 @@
+.account-page.settings-page {
+  --account-surface: linear-gradient(118deg, #ffffffb5, #f6fbff82 64%, #edf5ff7d);
+  --account-shadow: inset 0 1px 1px #fff, inset 0 -1px 1px #7090b41c, 0 6px 22px #426e9c13;
+  --account-card-radius: 18px;
+  --account-card-padding: 28px;
+  display: flex; flex-direction: column; width: 100%; min-height: calc(100vh - 66px);
+  max-width: none;
+  padding: 0;
+  color: #183049;
+  font-family: var(--jh-sans);
+}
+.account-page-title {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap;
+}
+.settings-page :deep(.account-glass-panel), .settings-frame .pending-continuation {
+  border: 1px solid var(--account-rim);
+  border-radius: var(--account-card-radius);
+  background: var(--account-surface);
+  box-shadow: var(--account-shadow);
+  -webkit-backdrop-filter: var(--account-blur); backdrop-filter: var(--account-blur);
+}
+.settings-frame .pending-continuation { margin: 0 0 16px; padding: 20px 26px; }
+.settings-frame .pending-continuation h2 { margin: 0; font-size: 19px; }
+.settings-frame .pending-continuation p { font-size: 13px; }
+.settings-frame .pending-continuation .account-actions { margin: 12px 0; }
+.settings-frame > div > :is(.warning-message, .error-message, .success-message) { margin: 0 0 12px; }
+.intent-link { display: inline-block; margin: 0 0 12px; font-size: 14px; }
+
+.settings-frame { flex: 1; width: var(--account-frame); margin: 0 auto; padding: 26px 0 32px; }
+.dossier-footer {
+  border-top: 1px solid var(--account-rim);
+  background: linear-gradient(110deg, #ffffff87, #eff6fc80);
+  box-shadow: 0 -2px 12px #57749c09;
+  -webkit-backdrop-filter: var(--account-blur); backdrop-filter: var(--account-blur);
+}
+.dossier-footer > div { display: flex; align-items: center; justify-content: space-between; width: var(--account-frame); min-height: 76px; margin-inline: auto; }
+.dossier-footer img { display: block; }
+.dossier-footer nav { display: flex; align-items: center; gap: 24px; }
+.dossier-footer nav :is(a, button) { padding: 6px 0; border: 0; background: transparent; color: var(--account-muted); font: 500 13px/1.5 var(--jh-sans); text-decoration: none; }
+.dossier-footer nav :is(a, button):hover { color: var(--account-accent); text-decoration: underline; }
+
+@media (prefers-reduced-transparency: reduce) {
+  .settings-page :deep(.account-glass-panel), .settings-frame .pending-continuation, .dossier-footer { background: #f5f9ff; }
+}

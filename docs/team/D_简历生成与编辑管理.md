@@ -93,6 +93,7 @@
 |---|---|
 | `backend/src/main/java/com/jobassistant/modules/resume/api/ResumeApi.java` | 本模块公开 Java 接口，业务实现尚未完成 |
 | `backend/src/main/java/com/jobassistant/modules/resume/api/ResumeModels.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/resume/api/ResumePublicationApi.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/resume/api/ResumeSnapshot.java` | 跨模块数据契约，字段变更需通知调用方 |
 | `backend/src/main/java/com/jobassistant/modules/resume/repository/MemoryResumeStore.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/resume/repository/MysqlResumeStore.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
@@ -111,6 +112,7 @@
 | `backend/src/main/java/com/jobassistant/modules/resume/web/ResumeExceptionHandler.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/resources/db/migration/resume/README.md` | 本模块 SQL 迁移位置及命名规则 |
 | `backend/src/main/resources/db/migration/resume/V202611021900004__resume_documents.sql` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/resources/db/migration/resume/V202611251130004__resume_confirmation_lease.sql` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/test/java/com/jobassistant/modules/resume/MysqlResumeStoreTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/test/java/com/jobassistant/modules/resume/PdfExportTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/test/java/com/jobassistant/modules/resume/ResumeHttpContractTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
@@ -124,6 +126,7 @@
 | `frontend/src/modules/resume/api/client.ts` | 本模块 HTTP 调用入口，业务接口由负责人补充 |
 | `frontend/src/modules/resume/api/types.ts` | 与后端公开契约对应的类型，修改需协调调用方 |
 | `frontend/src/modules/resume/components/ResumeCreation.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/resume/components/ResumeFileList.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/resume/components/ResumeLayout.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/resume/components/ResumeLibrary.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/resume/components/ResumePhotoEditor.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |

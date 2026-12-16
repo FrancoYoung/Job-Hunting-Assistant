@@ -10,6 +10,9 @@ public interface ResumeStore {
     Optional<Entry> find(String id, String owner);
     List<Entry> list(String owner);
     Entry save(String id, String owner, long expectedRevision, String payload);
+    boolean reserveConfirmation(String id, String taskId, String token, Instant now, Instant expiresAt);
+    void releaseConfirmation(String id, String taskId, String token);
+    Entry saveConfirmed(String id, String owner, long expectedRevision, String payload, String taskId, String token, Instant now);
     void delete(String id, String owner, long revision);
     void deleteOwner(String owner);
     String mode();

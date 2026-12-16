@@ -12,6 +12,7 @@ export interface CopilotStart {
   targetId?: string
 }
 export interface AnswerSyncInput { id: string; question: string; answer: string; factId?: string }
+export interface AnswerSubmission { requestId: string; answers: AnswerSyncInput[]; allowProfileSync: boolean }
 export interface CopilotResult {
   status: 'READY' | 'BLOCKED'; source: string; requirements: string[]
   checks: { sectionId: string; status: string; factIds: string[]; reason: string; evidence: { factId: string; quote: string }[] }[]
@@ -25,9 +26,10 @@ export interface CopilotConversation {
   analysis?: { gaps: { requirement: string; status: 'COVERED' | 'AVAILABLE' | 'MISSING'; factIds: string[]; reason: string; question: string }[] } | null
   scoreOrigin?: { scoreId: string; suggestionId: string; sectionId: string; dimension: string; target: import('@/modules/jobs').JobTarget | null } | null
   adoption?: { status: 'ADOPTED' | 'NOT_ADOPTED' | 'UNAVAILABLE'; resumeId: string; versionId: string | null;
-    versionNumber: number; label: string | null; savedAt: string | null; currentVersion: boolean } | null
+    versionNumber: number; label: string | null; savedAt: string | null; currentVersion: boolean; selectedSectionIds?: string[] | null } | null
+  autoAdoption?: { state: 'PENDING' | 'RUNNING' | 'FAILED' | 'DONE'; message: string | null } | null
   assistantIntent?: 'DISCUSS' | 'CLARIFY' | 'EDIT'
-  questions?: { id: string; prompt: string; options: string[] }[]
+  questions?: { id: string; prompt: string; options: string[]; kind?: 'FACT' | 'PREFERENCE' | null }[]
   allowAutonomousChanges?: boolean
 }
 const root = '/api/ai-tools/copilot'
@@ -38,12 +40,14 @@ export async function mutate<T>(path: string, body?: unknown, method = 'POST'): 
     ...(body === undefined ? {} : { body: JSON.stringify(body) }) })
 }
 export const startCopilot = (input: CopilotStart) => mutate<CopilotConversation>('/conversations', input)
-export const getConversation = (id: string) => request<CopilotConversation>(`${root}/conversations/${encodeURIComponent(id)}`)
+export const getConversation = (id: string, signal?: AbortSignal) =>
+  request<CopilotConversation>(`${root}/conversations/${encodeURIComponent(id)}`, signal ? { signal } : undefined)
 export const listConversations = () => request<ConversationSummary[]>(`${root}/conversations`)
 export const sendCopilotMessage = (id: string, requestId: string, content: string) =>
   mutate<CopilotConversation>(`/conversations/${encodeURIComponent(id)}/messages`, { requestId, content })
 export const endCopilot = (id: string) => mutate<CopilotConversation>(`/conversations/${encodeURIComponent(id)}/end`)
-export const syncCopilotAnswers = (id: string, answers: AnswerSyncInput[], allowProfileSync = false) => mutate<CopilotConversation>(`/conversations/${encodeURIComponent(id)}/answers/sync`, { answers, allowProfileSync })
+export const syncCopilotAnswers = (id: string, submission: AnswerSubmission) =>
+  mutate<CopilotConversation>(`/conversations/${encodeURIComponent(id)}/answers/sync`, submission)
 export const analyzeExperiences = (id: string) => mutate<CopilotConversation>(`/conversations/${encodeURIComponent(id)}/analysis`)
 export const deleteConversation = (id: string) => mutate<void>(`/conversations/${encodeURIComponent(id)}`, undefined, 'DELETE')
 export const getProposal = (taskId: string) => request<ChangeProposal>(`${root}/proposals/${encodeURIComponent(taskId)}`)

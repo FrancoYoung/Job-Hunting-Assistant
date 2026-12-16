@@ -2,12 +2,17 @@ package com.jobassistant.modules.aitools;
 
 import com.jobassistant.modules.aitools.api.ScoreModels;
 import com.jobassistant.modules.aitools.api.CopilotModels.*;
+import com.jobassistant.modules.aitools.repository.CopilotStore;
 import com.jobassistant.modules.aitools.service.*;
 import com.jobassistant.modules.account.api.*;
 import com.jobassistant.modules.profile.api.*;
 import com.jobassistant.modules.resume.api.*;
 import com.jobassistant.modules.jobs.api.*;
 import org.junit.jupiter.api.*;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.ArgumentCaptor;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.JsonNode;
 import java.util.*;
@@ -37,6 +42,91 @@ class ScoringServiceTest {
     }
     void output(List<String> statuses) { doReturn(mapper.valueToTree(fixture(statuses))).when(ai).complete(anyList()); }
     ScoreModels.Request request(String id, JobTarget target) { return new ScoreModels.Request(id, target, true); }
+
+    private static final String OWNER = "USER:alice";
+    private static final String VERSION_EMAIL = "resume-version@example.test";
+    private static final List<ProfileSnapshot.Fact> PRIVATE_CONTACTS = List.of(
+        new ProfileSnapshot.Fact("p:name", "BASIC", "name=档案姓名样例", true),
+        new ProfileSnapshot.Fact("p:phone", "BASIC", "phone=00000000001", true),
+        new ProfileSnapshot.Fact("p:email", "BASIC", "email=profile-only@example.test", true),
+        new ProfileSnapshot.Fact("p:city", "BASIC", "city=档案城市样例", true));
+
+    private ProfileSnapshot profileWithContacts() {
+        var facts = new ArrayList<>(CopilotWorkflowTest.facts().facts());
+        facts.addAll(PRIVATE_CONTACTS);
+        return new ProfileSnapshot("p", "p1", facts);
+    }
+
+    private String startFormal(String email) {
+        when(accounts.currentUser()).thenReturn(new CurrentUser("alice", "student", "USER"));
+        when(resumes.getCurrentSnapshot("r1")).thenReturn(CopilotWorkflowTest.base());
+        when(resumes.getContact("r1", "v1")).thenReturn(new ResumeModels.Contact("", "", email, ""));
+        when(profiles.getConfirmedSnapshot("alice")).thenReturn(profileWithContacts());
+        return chat.start(OWNER, new Start("r1", "v1", null, null, false, true)).id();
+    }
+
+    private void assertOnlyExperienceEvidence(List<Map<String, String>> messages) {
+        var transmitted = mapper.writeValueAsString(messages);
+        for (var fact : PRIVATE_CONTACTS) {
+            var fieldValue = fact.originalText().substring(fact.originalText().indexOf('=') + 1);
+            assertThat(transmitted).doesNotContain(fieldValue, fact.factId());
+        }
+        assertThat(transmitted).contains("负责前端页面开发。");
+    }
+
+    @Test void modelRequestsUseVersionContactForChatAndExperienceEvidenceForScoringAndAudit() {
+        String id = startFormal(VERSION_EMAIL);
+        when(ai.stream(anyList(), any())).thenReturn(mapper.readTree(
+            "{\"reply\":\"已读取版本。\",\"intent\":\"DISCUSS\",\"questions\":[]}"));
+        chat.streamMessage(OWNER, id, new Message("m1", "请核对版本联系方式"), (event, data) -> {});
+        output(List.of());
+        var report = scoring.score(OWNER, id, request("score", null));
+        var fork = scoring.optimize(OWNER, report.id(), report.suggestions().getFirst().id(), new ScoreModels.Handoff("handoff"));
+        chat.streamMessage(OWNER, fork.id(), new Message("m2", "请核对版本联系方式"), (event, data) -> {});
+
+        when(ai.complete(anyList())).thenReturn(mapper.readTree("""
+            {"checks":[{"sectionId":"s1","status":"SUPPORTED","reason":"有原文",
+            "evidence":[{"factId":"f1","quote":"负责前端页面开发。"}]}]}
+            """));
+        var checks = new FactCheckService(ai, mapper).check(profileWithContacts(), CopilotWorkflowTest.base().sections());
+        assertThat(checks.getFirst().status()).isEqualTo("SUPPORTED");
+
+        ArgumentCaptor<List<Map<String, String>>> chats = ArgumentCaptor.captor();
+        verify(ai, times(2)).stream(chats.capture(), any());
+        for (var messages : chats.getAllValues()) {
+            assertOnlyExperienceEvidence(messages);
+            assertThat(messages.get(1).get("content")).contains(VERSION_EMAIL);
+        }
+        ArgumentCaptor<List<Map<String, String>>> evaluations = ArgumentCaptor.captor();
+        verify(ai, times(2)).complete(evaluations.capture());
+        for (var messages : evaluations.getAllValues()) {
+            assertOnlyExperienceEvidence(messages);
+            assertThat(messages.get(1).get("content")).doesNotContain(VERSION_EMAIL);
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {VERSION_EMAIL, ""})
+    void oldConversationWithoutFrozenContactLoadsTheBoundVersionIncludingAnEmptyEmail(String email) {
+        String id = startFormal(email);
+        var store = chat.storage();
+        var entry = store.find(CopilotStore.Kind.CONVERSATION, OWNER, id).orElseThrow();
+        var historical = mapper.readValue(entry.payload(), tools.jackson.databind.node.ObjectNode.class);
+        historical.remove("contact");
+        historical.set("facts", mapper.valueToTree(profileWithContacts()));
+        store.save(new CopilotStore.Entry(entry.kind(), entry.id(), entry.owner(), entry.parentId(), entry.taskId(),
+            entry.requestId(), entry.revision(), mapper.writeValueAsString(historical), entry.createdAt(), entry.expiresAt()));
+        when(ai.complete(anyList())).thenReturn(mapper.readTree("{\"reply\":\"已核对。\"}"));
+        chat.message(OWNER, id, new Message("m1", "简历上填写的邮箱是什么？"));
+        ArgumentCaptor<List<Map<String, String>>> chatMessages = ArgumentCaptor.captor();
+        verify(ai).complete(chatMessages.capture());
+        var messages = chatMessages.getValue();
+        assertOnlyExperienceEvidence(messages);
+        String content = messages.get(1).get("content");
+        var sent = mapper.readTree(content.substring(content.indexOf('{')));
+        assertThat(sent.path("resumeContact").path("email").isString()).isTrue();
+        assertThat(sent.path("resumeContact").path("email").asText()).isEqualTo(email);
+    }
     @Test void generalScoreUsesVersionedWeightsAndNoFakeMatchingScore() {
         output(List.of()); String id = start(); var report = scoring.score("alice", id, request("q1", null));
         assertThat(report.overall()).isEqualTo(61); assertThat(report.dimensions()).hasSize(4);
@@ -65,6 +155,30 @@ class ScoringServiceTest {
         output(List.of("FULL")); String id = start();
         var report = scoring.score("alice", id, request("q1", new JobTarget("t", "1", "开发", "JD", List.of("熟练 Vue"), List.of())));
         assertThat(report.requirements().getFirst().status()).isEqualTo("UNVERIFIED"); assertThat(report.dimensions().getLast().score()).isZero();
+    }
+    @ParameterizedTest(name = "{1} / {2}")
+    @CsvSource(delimiter = '|', value = {
+        "负责前端页面开发。|Developed frontend pages.|Develop frontend pages.|50|FULL",
+        "使用 Vue.js 构建页面。|Built pages with Vue.|Experience using Vue.js.|50|FULL",
+        "负责前端页面开发。|Developed frontend pages.|Experience using Quarkus.|50|UNVERIFIED",
+        "负责前端页面开发。|Used kustomize for frontend testing.|Experience using kustomize.|0|UNVERIFIED",
+        "协助前端开发。|Led the development team.|Lead the development team.|0|UNVERIFIED",
+        "未使用 Vue。|Did not use Vue.|Experience using Vue.|50|UNVERIFIED",
+        "负责前端页面开发。|Reduced latency by 30%.|Reduce latency.|0|UNVERIFIED"
+    })
+    void translatedEvidenceAndCriticalClaimsAreCheckedInScores(
+            String source, String english, String requirement, int expectedEvidenceScore, String expectedStatus) {
+        var section = new ResumeSnapshot.Section("s1", "项目", english, List.of("f1"));
+        var base = new ResumeSnapshot("r1", "v1", "rev1", "en", "", "", "p1", List.of(section));
+        var facts = new ProfileSnapshot("p", "p1", List.of(new ProfileSnapshot.Fact("f1", "PROJECT", source, true)));
+        var started = chat.start("alice", new Start(null, null, base, facts, true, true));
+        String modelReply = mapper.writeValueAsString(fixture(List.of("FULL"))).replace("负责前端页面开发。", english);
+        when(ai.complete(anyList())).thenReturn(mapper.readTree(modelReply));
+        var target = new JobTarget("t", "1", "前端", "JD", List.of(requirement), List.of());
+        var report = scoring.score("alice", started.id(), request("q1", target));
+        assertThat(report.dimensions()).filteredOn(d -> d.code().equals("evidence"))
+            .singleElement().extracting(ScoreModels.Dimension::score).isEqualTo(expectedEvidenceScore);
+        assertThat(report.requirements().getFirst().status()).isEqualTo(expectedStatus);
     }
     @Test void invalidModelLevelQuoteOrSuggestionNeverBecomesAReport() {
         String id = start(); String raw = mapper.writeValueAsString(fixture(List.of()));
@@ -104,7 +218,7 @@ class ScoringServiceTest {
     @Test void changedModuleTargetOrResumeInvalidatesScoreAndHandoff() {
         var base = new ResumeSnapshot("r1", "v1", "rev1", "zh-CN", "t1", "tr1", "p1", CopilotWorkflowTest.base().sections());
         when(accounts.currentUser()).thenReturn(new CurrentUser("u1", "a", "USER"));
-        when(resumes.getSnapshot("r1", "v1")).thenReturn(base); when(profiles.getConfirmedSnapshot("u1")).thenReturn(CopilotWorkflowTest.facts());
+        when(resumes.getCurrentSnapshot("r1")).thenReturn(base); when(profiles.getConfirmedSnapshot("u1")).thenReturn(CopilotWorkflowTest.facts());
         when(jobs.getTarget("t1")).thenReturn(new JobTarget("t1", "tr1", "前端", "JD", List.of("前端页面开发"), List.of()));
         when(jobs.getTargetDetails("t1")).thenAnswer(call -> new com.jobassistant.modules.jobs.api.JobTargetDetails(jobs.getTarget("t1"), "", "", "", "", null));
         output(List.of("FULL")); String id = chat.start("alice", new Start("r1", "v1", null, null, false, true)).id();
@@ -116,6 +230,39 @@ class ScoringServiceTest {
         assertThatThrownBy(() -> chat.finish("alice", fork.id())).isInstanceOfSatisfying(CopilotException.class, e -> assertThat(e.code()).isEqualTo("STALE_SCORE"));
         assertThatThrownBy(() -> scoring.score("alice", id, request("q2", new JobTarget("x", "1", "覆盖", "JD", List.of(), List.of())))).isInstanceOf(CopilotException.class);
     }
+    @Test void currentScoresRemainListableAfterTheSameConversationRebindsItsFacts() {
+        var sections = CopilotWorkflowTest.base().sections();
+        var oldBase = new ResumeSnapshot("r1", "v1", "rev1", "zh-CN", "", "", "1", sections);
+        var oldFacts = new ProfileSnapshot("p", "1", CopilotWorkflowTest.facts().facts());
+        when(accounts.currentUser()).thenReturn(new CurrentUser("alice", "student", "USER"));
+        when(resumes.getCurrentSnapshot("r1")).thenReturn(oldBase);
+        when(profiles.getConfirmedSnapshot("alice")).thenReturn(oldFacts);
+        var conversation = chat.start(OWNER, new Start("r1", "v1", null, null, false, true));
+        output(List.of());
+        var oldReport = scoring.score(OWNER, conversation.id(), request("score-old", null));
+        when(ai.stream(anyList(), any())).thenReturn(mapper.readTree("""
+            {"reply":"请补充项目内容","intent":"CLARIFY","questions":[{"prompt":"补充了什么？","kind":"FACT","options":[]}]}
+            """));
+        var question = chat.streamMessage(OWNER, conversation.id(), new Message("ask", "补充事实"), (e, d) -> {}).questions().getFirst();
+        var newFacts = new ProfileSnapshot("p", "2", List.of(oldFacts.facts().getFirst(), new ProfileSnapshot.Fact("f2", "PROJECT", "负责联调", true)));
+        var newBase = new ResumeSnapshot("r1", "v2", "rev2", "zh-CN", "", "", "2", sections);
+        var empty = ProfileDocument.empty();
+        var details = new ConfirmedProfile("p", "2", empty.basics(), List.of(), empty.preferences(), null);
+        when(profiles.supplementAnswers(eq("alice"), eq("p"), eq(1L), anyList())).thenReturn(new ProfileAnswerSync.Result(newFacts, details, List.of("f2")));
+        when(resumes.refreshAnswerFacts(eq(oldBase), eq("2"), anyString())).thenReturn(newBase);
+        chat.syncAnswers(OWNER, conversation.id(), new AnswerSyncRequest(List.of(new Answer(question.id(), question.prompt(), "负责联调", null)), true, "sync"));
+        when(resumes.getCurrentSnapshot("r1")).thenReturn(newBase);
+        when(profiles.getConfirmedSnapshot("alice")).thenReturn(newFacts);
+        assertThat(scoring.list(OWNER, conversation.id())).isEmpty();
+        var current = scoring.score(OWNER, conversation.id(), request("score-new", null));
+        assertThat(scoring.list(OWNER, conversation.id())).containsExactly(current);
+        assertThat(scoring.get(OWNER, current.id())).isEqualTo(current);
+        assertThatThrownBy(() -> scoring.get(OWNER, oldReport.id())).isInstanceOfSatisfying(CopilotException.class,
+            e -> assertThat(e.code()).isEqualTo("STALE_SCORE"));
+        assertThatThrownBy(() -> scoring.optimize(OWNER, oldReport.id(), "s1", new ScoreModels.Handoff("old")))
+            .isInstanceOfSatisfying(CopilotException.class, e -> assertThat(e.code()).isEqualTo("STALE_SCORE"));
+        verify(ai, times(2)).complete(anyList());
+    }
     @Test void concurrentScoringUsesOneProviderCallAndKeepsConversationUntouched() throws Exception {
         String id = start(); var entered = new java.util.concurrent.CountDownLatch(1); var release = new java.util.concurrent.CountDownLatch(1);
         doAnswer(call -> { entered.countDown(); release.await(4, java.util.concurrent.TimeUnit.SECONDS); return mapper.valueToTree(fixture(List.of())); }).when(ai).complete(anyList());
@@ -126,5 +273,39 @@ class ScoringServiceTest {
             release.countDown(); assertThat(future.get(5, java.util.concurrent.TimeUnit.SECONDS).overall()).isEqualTo(61);
             assertThat(chat.get("alice", id).messages()).isEmpty(); verify(ai, times(1)).complete(anyList());
         } finally { release.countDown(); }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"waiting-for-lock", "after-reservation", "retry-after-reservation"})
+    void reboundConversationNeverSendsTheOldScoringPayload(String whenRebound) {
+        String id = start();
+        var old = chat.scoringContext("alice", id);
+        var base = old.base();
+        var updated = new ResumeSnapshot(base.resumeId(), "new-version", "new-revision", base.language(),
+            base.targetId(), base.targetRevision(), "new-facts", base.sections());
+        var fresh = new ChatService.ScoringContext(updated, new ProfileSnapshot("p", "new-facts", old.facts().facts()), old.source(), old.expiresAt());
+        var current = new java.util.concurrent.atomic.AtomicReference<>(old);
+        var conversations = spy(chat);
+        doAnswer(call -> current.get()).when(conversations).scoringContext("alice", id);
+        var service = new ScoringService(conversations, ai, jobs, mapper);
+        if (whenRebound.startsWith("retry")) {
+            doThrow(DeepSeekClient.invalid()).when(ai).complete(anyList());
+            assertThatThrownBy(() -> service.score("alice", id, request("req", null))).isInstanceOf(CopilotException.class);
+            clearInvocations(ai);
+        }
+        output(List.of());
+        var guard = mock(AiToolsAccountAccess.class);
+        org.springframework.test.util.ReflectionTestUtils.setField(service, "publication", guard);
+        when(guard.publish(eq("alice"), any())).thenAnswer(invocation -> {
+            var work = invocation.getArgument(1, java.util.function.Supplier.class);
+            if ("waiting-for-lock".equals(whenRebound)) current.set(fresh);
+            Object result = work.get();
+            current.set(fresh);
+            return result;
+        });
+        assertThatThrownBy(() -> service.score("alice", id, request("req", null))).isInstanceOfSatisfying(CopilotException.class,
+            failure -> assertThat(failure.code()).isEqualTo("STALE_SCORE"));
+        verify(ai, never()).complete(anyList());
+        if ("waiting-for-lock".equals(whenRebound)) assertThat(chat.storage().list(CopilotStore.Kind.SCORE, "alice", id)).isEmpty();
     }
 }

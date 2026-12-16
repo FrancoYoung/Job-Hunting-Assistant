@@ -2,6 +2,7 @@ package com.jobassistant.modules.jobs.service;
 
 import com.jobassistant.modules.jobs.domain.JobModels.*;
 import com.jobassistant.modules.jobs.integration.JobsAiClient;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Service;
 import java.util.*;
@@ -31,15 +32,18 @@ public class JdParserService {
         try {
             String json = ai.extract("""
                 将 JD 提取为对象：title, responsibilities, requirements, conditions。
+                title 为岗位名称字符串；responsibilities 为字符串，多项职责用换行分隔，未说明则用空字符串。
                 requirements 数组每项含 id(唯一),key(标准能力键),label,group(CORE或BONUS),weight(固定1),requiredLevel(null或1了解/2使用过/3熟练),sourceQuote(原文逐字引文),learningAdvice(空字符串)。
                 Java 与 JavaScript 不同；MySQL 使用和索引优化分别建项；不根据职责推断未写出的技能。
                 优先项是 BONUS，明确必需是 CORE；没有可计算要求则 requirements=[]。
                 conditions 包含 city,education,grade，每项只能取原文原词片段，未说明用空字符串。不可把未知改为不限。
                 """, Map.of("rawText", current.value().rawText()));
             var root = mapper.readTree(json);
+            if (!root.path("title").isString() || !root.path("requirements").isArray() || !root.path("conditions").isObject())
+                throw new IllegalArgumentException("Invalid JD field types");
             var reqs = mapper.readerForListOf(com.jobassistant.modules.jobs.domain.Requirement.class).<List<com.jobassistant.modules.jobs.domain.Requirement>>readValue(root.path("requirements"));
             var conditions = mapper.treeToValue(root.path("conditions"), Conditions.class);
-            var candidate = new Posting(root.path("title").asText(), "", "", "", root.path("responsibilities").asText(),
+            var candidate = new Posting(root.path("title").asString(), "", "", "", responsibilities(root.path("responsibilities")),
                     current.value().rawText(), reqs, conditions, "DRAFT", "JD", "", "", null);
             verify(candidate, current.value().rawText());
             return records.save(Kind.JD, id, owner, revision, new JdDraft(current.value().rawText(), "NEEDS_CONFIRMATION", ai.version(), candidate, ""), JdDraft.class);
@@ -51,6 +55,16 @@ public class JdParserService {
             return records.save(Kind.JD, id, owner, revision,
                     new JdDraft(current.value().rawText(), "FAILED", ai.version(), current.value().candidate(), "JOBS_AI_INVALID_OUTPUT"), JdDraft.class);
         }
+    }
+    private static String responsibilities(JsonNode value) {
+        if (value.isString()) return value.asString();
+        if (!value.isArray()) throw new IllegalArgumentException("Expected a string or array of duties");
+        var lines = new StringJoiner("\n");
+        for (var duty : value) {
+            if (!duty.isString()) throw new IllegalArgumentException("Expected a string for each duty");
+            lines.add(duty.asString());
+        }
+        return lines.toString();
     }
     public Resource<JdDraft> confirm(String id, long revision, Posting candidate) {
         String owner = access.owner(); var current = get(id);

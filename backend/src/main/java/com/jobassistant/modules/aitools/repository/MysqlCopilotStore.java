@@ -49,6 +49,9 @@ public class MysqlCopilotStore implements CopilotStore {
             return null;
         });
     }
+    public void deleteOwner(String owner) {
+        execute(() -> jdbc.update("DELETE FROM aitools_document WHERE owner_id=?", owner));
+    }
     public void purgeExpired(String owner, Instant now) {
         execute(() -> jdbc.update("DELETE FROM aitools_document WHERE owner_id=? AND expires_at<=?", owner, Timestamp.from(now)));
     }

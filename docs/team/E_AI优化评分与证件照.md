@@ -107,17 +107,23 @@
 | `backend/src/main/java/com/jobassistant/modules/aitools/repository/CopilotStore.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/aitools/repository/MemoryCopilotStore.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/aitools/repository/MysqlCopilotStore.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/aitools/repository/ResumeAdoptionQueue.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/aitools/service/AiToolsAccountAccess.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/aitools/service/AiToolsAccountDeletionParticipant.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/aitools/service/AiToolsService.java` | 修改候选的公开查询接口，当前调用明确返回未实现错误 |
 | `backend/src/main/java/com/jobassistant/modules/aitools/service/ChatService.java` | 本轮会话与结束后的修改需求提取，预留业务实现位置 |
 | `backend/src/main/java/com/jobassistant/modules/aitools/service/CopilotException.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/aitools/service/DeepSeekClient.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/aitools/service/FactCheckService.java` | 生成文本与确认事实的一致性校验，预留业务实现位置 |
 | `backend/src/main/java/com/jobassistant/modules/aitools/service/HivisionPhotoClient.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/aitools/service/ModelEvidence.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/aitools/service/PendingCandidate.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/aitools/service/PhotoException.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/aitools/service/PhotoService.java` | 照片处理任务、原件与生成结果管理，预留业务实现位置 |
 | `backend/src/main/java/com/jobassistant/modules/aitools/service/ReplyJsonStream.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/aitools/service/ResumeAdoptionWorker.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/aitools/service/ResumeAgentPrompt.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/aitools/service/ResumeFactClaims.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/aitools/service/ScoringService.java` | 绑定简历修订与岗位目标的评分，预留业务实现位置 |
 | `backend/src/main/java/com/jobassistant/modules/aitools/service/TranslationService.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/aitools/web/AiToolsController.java` | AI 优化与工具 HTTP 控制器，当前仅公开开发状态 |
@@ -129,12 +135,16 @@
 | `backend/src/main/java/com/jobassistant/modules/aitools/web/TranslationController.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/resources/db/migration/aitools/README.md` | 本模块 SQL 迁移位置及命名规则 |
 | `backend/src/main/resources/db/migration/aitools/V202610281430005__persist_copilot_documents.sql` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/resources/db/migration/aitools/V202611251130005__resume_adoption_queue.sql` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/resources/db/migration/aitools/V202611251131005__align_legacy_adoption_time.sql` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/test/java/com/jobassistant/modules/aitools/AccountTestLogin.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/test/java/com/jobassistant/modules/aitools/AgentContentLimitsTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/test/java/com/jobassistant/modules/aitools/AgentStreamHttpTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/test/java/com/jobassistant/modules/aitools/AgentStreamWorkflowTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/test/java/com/jobassistant/modules/aitools/AiToolsAccountAccessTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/test/java/com/jobassistant/modules/aitools/AiToolsHttpTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/test/java/com/jobassistant/modules/aitools/AiToolsModuleTest.java` | 本模块测试入口，保证骨架不会返回虚假业务成功 |
+| `backend/src/test/java/com/jobassistant/modules/aitools/AnswerSyncMysqlIT.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/test/java/com/jobassistant/modules/aitools/CompanyExperienceTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/test/java/com/jobassistant/modules/aitools/CopilotHttpTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/test/java/com/jobassistant/modules/aitools/CopilotPersistenceTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
@@ -148,10 +158,12 @@
 | `backend/src/test/java/com/jobassistant/modules/aitools/PhotoRestrictedProfileTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/test/java/com/jobassistant/modules/aitools/PhotoServiceTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/test/java/com/jobassistant/modules/aitools/ReplyJsonStreamTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/test/java/com/jobassistant/modules/aitools/ResumeAdoptionMysqlIT.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/test/java/com/jobassistant/modules/aitools/ScoringHttpTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/test/java/com/jobassistant/modules/aitools/ScoringServiceTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/test/java/com/jobassistant/modules/aitools/TranslationHttpTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/test/java/com/jobassistant/modules/aitools/TranslationServiceTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/test/java/com/jobassistant/modules/aitools/service/ResumeFactClaimsTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `docs/modules/ai-tools/README.md` | 本模块接口、示例及开发说明 |
 | `docs/modules/ai-tools/copilot.env.example` | 项目文档 |
 | `docs/modules/ai-tools/copilot.md` | 项目文档 |
@@ -190,16 +202,24 @@
 | `frontend/src/modules/ai-tools/api/stream.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/ai-tools/api/translation.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/ai-tools/api/types.ts` | 与后端公开契约对应的类型，修改需协调调用方 |
+| `frontend/src/modules/ai-tools/components/ConversationReview.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/ai-tools/components/ConversationReview.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/ai-tools/components/PhotoEditor.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/ai-tools/components/ResumeCopilotPanel.vue` | E 维护的对话面板公开组件，D 仅接入 |
+| `frontend/src/modules/ai-tools/components/ResumeScorePanel.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/ai-tools/components/ResumeScorePanel.vue` | E 维护的评分面板公开组件，D 仅接入 |
+| `frontend/src/modules/ai-tools/components/vueTestEnvironment.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/ai-tools/components/vueTestRenderer.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/ai-tools/composables/useResumeChat.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/ai-tools/composables/useResumeChat.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/ai-tools/composables/useWorkspace.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/ai-tools/conversation.css` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/ai-tools/index.ts` | 本模块唯一跨模块公开入口 |
+| `frontend/src/modules/ai-tools/model/markdown.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/ai-tools/model/markdown.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/ai-tools/model/photoEditor.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/ai-tools/model/photoEditor.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/ai-tools/model/textDiff.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/ai-tools/model/workspace.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/ai-tools/model/workspace.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/ai-tools/pages/AiToolsPage.vue` | 会话管理、修改清单、事实校验与评分页面 |
@@ -207,6 +227,7 @@
 | `frontend/src/modules/ai-tools/pages/PhotoPage.vue` | 独立上传、生成预览、原图删除与结果管理页面 |
 | `frontend/src/modules/ai-tools/pages/TranslationPage.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/ai-tools/routes.ts` | 本模块路由，可独立增加页面 |
+| `frontend/src/modules/ai-tools/utility-panels.css` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/ai-tools/workspace.css` | 按文件名承担对应工程职责；变更由所属成员审核 |
 
 <!-- ownership:end -->

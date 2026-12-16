@@ -6,6 +6,6 @@ export { default as FeatureLoginDialog } from './components/FeatureLoginDialog.v
 export { default as AccountAvatar } from './components/AccountAvatar.vue'
 export { default as JourneyReturnBar } from './components/JourneyReturnBar.vue'
 export { useJobJourney } from './journey'
-export { default as HomePage } from './pages/HomePage.vue'
+export { default as HomePage } from './pages/MarketHomePage.vue'
 export { canAccessRoute, installAccountRouteGuards, resolveAccountRedirect, routeAccessPolicy, accountEntryLocation } from './routeAccessPolicy'
 export { startContinuation, resumePendingContinuation, getContinuationContext, applyContinuationResolution, updateContinuationTarget } from './continuation'

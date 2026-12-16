@@ -14,6 +14,7 @@ public interface CopilotStore {
     Optional<Entry> task(String owner, String taskId);
     Entry save(Entry entry);
     void deleteConversation(String owner, String id, long revision);
+    default void deleteOwner(String owner) { }
     void purgeExpired(String owner, Instant now);
     boolean persistent();
     static CopilotException conflict() { return new CopilotException(409, "CONCURRENT_UPDATE", "记录已变化，请刷新后重试。"); }

@@ -6,6 +6,8 @@ import com.jobassistant.modules.account.api.*;
 import com.jobassistant.modules.profile.api.*;
 import com.jobassistant.modules.resume.api.*;
 import org.junit.jupiter.api.*;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import tools.jackson.databind.ObjectMapper;
 import java.util.*;
 import static org.assertj.core.api.Assertions.*;
@@ -52,7 +54,7 @@ class CopilotWorkflowTest {
     }
     @Test void formalCandidateReadsAdoptionFromDWithoutRequiringFreshFactsOrCallingAiAgain() {
         when(accounts.currentUser()).thenReturn(new CurrentUser("u1", "a", "USER"));
-        when(resumes.getSnapshot("r1", "v1")).thenReturn(base()); when(profiles.getConfirmedSnapshot("u1")).thenReturn(facts());
+        when(resumes.getCurrentSnapshot("r1")).thenReturn(base()); when(profiles.getConfirmedSnapshot("u1")).thenReturn(facts());
         replies("{\"reply\":\"可以润色。\"}", edit("承担前端页面开发工作。"), audit("SUPPORTED", "负责前端页面开发。"));
         var s = chat.start("alice", new Start("r1", "v1", null, null, false, true));
         chat.message("alice", s.id(), new Message("m1", "润色但不增加事实"));
@@ -74,6 +76,64 @@ class CopilotWorkflowTest {
         var s = discussed(); var result = chat.finish("alice", s.id()).result();
         assertThat(result.status()).isEqualTo("BLOCKED"); assertThat(result.proposal().candidate()).isNull();
         assertThat(String.join("", result.proposal().conflicts())).contains("vue", "30%");
+    }
+    @ParameterizedTest(name = "{0} → {1} ({2})")
+    @CsvSource(delimiter = '|', value = {
+        "负责测试应用程序。|Tested the application.|SUPPORTED",
+        "根据结构化数据整理测试结果。|Compiled test results using structured data.|SUPPORTED",
+        "协助项目负责人执行测试。|Assisted the project lead with testing.|SUPPORTED",
+        "使用 Vue.js 和 C++ 进行开发。|Developed using Vue and C++.|SUPPORTED",
+        "使用 kustomize 维护测试环境。|Maintained the test environment using kustomize.|SUPPORTED",
+        "应用程序接口响应时间降低百分之30。|Reduced API response time by 30 percent.|SUPPORTED",
+        "协助测试。|Used Vue for testing.|UNSUPPORTED",
+        "协助测试。|Used kustomize for testing.|UNSUPPORTED",
+        "协助测试。|Built a prototype using OpenTelemetry.|UNSUPPORTED",
+        "负责测试。|Reduced test time by 30%.|UNSUPPORTED",
+        "耗时 30 秒。|Completed in 30 ms.|UNSUPPORTED",
+        "协助开发并执行测试。|Led the development team.|UNSUPPORTED",
+        "协助开发并执行测试。|Independently developed the application.|UNSUPPORTED",
+        "与项目负责人合作设计测试。|Assisted the project lead with test design.|SUPPORTED",
+        "未使用 Vue，但使用 Java 完成开发。|Used Java for development.|SUPPORTED",
+        "未使用 Vue，但使用 Java 完成开发。|Used Vue for development.|UNSUPPORTED",
+        "未使用 Vue。|Did not use Vue.|SUPPORTED",
+        "使用 Vue 完成开发。|Did not use Vue.|UNSUPPORTED",
+        "使用 Vue，未使用 Java。|Did not use Vue.|UNSUPPORTED",
+        "使用 Vue，未使用 Java。|Did not use Java.|SUPPORTED",
+        "使用 Vue。未部署 Vue。|Did not use Vue.|UNSUPPORTED",
+        "使用 Vue。未部署 Vue。|Did not deploy Vue.|SUPPORTED",
+        "负责测试。未参与上线。|Did not test the application.|UNSUPPORTED",
+        "负责测试。未参与上线。|Did not deploy the application.|SUPPORTED",
+        "负责测试。未参与上线。|Deployed the application.|UNSUPPORTED",
+        "主导团队开发。未参与测试。|Did not lead the team.|UNSUPPORTED",
+        "未主导团队开发。参与测试。|Did not lead the team.|SUPPORTED",
+        "未参与上线。|Deployed the application.|UNSUPPORTED",
+        "主导团队开发。|Led the development team.|SUPPORTED"
+    })
+    void finalSaveChecksEnglishClaimsAgainstOriginalFactsEvenWhenTheReviewerApproves(
+            String source, String claim, String expected) {
+        replies(audit("SUPPORTED", source));
+        var facts = new ProfileSnapshot("p", "1", List.of(new ProfileSnapshot.Fact("f1", "PROJECT", source, true)));
+        var section = new ResumeSnapshot.Section("s1", "项目", claim, List.of("f1"));
+        var api = new AiToolsService(chat, new FactCheckService(ai, mapper));
+        assertThat(api.validateFacts(facts, List.of(section)).getFirst().status()).isEqualTo(expected);
+    }
+
+    @Test void aSkillNameInAHeadingCannotReverseANegativeOrUnmasteredSource() {
+        var checker = new FactCheckService(ai, mapper);
+        for (String text : List.of("Vue\n\n\n\n未使用 Vue。", "Vue\n\n\n\n已读文档。\nmastery=NOT_MASTERED")) {
+            var facts = new ProfileSnapshot("p", "1", List.of(new ProfileSnapshot.Fact("f1", "SKILL", text, true)));
+            replies(audit("SUPPORTED", "Vue"));
+            var candidate = new ResumeSnapshot.Section("s1", "技能", "Used Vue in production.", List.of("f1"));
+            assertThat(checker.check(facts, List.of(candidate)).getFirst().status()).isEqualTo("UNSUPPORTED");
+        }
+    }
+
+    @Test void fluentEnglishStillRequiresAValidSourceQuoteAndSemanticApproval() {
+        var section = new ResumeSnapshot.Section("s1", "项目", "Developed frontend pages.", List.of("f1"));
+        var checker = new FactCheckService(ai, mapper);
+        replies(audit("SUPPORTED", "不存在的证据。"), audit("UNSUPPORTED", "负责前端页面开发。"));
+        assertThat(checker.check(facts(), List.of(section)).getFirst().status()).isEqualTo("UNSUPPORTED");
+        assertThat(checker.check(facts(), List.of(section)).getFirst().status()).isEqualTo("UNSUPPORTED");
     }
     @Test void semanticConflictAndForgedQuoteAreBlocked() {
         replies("{\"reply\":\"需核对单位。\"}", edit("担任某科技公司项目经理。"), audit("UNSUPPORTED", "担任项目经理"));
@@ -97,7 +157,7 @@ class CopilotWorkflowTest {
     }
     @Test void moduleContextUsesTrustedAccountAndRejectsStaleRevision() {
         when(accounts.currentUser()).thenReturn(new CurrentUser("u1", "a", "USER"));
-        when(resumes.getSnapshot("r1", "v1")).thenReturn(base()); when(profiles.getConfirmedSnapshot("u1")).thenReturn(facts());
+        when(resumes.getCurrentSnapshot("r1")).thenReturn(base()); when(profiles.getConfirmedSnapshot("u1")).thenReturn(facts());
         replies("{\"reply\":\"可以润色。\"}");
         var s = chat.start("session", new Start("r1", "v1", null, null, false, true));
         assertThat(chat.list("session")).singleElement().satisfies(summary -> {
@@ -105,7 +165,7 @@ class CopilotWorkflowTest {
         });
         assertThat(chat.list("another-owner")).isEmpty();
         chat.message("session", s.id(), new Message("m1", "润色"));
-        when(resumes.getSnapshot("r1", "v1")).thenReturn(new ResumeSnapshot("r1", "v1", "rev2", "zh-CN", "", "", "p1", base().sections()));
+        when(resumes.getCurrentSnapshot("r1")).thenReturn(new ResumeSnapshot("r1", "v1", "rev2", "zh-CN", "", "", "p1", base().sections()));
         assertThatThrownBy(() -> chat.finish("session", s.id())).isInstanceOfSatisfying(CopilotException.class, e -> assertThat(e.code()).isEqualTo("STALE_CONTEXT"));
         verify(ai, times(1)).complete(anyList());
     }

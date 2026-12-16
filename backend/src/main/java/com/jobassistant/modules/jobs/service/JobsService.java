@@ -7,6 +7,7 @@ import com.jobassistant.modules.jobs.api.JobTargetDetails;
 import com.jobassistant.modules.jobs.domain.*;
 import com.jobassistant.modules.jobs.domain.JobModels.*;
 import com.jobassistant.modules.profile.api.ProfileApi;
+import com.jobassistant.shared.error.ModuleApiException;
 import com.jobassistant.shared.error.ModuleNotReadyException;
 import java.util.*;
 
@@ -60,6 +61,22 @@ public class JobsService implements JobsApi {
         catch (JobsException e) { if (e.status() == 409) return snapshot(id); throw e; }
     }
     public Resource<Snapshot> snapshot(String id) { var entry = records.entry(Kind.SNAPSHOT, id); access.own(entry); return records.resource(entry, Snapshot.class); }
+    public List<Resource<Snapshot>> listSnapshots() {
+        String owner = access.owner();
+        return records.store().list(Kind.SNAPSHOT).stream()
+                .filter(entry -> owner.equals(entry.owner()))
+                .map(entry -> records.resource(entry, Snapshot.class))
+                .sorted(Comparator.<Resource<Snapshot>, java.time.Instant>comparing(Resource::updatedAt).reversed().thenComparing(Resource::id))
+                .limit(50).toList();
+    }
+    public List<Resource<JdDraft>> listJdAnalyses() {
+        String owner = access.owner();
+        return records.store().list(Kind.JD).stream()
+                .filter(entry -> owner.equals(entry.owner()))
+                .map(entry -> records.resource(entry, JdDraft.class))
+                .sorted(Comparator.<Resource<JdDraft>, java.time.Instant>comparing(Resource::updatedAt).reversed().thenComparing(Resource::id))
+                .limit(50).toList();
+    }
     public Resource<Assessment> match(String id, String expectedRevision) {
         String owner = access.owner(); var snapshot = snapshot(id);
         var profile = profiles.getConfirmedSnapshot(owner);
@@ -97,9 +114,11 @@ public class JobsService implements JobsApi {
             var profile = profiles.getConfirmedSnapshot(access.owner());
             if (profile == null || profile.facts() == null || profile.revision() == null || profile.revision().isBlank())
                 return new ProfileReadiness("UNAVAILABLE");
-            return new ProfileReadiness(profile.facts().stream().anyMatch(f -> f != null && f.confirmed()) ? "READY" : "EMPTY");
+            return new ProfileReadiness(RecommendationEvidence.hasUsableFacts(profile) ? "READY" : "EMPTY");
         } catch (ModuleNotReadyException e) {
             return new ProfileReadiness("NOT_READY");
+        } catch (ModuleApiException e) {
+            return new ProfileReadiness("PROFILE_NOT_FOUND".equals(e.errorCode()) ? "EMPTY" : "UNAVAILABLE");
         } catch (RuntimeException e) {
             return new ProfileReadiness("UNAVAILABLE");
         }

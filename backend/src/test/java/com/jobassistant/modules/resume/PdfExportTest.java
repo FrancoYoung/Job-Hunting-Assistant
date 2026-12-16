@@ -69,4 +69,19 @@ class PdfExportTest {
         var v = new Version("v", "测试", Instant.EPOCH, s, new Contact("测试", "", "", ""), new Design("unknown", 1, "#24594b", 11, 1.6, 18), null);
         assertThatThrownBy(() -> new PdfExportService("").render(v)).isInstanceOf(ResumeException.class);
     }
+    @Test void exportsCleanlyWithEmojiSpecialPunctuationAndGroupedSections() throws Exception {
+        String font = System.getProperty("resume.qa.font", "C:/Windows/Fonts/simhei.ttf");
+        Assumptions.assumeTrue(Files.isRegularFile(Path.of(font)));
+        var sections = List.of(
+            new ResumeSnapshot.Section("s1", "项目一", "• 负责 Spring Boot 接口开发 ✓\n🚀 性能优化 40%", List.of("f1"), "PROJECT", "示例团队", "2025-01", "2025-06"),
+            new ResumeSnapshot.Section("s2", "项目二", "Implemented RESTful microservices architecture with high availability.", List.of("f2"), "PROJECT", "实验室", "2025-07", "2026-01")
+        );
+        var snapshot = new ResumeSnapshot("r", "v", "rev", "zh-CN", "", "", "1", sections);
+        var version = new Version("v", "分组导出", Instant.EPOCH, snapshot, new Contact("测试同学", "13800138000", "test@university.edu.cn", "杭州"), new Design("minimal", 1, "#1c51c9", 11, 1.5, 16), null);
+        byte[] bytes = new PdfExportService(font).render(version);
+        try (var document = Loader.loadPDF(bytes)) {
+            String text = new PDFTextStripper().getText(document);
+            assertThat(text).contains("项目经历", "项目一", "项目二", "Spring Boot", "microservices");
+        }
+    }
 }

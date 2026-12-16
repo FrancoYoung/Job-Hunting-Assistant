@@ -4,7 +4,7 @@ import ProfileLayout from '../components/ProfileLayout.vue'
 import DraftActions from '../components/DraftActions.vue'
 import { useProfileDraft } from '../composables/useProfileDraft'
 const { state, touch } = useProfileDraft()
-function edit() { state.document.preferences.confirmed = false; touch() }
+function edit() { touch() }
 function split(value: string) { return [...new Set(value.split(/[，,、\n]/).map(v => v.trim()).filter(Boolean))] }
 const directions = ref(state.document.preferences.directions.join('，'))
 const cities = ref(state.document.preferences.cities.join('，'))

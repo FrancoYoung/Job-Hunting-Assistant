@@ -18,12 +18,16 @@ describe('C 业务接口契约', () => {
   it('推荐保留全部当前筛选条件', async () => {
     const fetch = vi.fn().mockImplementation(async () => response([])); vi.stubGlobal('fetch', fetch)
     const filters = { keyword: 'Java & 数据', categoryId: 'backend', city: '上海', directionId: 'java', education: '本科' }
-    await api.recommend('profiles', 'v2', filters)
+    await api.recommend('profiles', filters, { expectedProfileRevision: 'v2' })
     expect(fetch.mock.calls[0][0]).toBe('/api/jobs/recommendations')
     expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ expectedProfileRevision: 'v2', ...filters })
-    await api.recommend('recruitments', 'v2', filters)
+    await api.recommend('recruitments', filters, { expectedProfileRevision: 'v2' })
     expect(fetch.mock.calls[1][0]).toBe('/api/jobs/recruitment-recommendations')
     expect(JSON.parse(fetch.mock.calls[1][1].body)).toEqual({ expectedProfileRevision: 'v2', ...filters })
+    await api.recommend('recruitments', filters, { includeAlternatives: true })
+    expect(fetch.mock.calls[2][0]).toBe('/api/jobs/recruitment-recommendations')
+    expect(JSON.parse(fetch.mock.calls[2][1].body)).toEqual({ includeAlternatives: true, ...filters })
+    expect(fetch).toHaveBeenCalledTimes(3)
   })
   it('JD 匹配先核对档案，再选定目标并计算', async () => {
     const fetch = vi.fn()

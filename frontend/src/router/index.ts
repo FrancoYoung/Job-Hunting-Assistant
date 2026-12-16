@@ -14,4 +14,9 @@ export const router = createRouter({
   routes: [{ path: '/', name: 'HomePage', component: HomePage, meta: { owner: 'A', title: '首页' } }, ...accountRoutes, ...profileRoutes, ...jobsRoutes, ...resumeRoutes, ...aitoolsRoutes, { path: '/:pathMatch(.*)*', component: () => import('@/shared/components/NotFound.vue') }],
 })
 const disposeAccountGuards = installAccountRouteGuards(router, useAccountSession())
+router.afterEach(to => {
+  if (typeof document === 'undefined') return
+  const title = typeof to.meta.title === 'string' ? to.meta.title.trim() : ''
+  document.title = title ? `${title} · 见机 JobHunting` : '见机 JobHunting'
+})
 import.meta.hot?.dispose(disposeAccountGuards)

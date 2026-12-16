@@ -1,25 +1,28 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { useAccountSession } from '@/modules/account'
 import * as api from '../api/business'
 import type { MatchView } from '../model/matching'
 import MatchResultPanel from './MatchResultPanel.vue'
 import JobsAvailabilityNotice from './JobsAvailabilityNotice.vue'
 import TargetSavedNotice from './TargetSavedNotice.vue'
+import RecommendationEvidence from './RecommendationEvidence.vue'
 import { useJobsAvailability } from '../model/useJobsAvailability'
 import { deadlineDate } from '../model/recruitmentCatalog'
 const props = defineProps<{ kind: api.Kind }>()
 const router = useRouter()
+const account = useAccountSession()
 const items = ref<api.Resource<api.Posting>[]>([]), categories = ref<api.Resource<api.Category>[]>([]), directions = ref<api.Resource<api.Posting>[]>([])
 const selected = ref<api.Resource<api.Posting> | null>(null)
 const query = ref(''), city = ref(''), categoryId = ref(''), directionId = ref(''), page = ref(1), total = ref(0)
 const loading = ref(false), busy = ref(false), error = ref(''), snapshotId = ref(''), metadataError = ref('')
-const { capabilities, checking, availabilityError, signedIn, matchingMessage, canMatch, refreshAvailability } = useJobsAvailability()
+const { capabilities, checking, signedIn, matchingMessage, canMatch, recommendationMessage, canRecommend, refreshAvailability } = useJobsAvailability()
 const hasFilters = computed(() => Boolean(query.value || city.value || categoryId.value || directionId.value || page.value > 1))
 const view = ref<MatchView>({ state: 'idle' }), ranked = ref<api.Recommendation[] | null>(null)
 let sequence = 0
 async function load() {
-  const current = ++sequence; loading.value = true; error.value = ''; selected.value = null; ranked.value = null; snapshotId.value = ''; view.value = { state: 'idle' }
+  const current = ++sequence; loading.value = true; busy.value = false; error.value = ''; selected.value = null; ranked.value = null; snapshotId.value = ''; view.value = { state: 'idle' }
   try { const data = await api.listPostings(props.kind, { keyword: query.value, city: city.value, categoryId: categoryId.value, directionId: directionId.value, page: String(page.value), size: '20' }); if (current === sequence) { items.value = data.items; total.value = data.total } }
   catch (e) { if (current === sequence) { error.value = api.messageOf(e); items.value = []; total.value = 0 } }
   finally { if (current === sequence) loading.value = false }
@@ -27,30 +30,47 @@ async function load() {
 function choose(item: api.Resource<api.Posting>) { selected.value = item; snapshotId.value = ''; view.value = { state: 'idle' } }
 async function select() {
   if (!selected.value || !signedIn.value || busy.value) return
+  const current = sequence
   busy.value = true; error.value = ''
-  try { snapshotId.value = (await api.selectTarget(props.kind === 'profiles' ? 'CATALOG' : 'RECRUITMENT', selected.value.id, selected.value.revision)).id }
-  catch (e) { error.value = api.messageOf(e) } finally { busy.value = false }
+  try {
+    const snapshot = await api.selectTarget(props.kind === 'profiles' ? 'CATALOG' : 'RECRUITMENT', selected.value.id, selected.value.revision)
+    if (current === sequence) snapshotId.value = snapshot.id
+  } catch (e) { if (current === sequence) error.value = api.messageOf(e) }
+  finally { if (current === sequence) busy.value = false }
 }
 async function match() {
   if (!selected.value || !canMatch.value || busy.value) return
+  const current = sequence
   busy.value = true; view.value = { state: 'loading' }; error.value = ''
   try {
     const { snapshot, assessment: result } = await api.analyzeTarget(props.kind === 'profiles' ? 'CATALOG' : 'RECRUITMENT', selected.value.id, selected.value.revision)
+    if (current !== sequence) return
     snapshotId.value = snapshot.id
     view.value = { state: 'ready', result: result.value.result, stale: false }
-  } catch (e) { view.value = { state: 'error', message: api.messageOf(e) } } finally { busy.value = false }
+  } catch (e) { if (current === sequence) view.value = { state: 'error', message: api.messageOf(e) } }
+  finally { if (current === sequence) busy.value = false }
 }
 async function latest() {
   if (!selected.value || !signedIn.value || busy.value) return
+  const current = sequence
   busy.value = true; view.value = { state: 'loading' }
-  try { const data = await api.latestMatch(props.kind === 'profiles' ? 'CATALOG' : 'RECRUITMENT', selected.value.id); view.value = { state: 'ready', result: data.assessment.value.result, stale: data.stale } }
-  catch (e) { view.value = { state: 'error', message: api.messageOf(e) } } finally { busy.value = false }
+  try {
+    const data = await api.latestMatch(props.kind === 'profiles' ? 'CATALOG' : 'RECRUITMENT', selected.value.id)
+    if (current === sequence) view.value = { state: 'ready', result: data.assessment.value.result, stale: data.stale }
+  } catch (e) { if (current === sequence) view.value = { state: 'error', message: api.messageOf(e) } }
+  finally { if (current === sequence) busy.value = false }
 }
 async function recommend() {
-  if (!canMatch.value || busy.value || loading.value) return
+  if (!canRecommend.value || busy.value || loading.value) return
+  const current = ++sequence
   busy.value = true; error.value = ''; ranked.value = null; selected.value = null; snapshotId.value = ''; view.value = { state: 'idle' }
-  try { const revision = await api.profileRevision(); ranked.value = await api.recommend(props.kind, revision.revision, { keyword: query.value, categoryId: categoryId.value, city: city.value, directionId: directionId.value }) }
-  catch (e) { error.value = api.messageOf(e) } finally { busy.value = false }
+  try {
+    const result = await api.recommend(props.kind, {
+      keyword: query.value, categoryId: categoryId.value, city: city.value, directionId: directionId.value,
+    }, { includeAlternatives: true })
+    if (current === sequence) ranked.value = result
+  } catch (e) { if (current === sequence) error.value = api.messageOf(e) }
+  finally { if (current === sequence) busy.value = false }
 }
 onMounted(async () => {
   void load()
@@ -60,26 +80,30 @@ onMounted(async () => {
   if (results.some(result => result.status === 'rejected')) metadataError.value = '分类或岗位方向加载失败，请刷新页面后重试。'
 })
 function resetFilters() { query.value = ''; city.value = ''; categoryId.value = ''; directionId.value = ''; page.value = 1; void load() }
-watch(() => props.kind, () => { page.value = 1; void load() })
+watch([() => props.kind, account.epoch], () => { page.value = 1; void load() })
+onBeforeUnmount(() => { sequence++ })
 </script>
 <template>
   <section>
     <ol class="flow"><li>筛选并选择{{ kind === 'profiles' ? '岗位方向' : '公司职位' }}</li><li>查看核心要求与加分项</li><li>匹配已确认经历，或直接保存岗位目标</li></ol>
-    <JobsAvailabilityNotice :signed-in="signedIn" :checking="checking" :message="matchingMessage" :error="availabilityError" :storage="capabilities?.storage" @refresh="refreshAvailability" />
+    <JobsAvailabilityNotice :signed-in="signedIn" :checking="checking" :message="recommendationMessage || '优先展示有经历依据的岗位，其次展示符合求职偏好或可探索的岗位。'" error="" :storage="capabilities?.storage" @refresh="refreshAvailability" />
     <p v-if="kind === 'recruitments'">职位来自企业官方公开信息或管理员发布；已导入内容为整理摘要，请到原始来源核对完整要求和投递状态。</p>
     <p v-if="kind === 'profiles'">有来源的方向画像由公开校招要求整理，仅用于了解能力方向，不代表某家公司的完整招聘标准。</p>
     <p v-if="metadataError" role="alert">{{ metadataError }}</p>
     <form @submit.prevent="page = 1; load()"><fieldset class="filters" :disabled="busy || loading"><legend class="sr-label">筛选岗位</legend><label>关键词<input v-model="query" maxlength="100" placeholder="岗位或公司"></label>
       <label v-if="kind === 'profiles'">分类<select v-model="categoryId"><option value="">全部分类</option><option v-for="c in categories" :key="c.id" :value="c.id">{{ c.value.name }}</option></select></label>
       <template v-else><label>岗位方向<select v-model="directionId"><option value="">全部方向</option><option v-for="d in directions" :key="d.id" :value="d.id">{{ d.value.title }}</option></select></label><label>城市<input v-model="city" placeholder="留空为不限"></label></template>
-      <button type="submit">筛选</button><button :disabled="!canMatch" :title="matchingMessage" type="button" @click="recommend">根据我的经历推荐</button>
+      <button type="submit">筛选</button><button :disabled="!canRecommend" type="button" @click="recommend">根据我的经历推荐</button>
       <button v-if="hasFilters" type="button" @click="resetFilters">清除筛选</button></fieldset>
     </form>
     <p v-if="error" role="alert">{{ error }}</p><p v-if="loading" role="status">正在加载岗位…</p>
     <div v-else class="layout"><section aria-label="岗位列表">
-      <template v-if="ranked !== null"><p>依据已确认经历排序；学历、年级未知时保持待核对。当前最多分析前100个候选职位。</p>
-        <article v-for="r in ranked" :key="r.posting.id" class="job-card"><button :disabled="busy" @click="choose(r.posting)">{{ r.posting.value.title }}</button><p>能力匹配：{{ r.match.score ?? '不可计算' }}</p><p v-for="c in r.conditions" :key="c.field">{{ c.field }}：{{ c.expected || '未说明' }} · {{ c.status === 'UNKNOWN' ? '待核对' : c.status === 'UNRESTRICTED' ? '不限' : c.status === 'MATCHED' ? '符合所选偏好' : '不符合' }}</p></article>
-        <p v-if="!ranked.length">没有符合当前筛选条件的岗位。</p>
+      <template v-if="ranked !== null">
+        <article v-for="r in ranked" :key="r.posting.id" class="job-card"><button :disabled="busy" @click="choose(r.posting)">{{ r.posting.value.title }}</button><p v-if="r.match">能力匹配：{{ r.match.score ?? '不可计算' }}</p><RecommendationEvidence :recommendation="r" /></article>
+        <div v-if="!ranked.length" role="status">
+          <p>{{ hasFilters ? '当前筛选下没有可推荐的岗位，请放宽筛选条件。' : '暂时没有可推荐的岗位。' }}</p>
+          <button v-if="hasFilters" type="button" @click="resetFilters">清除筛选</button>
+        </div>
       </template>
       <template v-else><article v-for="item in items" :key="item.id" class="job-card"><button :disabled="busy" @click="choose(item)">{{ item.value.title }}</button><p>{{ item.value.company }}</p><p>{{ item.value.conditions?.city || '城市未说明' }}</p><p v-if="item.value.sourceEvidence" class="source-note">{{ item.value.sourceEvidence.employmentType }} · 核验于 {{ new Date(item.value.sourceEvidence.retrievedAt).toLocaleDateString() }}</p></article>
         <div v-if="!items.length && !error" role="status"><p>{{ hasFilters ? '没有符合当前筛选条件的岗位，请清除或调整筛选。' : kind === 'profiles' ? '还没有已发布的岗位方向。管理员需要先添加方向草稿，核对要求后发布。' : '还没有已发布的有效招聘职位。管理员可先手工录入并发布。' }}</p><p v-if="!hasFilters">有具体招聘描述时，也可以从“粘贴 JD 分析”开始。</p></div>

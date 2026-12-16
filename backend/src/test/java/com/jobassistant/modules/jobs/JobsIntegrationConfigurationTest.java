@@ -27,4 +27,11 @@ class JobsIntegrationConfigurationTest {
                 .isInstanceOf(JobsException.class).hasMessageNotContaining("private-test-value");
         assertThatThrownBy(() -> new JsonRecruitmentSource(env, mapper).fetch()).isInstanceOf(JobsException.class);
     }
+    @Test void fallsBackToDeepSeekKeyWhenJobsSpecificVarsAreAbsent() {
+        var env = new MockEnvironment().withProperty("DEEPSEEK_API_KEY", "test-deepseek-key")
+                .withProperty("DEEPSEEK_MODEL", "deepseek-chat");
+        var ai = new JobsAiClient(env, JsonMapper.builder().build());
+        assertThat(ai.configured()).isTrue();
+        assertThat(ai.version()).isEqualTo("jobs-extraction-v1/deepseek-chat");
+    }
 }

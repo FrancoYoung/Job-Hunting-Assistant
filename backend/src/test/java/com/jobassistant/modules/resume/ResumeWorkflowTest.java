@@ -62,6 +62,16 @@ class ResumeWorkflowTest {
         var candidate = new ResumeSnapshot(s.resumeId(), s.versionId(), s.revision(), s.language(), s.targetId(), s.targetRevision(), s.profileRevision(), List.of(updated, added));
         var p = new ChangeProposal("task", s.versionId(), s.revision(), candidate, List.of("补入经历"), List.of()); when(ai.getProposal("task")).thenReturn(p); return p;
     }
+    @Test void currentSnapshotTracksThePointerAndDoesNotReplaceArchivedSnapshots() {
+        var initial = resumes.create(input("current"));
+        var archived = resumes.getSnapshot(initial.id(), initial.currentVersionId());
+        var restored = resumes.restore(initial.id(), new Restore(initial.revision(), initial.currentVersionId(), "new-current"));
+        assertThat(resumes.getCurrentSnapshot(initial.id())).isEqualTo(snapshot(restored));
+        assertThat(resumes.getCurrentSnapshot(initial.id()).versionId()).isNotEqualTo(archived.versionId());
+        assertThat(resumes.getSnapshot(initial.id(), archived.versionId())).isEqualTo(archived);
+        when(access.owner()).thenReturn("other-account");
+        assertThatThrownBy(() -> resumes.getCurrentSnapshot(initial.id())).isInstanceOf(ResumeException.class);
+    }
     @Test void createIsIdempotentAndDoesNotInventOrShareFacts() {
         var v = resumes.create(input("request")); assertThat(resumes.create(input("request"))).isEqualTo(v);
         assertThat(snapshot(v).sections().getFirst().content()).isEqualTo(fact("f1", "课程开发").originalText());
@@ -122,11 +132,120 @@ class ResumeWorkflowTest {
         when(access.owner()).thenReturn("bob");
         assertThatThrownBy(() -> restarted.getProposalAdoption(v.id(), "task")).isInstanceOf(ResumeException.class);
     }
+    @Test void selectedUnicodeIdIsReadFromTheReceiptAfterEditsAndRestore() {
+        var initial = resumes.create(input("partial-history"));
+        var prepared = proposal(initial);
+        var candidate = prepared.candidate();
+        var added = candidate.sections().getLast();
+        String id = "项目:🚀:记录";
+        var unicode = new ResumeSnapshot.Section(id, added.title(), added.content(), added.factIds(), added.kind(),
+            added.organization(), added.startDate(), added.endDate());
+        var sections = List.of(candidate.sections().getFirst(), unicode);
+        var updated = new ResumeSnapshot(candidate.resumeId(), candidate.versionId(), candidate.revision(), candidate.language(),
+            candidate.targetId(), candidate.targetRevision(), candidate.profileRevision(), sections);
+        when(ai.getProposal("task")).thenReturn(new ChangeProposal("task", prepared.baseVersionId(), prepared.baseRevision(),
+            updated, prepared.changes(), prepared.conflicts()));
+        var accepted = versions.confirm(initial.id(), new Confirm(initial.revision(), "task", List.of(id)));
+        assertThat(snapshot(accepted).sections().getFirst()).isEqualTo(snapshot(initial).sections().getFirst());
+        var saved = snapshot(accepted);
+        var withoutAdded = new ResumeSnapshot(saved.resumeId(), saved.versionId(), saved.revision(), saved.language(),
+            saved.targetId(), saved.targetRevision(), saved.profileRevision(), snapshot(initial).sections());
+        var edited = resumes.save(initial.id(), save(accepted, withoutAdded));
+        resumes.restore(initial.id(), new Restore(edited.revision(), initial.currentVersionId(), "after-partial"));
+        var receipt = resumes.getProposalAdoption(initial.id(), "task");
+        assertThat(receipt.selectedSectionIds()).containsExactly(id);
+        assertThat(receipt.versionId()).isEqualTo(accepted.currentVersionId());
+        assertThat(receipt.versionNumber()).isEqualTo(2);
+        assertThat(receipt.currentVersion()).isFalse();
+    }
+
+    @Test void unknownFingerprintsKeepTheVersionButNeverInferSelectedSections() {
+        var initial = resumes.create(input("old-format")); proposal(initial);
+        assertThat(resumes.getProposalAdoption(initial.id(), "task").selectedSectionIds()).isNull();
+        var accepted = versions.confirm(initial.id(), new Confirm(initial.revision(), "task", List.of("added")));
+        for (String bad : java.util.Arrays.asList(null, "", "added,other", "1:a?", "1:🚀", "01:a", "1:b1:a", "1:a1:a", "1: ")) {
+            replaceReceipt(initial.id(), bad, accepted.currentVersionId());
+            var receipt = resumes.getProposalAdoption(initial.id(), "task");
+            assertThat(receipt.status()).isEqualTo("ADOPTED");
+            assertThat(receipt.versionId()).isEqualTo(accepted.currentVersionId());
+            assertThat(receipt.selectedSectionIds()).as("fingerprint %s", bad).isNull();
+        }
+        for (String wrongVersion : List.of("missing-version", initial.currentVersionId())) {
+            replaceReceipt(initial.id(), "5:added", wrongVersion);
+            assertThatThrownBy(() -> resumes.getProposalAdoption(initial.id(), "task")).isInstanceOf(ResumeException.class);
+            assertThatThrownBy(() -> versions.confirmAutomatic(initial.id(), "task")).isInstanceOf(ResumeException.class);
+        }
+        verify(ai, times(1)).validateFacts(any(), anyList());
+        assertThat(resumes.get(initial.id()).versions()).hasSize(2);
+    }
+
+    private void replaceReceipt(String resumeId, String fingerprint, String recordedVersion) {
+        var entry = resumes.owned(resumeId);
+        var doc = resumes.decode(entry);
+        var receipts = doc.receipts().stream().map(r -> "proposal:task".equals(r.key())
+            ? new ResumeService.Receipt(r.key(), fingerprint, recordedVersion) : r).toList();
+        var updated = new ResumeService.Document(doc.name(), doc.currentVersionId(), doc.versions(), receipts);
+        store.save(resumeId, entry.owner(), entry.revision(), new ObjectMapper().writeValueAsString(updated));
+    }
     @Test void unsupportedPartialResultNeverWritesAFormalVersion() {
         var v = resumes.create(input("request")); proposal(v);
         when(ai.validateFacts(any(), anyList())).thenReturn(List.of(new CopilotModels.Check("added", "UNSUPPORTED", List.of(), "证据不足", List.of())));
         assertThatThrownBy(() -> versions.confirm(v.id(), new Confirm(v.revision(), "task", List.of("added")))).isInstanceOfSatisfying(ResumeException.class, e -> assertThat(e.code).isEqualTo("RESUME_FACT_CHECK_FAILED"));
         assertThat(resumes.get(v.id())).isEqualTo(v);
+    }
+    @Test void concurrentManualAndAutomaticConfirmationShareOneAuditAndReceipt() throws Exception {
+        var v = resumes.create(input("parallel")); proposal(v);
+        var entered = new java.util.concurrent.CountDownLatch(1);
+        var release = new java.util.concurrent.CountDownLatch(1);
+        doAnswer(call -> {
+            entered.countDown();
+            if (!release.await(5, java.util.concurrent.TimeUnit.SECONDS)) throw new AssertionError("超时");
+            return List.of(new CopilotModels.Check("added", "SUPPORTED", List.of("f2"), "支持", List.of()));
+        }).when(ai).validateFacts(any(), anyList());
+        var input = new Confirm(v.revision(), "task", List.of("added"));
+        var first = java.util.concurrent.CompletableFuture.supplyAsync(() -> versions.confirm(v.id(), input));
+        try {
+            assertThat(entered.await(3, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+            assertThat(resumes.get(v.id()).revision()).isEqualTo(v.revision());
+            var secondTab = new ResumeVersionService(resumes, ai, profiles);
+            assertThatThrownBy(() -> secondTab.confirm(v.id(), input)).isInstanceOfSatisfying(ResumeException.class,
+                ex -> assertThat(ex.code).isEqualTo("RESUME_CONFIRMING"));
+            assertThatThrownBy(() -> secondTab.confirmAutomatic(v.id(), "task")).isInstanceOfSatisfying(ResumeException.class,
+                ex -> assertThat(ex.code).isEqualTo("RESUME_CONFIRMING"));
+            release.countDown();
+            var saved = first.get(3, java.util.concurrent.TimeUnit.SECONDS);
+            assertThat(saved.versions()).hasSize(2);
+            secondTab.confirmAutomatic(v.id(), "task");
+            assertThat(secondTab.confirm(v.id(), input)).isEqualTo(saved);
+            verify(ai, times(1)).validateFacts(any(), anyList());
+        } finally { release.countDown(); }
+    }
+    @Test void failedFactAuditReleasesReservationForDifferentManualSelection() {
+        var v = resumes.create(input("retry")); proposal(v);
+        when(ai.validateFacts(any(), anyList())).thenReturn(List.of(new CopilotModels.Check("added", "UNSUPPORTED", List.of(), "缺少依据", List.of())));
+        assertThatThrownBy(() -> versions.confirm(v.id(), new Confirm(v.revision(), "task", List.of("added"))))
+            .isInstanceOfSatisfying(ResumeException.class, ex -> assertThat(ex.status).isEqualTo(422));
+        var originalId = snapshot(v).sections().getFirst().sectionId();
+        when(ai.validateFacts(any(), anyList())).thenReturn(List.of(new CopilotModels.Check(originalId, "SUPPORTED", List.of("f1"), "支持", List.of())));
+        var saved = versions.confirm(v.id(), new Confirm(v.revision(), "task", List.of(originalId)));
+        assertThat(saved.versions()).hasSize(2);
+        assertThat(snapshot(saved).sections()).extracting(ResumeSnapshot.Section::sectionId).containsExactly(originalId);
+        verify(ai, times(2)).validateFacts(any(), anyList());
+    }
+    @Test void automaticConfirmationRequiresAuthorizedProposalAndUsesEveryActualDifference() {
+        var v = resumes.create(input("auto"));
+        var prepared = proposal(v);
+        when(ai.getAutonomousProposal("task")).thenThrow(new com.jobassistant.shared.error.ModuleApiException(403, "AUTOMATION_NOT_AUTHORIZED", "没有自动授权"));
+        assertThatThrownBy(() -> versions.confirmAutomatic(v.id(), "task")).isInstanceOf(com.jobassistant.shared.error.ModuleApiException.class);
+        verify(ai, never()).validateFacts(any(), anyList());
+        doReturn(prepared).when(ai).getAutonomousProposal("task");
+        versions.confirmAutomatic(v.id(), "task");
+        assertThat(snapshot(resumes.get(v.id())).sections()).isEqualTo(prepared.candidate().sections());
+        assertThat(resumes.getProposalAdoption(v.id(), "task").selectedSectionIds()).containsExactlyElementsOf(
+            prepared.candidate().sections().stream().map(ResumeSnapshot.Section::sectionId).sorted().toList());
+        versions.confirmAutomatic(v.id(), "task");
+        assertThat(resumes.get(v.id()).versions()).hasSize(2);
+        verify(ai, times(1)).validateFacts(any(), anyList());
     }
     @Test void editDuringSlowValidationCannotBeOverwritten() {
         var v = resumes.create(input("request")); proposal(v); var before = snapshot(v);
@@ -137,12 +256,51 @@ class ResumeWorkflowTest {
         assertThatThrownBy(() -> versions.confirm(v.id(), new Confirm(v.revision(), "task", List.of("added")))).isInstanceOf(ResumeException.class);
         var after = resumes.get(v.id()); assertThat(after.versions()).hasSize(1); assertThat(snapshot(after).revision()).isNotEqualTo(before.revision());
     }
-    @Test void changedFactsOrTargetBlockPublication() {
+    @Test void changedFactsBlockPublication() {
         var v = resumes.create(input("request")); proposal(v);
         when(profiles.getConfirmedSnapshot("alice")).thenReturn(new ProfileSnapshot("p", "2", List.of()));
         assertThatThrownBy(() -> versions.confirm(v.id(), new Confirm(v.revision(), "task", List.of("added")))).isInstanceOf(ResumeException.class);
         assertThat(resumes.get(v.id()).versions()).hasSize(1);
     }
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(booleans = { false, true })
+    void changedTargetSkipsFactAuditForManualAndAutomaticConfirmation(boolean automatic) {
+        var view = resumes.create(input("target-before-audit"));
+        var prepared = proposal(view);
+        when(ai.getAutonomousProposal("task")).thenReturn(prepared);
+        when(jobs.getTarget("target")).thenReturn(new JobTarget("target", "2", "前端开发", "RECRUITMENT", List.of(), List.of()));
+
+        assertThatThrownBy(() -> confirmSelected(view, automatic)).isInstanceOfSatisfying(ResumeException.class,
+            error -> assertThat(error.code).isEqualTo("RESUME_STALE"));
+        verify(ai, never()).validateFacts(any(), anyList());
+        assertThat(resumes.get(view.id())).isEqualTo(view);
+        assertThat(resumes.getProposalAdoption(view.id(), "task").status()).isEqualTo("NOT_ADOPTED");
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(booleans = { false, true })
+    void targetChangedDuringFactAuditCannotBePublished(boolean automatic) {
+        var view = resumes.create(input("target-during-audit"));
+        var prepared = proposal(view);
+        when(ai.getAutonomousProposal("task")).thenReturn(prepared);
+        doAnswer(call -> {
+            when(jobs.getTarget("target")).thenReturn(new JobTarget("target", "2", "前端开发", "RECRUITMENT", List.of(), List.of()));
+            return ((List<ResumeSnapshot.Section>) call.getArgument(1)).stream().map(s ->
+                new CopilotModels.Check(s.sectionId(), "SUPPORTED", s.factIds(), "事实支持", List.of())).toList();
+        }).when(ai).validateFacts(any(), anyList());
+
+        assertThatThrownBy(() -> confirmSelected(view, automatic)).isInstanceOfSatisfying(ResumeException.class,
+            error -> assertThat(error.code).isEqualTo("RESUME_STALE"));
+        verify(ai, times(1)).validateFacts(any(), anyList());
+        assertThat(resumes.get(view.id())).isEqualTo(view);
+        assertThat(resumes.getProposalAdoption(view.id(), "task").status()).isEqualTo("NOT_ADOPTED");
+    }
+
+    private void confirmSelected(View view, boolean automatic) {
+        if (automatic) versions.confirmAutomatic(view.id(), "task");
+        else versions.confirm(view.id(), new Confirm(view.revision(), "task", List.of("added")));
+    }
+
     @Test void restoreRetainsOriginalAndDesignAndCopyIsIndependent() {
         var v = resumes.create(input("request")); var p = proposal(v);
         var accepted = versions.confirm(v.id(), new Confirm(v.revision(), "task", List.of("added")));
