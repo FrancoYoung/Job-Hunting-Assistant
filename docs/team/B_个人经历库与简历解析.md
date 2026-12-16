@@ -166,6 +166,7 @@ A 的完整岗位选择/生成接续仍缺 C `TargetContinuationParticipant`，D
 | `backend/src/main/resources/db/migration/profile/V202610281620002__profile_target_generations.sql` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/resources/db/migration/profile/V202612151400002__profile_forum.sql` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/resources/db/migration/profile/V202612151415002__profile_forum_reaction.sql` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/resources/db/migration/profile/V202612161200002__profile_comment_reaction.sql` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/test/java/com/jobassistant/modules/profile/ForumTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/test/java/com/jobassistant/modules/profile/JdbcProfileRepositoryTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/test/java/com/jobassistant/modules/profile/PdfBoxTextExtractorTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
@@ -212,6 +213,7 @@ A 的完整岗位选择/生成接续仍缺 C `TargetContinuationParticipant`，D
 | `frontend/src/modules/profile/components/ImportCandidateReview.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/profile/components/ProfileDocumentPreview.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/profile/components/ProfileLayout.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/profile/components/SavedComments.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/profile/components/ServerGuestDraft.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/profile/composables/useAccountProfileLoad.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/profile/composables/useAccountProfileLoad.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |

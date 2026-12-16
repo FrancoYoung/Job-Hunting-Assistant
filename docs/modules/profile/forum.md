@@ -14,9 +14,11 @@
 | --- | --- | --- |
 | GET | 根路径 | 按 category、q、page 查询，view 支持 latest、hot、unanswered、mine 和 saved。每页显示 10 条，第 11 条用于判断是否还有下一页 |
 | POST | 根路径 | 提交 category、title、body，返回帖子 ID。标题最多 100 字符，正文最多 4000 字符 |
-| GET | /{id} | 帖子及评论，评论时间倒序，每页 20 条 |
+| GET | /{id} | 帖子及评论，每页 10 组，按最近互动倒序，每组预览最新两条回复。传入 focus 评论 ID 查看独立讨论，每页 10 条回复 |
 | POST | /{id}/comments | 提交 body 和可选的同帖评论 ID replyTo，最多 1000 字符 |
 | PUT | /{id}/reactions/{kind}?enabled=true | kind 取 like 或 save，enabled=false 取消 |
+| GET | /saved-comments | 当前用户的评论收藏，按收藏时间倒序，返回 10 条和一条翻页提示 |
+| PUT | /{id}/comments/{commentId}/reactions/{kind}?enabled=true | 点赞 like 或收藏 save，传 false 取消 |
 | DELETE | /{id} | 删除帖子及评论 |
 | DELETE | /{id}/comments/{commentId} | 删除单条评论 |
 

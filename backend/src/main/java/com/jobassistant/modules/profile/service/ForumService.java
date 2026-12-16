@@ -6,6 +6,10 @@ import com.jobassistant.modules.account.api.orchestration.AccountWriteGuard;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.List;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.HashMap;
+import java.util.Collections;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.context.annotation.Profile;
@@ -23,8 +27,9 @@ public class ForumService {
     public record Post(String id, String category, String title, String body, String author,
                        long createdAt, long count, long likes, boolean liked, boolean saved, boolean canDelete) {}
     public record Comment(String id, String body, String author, long createdAt,
-                          boolean isReply, String replyAuthor, boolean canDelete) {}
-    public record ThreadView(Post post, List<Comment> comments) {}
+                          boolean isReply, String replyAuthor, boolean canDelete, long likes, boolean liked, boolean saved, String postId, String postTitle) {}
+    public record Discussion(Comment root, List<Comment> replies, int total) {}
+    public record ThreadView(Post post, List<Discussion> groups, boolean hasMore) {}
 
     private static final Set<String> CATEGORIES = Set.of("简历交流", "面试经验", "实习校招", "求职问答");
     private static final String POSTS = """
@@ -102,20 +107,89 @@ public class ForumService {
             """ + filter + ") topics" + order + " LIMIT 11 OFFSET ?", (row, i) -> post(row, user), args.toArray());
     }
 
+    private static final String COMMENTS = """
+        SELECT c.*, p.title, parent.author_name AS reply_author,
+            (SELECT COUNT(*) FROM profile_comment_reaction r WHERE r.comment_id=c.id AND r.kind='like') AS likes,
+            EXISTS(SELECT 1 FROM profile_comment_reaction r WHERE r.comment_id=c.id AND r.kind='like' AND r.user_id=?) AS liked,
+            EXISTS(SELECT 1 FROM profile_comment_reaction r WHERE r.comment_id=c.id AND r.kind='save' AND r.user_id=?) AS saved
+        FROM profile_forum_comment c JOIN profile_forum_post p ON p.id=c.post_id
+        LEFT JOIN profile_forum_comment parent ON parent.id=c.reply_to AND parent.post_id=c.post_id
+        """;
+
+    private Comment readComment(ResultSet row, CurrentUser user) throws SQLException {
+        return new Comment(row.getString("id"), row.getString("body"), row.getString("author_name"),
+            row.getLong("created_at"), row.getString("reply_to") != null, row.getString("reply_author"),
+            allowed(user, row.getString("author_id")), row.getLong("likes"), row.getBoolean("liked"),
+            row.getBoolean("saved"), row.getString("post_id"), row.getString("title"));
+    }
+
     @Transactional(readOnly = true)
-    public ThreadView thread(UUID id, int page) {
+    public List<Comment> savedComments(int page) {
+        if (page < 0) throw invalid();
+        var user = viewer();
+        return db.query(COMMENTS + """
+            JOIN profile_comment_reaction bookmark ON bookmark.comment_id=c.id
+            WHERE bookmark.user_id=? AND bookmark.kind='save'
+            ORDER BY bookmark.created_at DESC, c.id DESC LIMIT 11 OFFSET ?
+            """, (row, i) -> readComment(row, user), user.userId(), user.userId(), user.userId(), page * 10L);
+    }
+
+    public ThreadView thread(UUID id, int page) { return thread(id, page, null); }
+
+    // Resolve old and new reply chains before paging. Only fetch bodies for the visible groups.
+    @Transactional(readOnly = true)
+    public ThreadView thread(UUID id, int page, UUID focus) {
         var user = viewer();
         if (page < 0) throw invalid();
         var topic = db.query(POSTS + " WHERE p.id=?", (row, i) -> post(row, user), user.userId(), user.userId(), id.toString())
             .stream().findFirst().orElseThrow(ForumService::missing);
-        var comments = db.query("""
-            SELECT c.*, parent.author_name AS reply_author FROM profile_forum_comment c
-            LEFT JOIN profile_forum_comment parent ON parent.id=c.reply_to AND parent.post_id=c.post_id
-            WHERE c.post_id=? ORDER BY c.created_at DESC, c.id DESC LIMIT 20 OFFSET ?
-            """, (row, i) -> new Comment(row.getString("id"), row.getString("body"),
-            row.getString("author_name"), row.getLong("created_at"), row.getString("reply_to") != null,
-            row.getString("reply_author"), allowed(user, row.getString("author_id"))), id.toString(), page * 20L);
-        return new ThreadView(topic, comments);
+        var parents = new LinkedHashMap<String,String>();
+        db.query("SELECT id,reply_to FROM profile_forum_comment WHERE post_id=? ORDER BY created_at DESC,id DESC",
+            row -> { parents.put(row.getString(1), row.getString(2)); }, id.toString());
+        var roots = new HashMap<String,String>();
+        var groups = new LinkedHashMap<String,List<String>>();
+        for (String key : parents.keySet()) {
+            String root = key;
+            var path = new ArrayList<String>();
+            while (!roots.containsKey(root) && parents.containsKey(parents.get(root))) {
+                path.add(root);
+                if (path.size() > parents.size()) throw invalid();
+                root = parents.get(root);
+            }
+            root = roots.getOrDefault(root, root);
+            for (String part : path) roots.put(part, root);
+            roots.put(key, root);
+            var replies = groups.computeIfAbsent(root, ignored -> new ArrayList<>());
+            if (!root.equals(key)) replies.add(key);
+        }
+        String target = focus == null ? null : roots.get(focus.toString());
+        if (focus != null && target == null) throw missing();
+        // A bookmarked reply may otherwise be many pages deep.
+        if (target != null && !target.equals(focus.toString())) {
+            var replies = groups.get(target);
+            replies.remove(focus.toString());
+            replies.addFirst(focus.toString());
+        }
+        var keys = target == null ? groups.keySet().stream().skip(page * 10L).limit(10).toList() : List.of(target);
+        var visible = new LinkedHashMap<String,List<String>>();
+        var args = new ArrayList<Object>(List.of(user.userId(), user.userId()));
+        for (String key : keys) {
+            var replies = groups.get(key).stream().skip(target == null ? 0 : page * 10L).limit(target == null ? 2 : 10).toList();
+            visible.put(key, replies);
+            args.add(key);
+            args.addAll(replies);
+        }
+        var items = new HashMap<String,Comment>();
+        if (!keys.isEmpty()) {
+            String markers = String.join(",", Collections.nCopies(args.size() - 2, "?"));
+            db.query(COMMENTS + " WHERE c.id IN (" + markers + ")", row -> {
+                var comment = readComment(row, user);
+                items.put(comment.id(), comment);
+            }, args.toArray());
+        }
+        var result = keys.stream().map(key -> new Discussion(items.get(key),
+            visible.get(key).stream().map(items::get).toList(), groups.get(key).size())).toList();
+        return new ThreadView(topic, result, (page + 1L) * 10 < (target == null ? groups.size() : groups.get(target).size()));
     }
 
     public record Notice(String id, String postId, String title, String author, String excerpt,
@@ -191,7 +265,21 @@ public class ForumService {
         }
     }
 
+    public void reactComment(UUID postId, UUID commentId, String kind, boolean enabled) {
+        var user = writer();
+        if (!Set.of("like", "save").contains(kind)) throw invalid();
+        lockPost(postId);
+        lockComment(postId, commentId);
+        String where = " FROM profile_comment_reaction WHERE comment_id=? AND kind=? AND user_id=?";
+        Object[] args = {commentId.toString(), kind, user.userId()};
+        if (!enabled) db.update("DELETE" + where, args);
+        else if (db.queryForList("SELECT 1" + where + " FOR UPDATE", Integer.class, args).isEmpty())
+            db.update("INSERT INTO profile_comment_reaction(comment_id,kind,user_id,created_at) VALUES (?,?,?,?)",
+                commentId.toString(), kind, user.userId(), System.currentTimeMillis());
+    }
+
     void deleteByAuthor(String userId) {
+        db.update("DELETE FROM profile_comment_reaction WHERE user_id=?", userId);
         db.update("DELETE FROM profile_forum_reaction WHERE user_id=?", userId);
         db.update("DELETE FROM profile_forum_post WHERE author_id=?", userId);
         db.update("DELETE FROM profile_forum_comment WHERE author_id=?", userId);

@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import SavedComments from '../components/SavedComments.vue'
 import ForumInbox from '../components/ForumInbox.vue'
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAccountSession } from '@/modules/account'
 import { categories, forum, type Feed, type ForumComment, type Post, type Thread } from '../api/forum'
@@ -9,6 +10,7 @@ const route = useRoute()
 const router = useRouter()
 const { epoch, user } = useAccountSession()
 const topic = computed(() => typeof route.query.post === 'string' ? route.query.post : '')
+const focus = computed(() => typeof route.query.focus === 'string' ? route.query.focus : '')
 const posts = ref<Post[]>([])
 const thread = ref<Thread>()
 const search = ref('')
@@ -62,8 +64,14 @@ async function load() {
   try {
     if (topic.value) {
       if (!/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(topic.value)) throw new Error('帖子地址无效。')
-      const result = await forum.thread(topic.value, commentPage.value)
-      if (token === generation) thread.value = result
+      const result = await forum.thread(topic.value, commentPage.value, focus.value)
+      if (token === generation) {
+        thread.value = result
+        if (focus.value || commentPage.value) {
+          await nextTick()
+          if (token === generation) document.querySelector('.forum .discussion')?.scrollIntoView({block:'start'})
+        }
+      }
     } else {
       const result = await forum.list(category.value, query.value, listPage.value, feed.value)
       if (token === generation) posts.value = result
@@ -82,7 +90,7 @@ watch(epoch, () => {
   posts.value = []
   sending.value = false
 })
-watch([topic, epoch], () => {
+watch([topic, focus, epoch], () => {
   copied.value = false
   thread.value = undefined
   restoring = true
@@ -107,7 +115,7 @@ function switchFeed(value: Feed) {
   feed.value = value
   filter(category.value)
 }
-async function react(post: Post, kind: 'like' | 'save') {
+async function react(post: Post | ForumComment, kind: 'like' | 'save') {
   if (sending.value || loading.value) return
   const token = generation
   const account = epoch.value
@@ -115,7 +123,8 @@ async function react(post: Post, kind: 'like' | 'save') {
   sending.value = true
   error.value = ''
   try {
-    await forum.react(post.id, kind, enabled)
+    if ('postId' in post) await forum.reactComment(post, kind, enabled)
+    else await forum.react(post.id, kind, enabled)
     if (generation !== token) return
     if (kind === 'like') {
       post.liked = enabled
@@ -168,12 +177,14 @@ async function submit(action: 'post' | 'comment' | 'delete', commentId?: string)
       listPage.value = 0
       if (generation === token) await router.push(location(id))
     } else if (action === 'comment') {
-      await forum.comment(topic.value, message.value, replying.value?.id)
+      const replyId = replying.value?.id
+      await forum.comment(topic.value, message.value, replyId)
       if (generation !== token) return
       message.value = ''
       replying.value = undefined
       commentPage.value = 0
-      await load()
+      if (focus.value && !replyId) await router.replace(location(topic.value))
+      else await load()
     } else {
       await forum.remove(topic.value, commentId)
       if (generation !== token) return
@@ -182,7 +193,11 @@ async function submit(action: 'post' | 'comment' | 'delete', commentId?: string)
         await router.replace(location())
       } else {
         if (replying.value?.id === commentId) replying.value = undefined
-        if (thread.value?.comments.length === 1 && commentPage.value) commentPage.value--
+        if (focus.value && (focus.value === commentId || thread.value?.groups[0]?.root.id === commentId)) {
+          await router.replace(location(topic.value))
+          return
+        }
+        if (commentPage.value) commentPage.value = 0
         await load()
       }
     }
@@ -202,6 +217,8 @@ async function submit(action: 'post' | 'comment' | 'delete', commentId?: string)
       <button class="primary" :disabled="sending" @click="composing = !composing">{{ composing ? '收起编辑' : '＋ 发起讨论' }}</button>
     </header>
     <ForumInbox v-if="!topic && user" :key="user.userId" :owner="user.userId" />
+    <SavedComments v-if="!topic && user" :key="'saved-' + user.userId" />
+    <RouterLink v-if="topic && focus" class="back" :to="location(topic)">查看全部评论</RouterLink>
     <p v-if="draftWarning" role="alert">{{ draftWarning }}</p>
     <p v-if="error" role="alert">{{ error }} <button :disabled="sending" @click="load">重新加载</button></p>
     <p v-if="loading" role="status">正在加载讨论…</p>
@@ -263,32 +280,45 @@ async function submit(action: 'post' | 'comment' | 'delete', commentId?: string)
           </div>
         </article>
         <section class="card">
-          <div class="row"><h2>评论 · {{ thread.post.count }}</h2><button @click="load">刷新</button></div>
+          <div class="row"><h2>{{ focus ? '回复详情' : '评论 · ' + thread.post.count }}</h2><button @click="load">刷新</button></div>
           <form class="compose" @submit.prevent="submit('comment')">
             <div v-if="replying" class="row"><small>回复 {{ replying.author }} · {{ replying.body.slice(0, 40) }}</small>
               <button type="button" @click="replying = undefined">取消回复</button>
             </div>
             <textarea ref="editor" v-model="message" rows="3" maxlength="1000" required aria-label="评论内容" placeholder="写下你的建议或追问，草稿暂存于当前标签页…"></textarea>
             <div class="row"><small>{{ user?.username }} · 登录用户可见 · {{ message.length }}/1000</small>
-              <button class="primary" :disabled="!message.trim()">{{ replying ? '发布回复' : '发表评论' }}</button>
+              <button class="primary" :disabled="!message.trim()">{{ replying ? '发布回复' : focus ? '评论原帖' : '发表评论' }}</button>
             </div>
           </form>
           <p v-if="!thread.post.count" class="empty">暂无评论，分享一下你的想法吧。</p>
-          <article v-for="item in thread.comments" :key="item.id" class="comment">
-            <strong>{{ item.author }}</strong>
-            <small v-if="item.isReply"> 回复 {{ item.replyAuthor || '已删除的评论' }}</small>
-            <p class="body">{{ item.body }}</p>
-            <div class="row"><small>{{ date(item.createdAt) }}</small><div>
-              <button v-if="item.canDelete" class="danger" @click="submit('delete', item.id)">删除</button>
-              <button @click="reply(item)">回复</button>
-            </div></div>
-          </article>
+          <small v-if="!focus && thread.post.count">按最近互动排序 · 每组预览最新两条回复</small>
+          <section v-for="group in thread.groups" :key="group.root.id" class="discussion">
+            <article v-for="item in [group.root, ...group.replies]" :key="item.id"
+              :class="{ nested: item.id !== group.root.id, selected: item.id === focus }">
+              <div class="byline">
+                <span class="avatar" aria-hidden="true">{{ Array.from(item.author)[0] }}</span>
+                <strong>{{ item.author }}</strong>
+                <small v-if="item.isReply">回复 {{ item.replyAuthor || '已删除的评论' }}</small>
+                <small class="stamp">{{ date(item.createdAt) }}</small>
+              </div>
+              <p class="body">{{ item.body }}</p>
+              <div class="tools-row">
+                <button :aria-pressed="item.liked" @click="react(item, 'like')">{{ item.liked ? '已赞' : '点赞' }} · {{ item.likes }}</button>
+                <button :aria-pressed="item.saved" @click="react(item, 'save')">{{ item.saved ? '★ 已收藏' : '☆ 收藏' }}</button>
+                <button @click="reply(item)">回复</button>
+                <button v-if="item.canDelete" class="danger" @click="submit('delete', item.id)">删除</button>
+              </div>
+            </article>
+            <RouterLink v-if="!focus && group.total > 2" class="more"
+              :to="{path:'/community',query:{...route.query,focus:group.root.id}}">查看全部 {{ group.total }} 条回复 →</RouterLink>
+            <RouterLink v-if="focus" class="more" :to="location(topic)">收起回复 · 返回全部评论</RouterLink>
+          </section>
         </section>
       </template>
-      <div v-if="topic ? thread && (commentPage || thread.post.count > 20) : listPage || posts.length > 10" class="row pager">
+      <div v-if="topic ? thread && (commentPage || thread.hasMore) : listPage || posts.length > 10" class="row pager">
         <button :disabled="!(topic ? commentPage : listPage)" @click="turn(-1)">上一页</button>
         第 {{ (topic ? commentPage : listPage) + 1 }} 页
-        <button :disabled="topic ? (commentPage + 1) * 20 >= (thread?.post.count ?? 0) : posts.length <= 10" @click="turn(1)">下一页</button>
+        <button :disabled="topic ? !thread?.hasMore : posts.length <= 10" @click="turn(1)">下一页</button>
       </div>
     </fieldset>
   </section>
@@ -349,5 +379,22 @@ button:disabled { opacity: .5; cursor: default; }
   nav button { padding: 9px 6px; font-size: 13px; }
   .search { width: 100%; }
   .search input { flex: 1; }
+}
+.discussion { scroll-margin-top: 145px; margin-top: 16px; padding: 18px 0 4px; border-top: 1px solid #dce6f0; }
+.byline, .tools-row { display:flex; align-items:center; flex-wrap:wrap; gap: 6px; }
+.avatar { width:30px; height:30px; border-radius:50%; background:#deebff; display:grid; place-items:center; color:#2852ab; font-weight:600; }
+.stamp, .tools-row .danger { margin-left:auto; }
+.discussion .body { margin:8px 0 8px 36px; }
+.tools-row { margin-left:26px; }
+.tools-row button { padding:7px 9px; font-size:13px; }
+.nested { background:#f5f8fc; margin:10px 0 0 36px; border-radius:12px; padding:12px; }
+.selected { box-shadow:inset 3px 0 #5082db; padding-left:12px; }
+.more, .back { display:inline-block; margin:12px 0 0 36px; font-size:14px; }
+@media(max-width:600px) {
+  .nested { margin-left:10px; padding:10px; }
+  .discussion .body, .tools-row { margin-left:0; }
+  .tools-row { gap:0; }
+  .tools-row button { padding:9px 6px; }
+  .stamp { font-size:11px; }
 }
 </style>

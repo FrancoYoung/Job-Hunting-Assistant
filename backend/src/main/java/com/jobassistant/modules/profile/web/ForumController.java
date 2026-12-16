@@ -28,8 +28,21 @@ public class ForumController {
     }
 
     @GetMapping("/{id}")
-    public ApiResponse<ForumService.ThreadView> thread(@PathVariable UUID id, @RequestParam(defaultValue = "0") int page) {
-        return ApiResponse.ok(service.thread(id, page));
+    public ApiResponse<ForumService.ThreadView> thread(@PathVariable UUID id, @RequestParam(defaultValue = "0") int page,
+            @RequestParam(required = false) UUID focus) {
+        return ApiResponse.ok(service.thread(id, page, focus));
+    }
+
+    @GetMapping("/saved-comments")
+    public ApiResponse<List<ForumService.Comment>> saved(@RequestParam(defaultValue = "0") int page) {
+        return ApiResponse.ok(service.savedComments(page));
+    }
+
+    @PutMapping("/{id}/comments/{commentId}/reactions/{kind}")
+    public ApiResponse<Void> reactComment(@PathVariable UUID id, @PathVariable UUID commentId,
+            @PathVariable String kind, @RequestParam boolean enabled) {
+        service.reactComment(id, commentId, kind, enabled);
+        return ApiResponse.ok(null);
     }
 
     @PostMapping

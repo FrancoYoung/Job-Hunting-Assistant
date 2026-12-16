@@ -45,7 +45,7 @@ function mark(id?: string) {
     <p v-if="loading">正在加载消息…</p>
     <p v-else-if="!failed && !notices.length">收到的评论和回复会出现在这里。</p>
     <div class="list">
-      <RouterLink v-for="item in notices" :key="item.id" :to="{ path: '/community', query: { post: item.postId } }" @click="mark(item.id)">
+      <RouterLink v-for="item in notices" :key="item.id" :to="{ path: '/community', query: { post: item.postId, focus: item.id } }" @click="mark(item.id)">
         <strong><b v-if="!seen.includes(item.id)">未读</b> {{ item.author }} {{ item.directReply ? '回复了你' : '评论了你的帖子' }}</strong>
         <span>{{ item.excerpt }}</span>
         <small>《{{ item.title }}》 · {{ new Date(item.createdAt).toLocaleString('zh-CN') }}</small>
