@@ -167,6 +167,7 @@ A 的完整岗位选择/生成接续仍缺 C `TargetContinuationParticipant`，D
 | `backend/src/main/resources/db/migration/profile/V202612151400002__profile_forum.sql` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/resources/db/migration/profile/V202612151415002__profile_forum_reaction.sql` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/resources/db/migration/profile/V202612161200002__profile_comment_reaction.sql` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/resources/db/migration/profile/V202612161930002__profile_community_management.sql` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/test/java/com/jobassistant/modules/profile/ForumTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/test/java/com/jobassistant/modules/profile/JdbcProfileRepositoryTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/test/java/com/jobassistant/modules/profile/PdfBoxTextExtractorTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
@@ -203,9 +204,11 @@ A 的完整岗位选择/生成接续仍缺 C `TargetContinuationParticipant`，D
 | `frontend/src/modules/profile/api/forum.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/profile/api/forum.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/profile/api/types.ts` | 与后端公开契约对应的类型，修改需协调调用方 |
+| `frontend/src/modules/profile/components/CommunityCenter.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/profile/components/CommunityHighlights.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/profile/components/DraftActions.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/profile/components/ExperienceEditor.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/profile/components/ExperienceHistory.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/profile/components/ExperienceInsights.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/profile/components/ForumInbox.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/profile/components/GuestSync.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |

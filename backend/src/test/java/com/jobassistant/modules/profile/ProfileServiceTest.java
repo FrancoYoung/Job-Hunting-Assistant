@@ -44,6 +44,7 @@ class ProfileServiceTest {
         assertThat(second.profileId()).isEqualTo(first.profileId());
         assertThat(service.getConfirmedSnapshot(owner).facts()).noneMatch(f -> f.factId().equals("project-1"));
         assertThat(service.getSnapshotAt(owner, 1)).isEqualTo(snapshot);
+        assertThat(service.history(1)).isEqualTo(first);
         assertThat(service.read()).isEqualTo(second);
     }
     @Test void staleWritesAndDuplicateFactIdsAreRejected() {

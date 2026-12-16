@@ -34,3 +34,15 @@ it('links a saved reply to its discussion and scopes actions to the comment', as
   await forum.thread('topic', 0, 'reply')
   expect(request).toHaveBeenLastCalledWith('/api/profile/forum/topic?page=0&focus=reply')
 })
+
+
+it('records only the displayed notices and keeps reports scoped to the selected comment', async () => {
+  await forum.seen(['notice'])
+  expect(request).toHaveBeenLastCalledWith('/api/profile/forum/inbox', expect.objectContaining({
+    method: 'PUT', body: JSON.stringify(['notice']),
+  }))
+  await forum.report('topic', 'reply', '广告')
+  expect(request).toHaveBeenLastCalledWith('/api/profile/forum/topic/reports', expect.objectContaining({
+    method: 'POST', body: JSON.stringify({ commentId: 'reply', reason: '广告' }),
+  }))
+})

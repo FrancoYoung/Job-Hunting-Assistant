@@ -11,6 +11,7 @@ import java.time.Instant;
 import com.jobassistant.modules.profile.service.ForumService;
 import com.jobassistant.modules.profile.service.ProfileException;
 import java.util.UUID;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -31,7 +32,8 @@ class ForumTest {
         var source = new DriverManagerDataSource("jdbc:h2:mem:forum;MODE=MySQL;DB_CLOSE_DELAY=-1", "sa", "");
         new ResourceDatabasePopulator(new ClassPathResource("db/migration/profile/V202612151400002__profile_forum.sql"),
             new ClassPathResource("db/migration/profile/V202612151415002__profile_forum_reaction.sql"),
-            new ClassPathResource("db/migration/profile/V202612161200002__profile_comment_reaction.sql")).execute(source);
+            new ClassPathResource("db/migration/profile/V202612161200002__profile_comment_reaction.sql"),
+            new ClassPathResource("db/migration/profile/V202612161930002__profile_community_management.sql")).execute(source);
         var forum = new ForumService(new JdbcTemplate(source), accounts, guard);
         var input = new ForumService.NewPost("简历交流", "Java 项目", "如何介绍项目？");
         when(accounts.currentActor()).thenReturn(CurrentActor.anonymous());
@@ -67,6 +69,14 @@ class ForumTest {
         forum.reactComment(post, parent, "save", true);
         assertEquals(1, forum.savedComments(0).getFirst().likes());
         assertThrows(ProfileException.class, () -> forum.reactComment(other, parent, "like", true));
+        assertFalse(forum.inbox().getFirst().seen());
+        forum.markSeen(List.of(parent));
+        forum.markSeen(List.of(parent));
+        assertTrue(forum.inbox().getFirst().seen());
+        var complaint = new ForumService.ReportRequest(parent, "广告");
+        forum.report(post, complaint);
+        assertThrows(ProfileException.class, () -> forum.report(post, complaint));
+        assertThrows(ProfileException.class, () -> forum.reports());
         var reply = new ForumService.NewComment("谢谢！", parent);
         assertThrows(ProfileException.class, () -> forum.comment(other, reply));
         forum.comment(post, reply);
@@ -74,6 +84,9 @@ class ForumTest {
         login("bob", "STUDENT");
         assertEquals(1, forum.inbox().size());
         assertTrue(forum.inbox().getFirst().directReply());
+        assertFalse(forum.inbox().getFirst().seen());
+        assertEquals(1, forum.activity().receivedLikes());
+        assertEquals(1, forum.activity().comments());
         assertTrue(forum.savedComments(0).isEmpty());
         assertFalse(forum.thread(post, 0).groups().getFirst().root().liked());
         for (int i = 0; i < 11; i++) forum.comment(post, reply);
@@ -88,6 +101,9 @@ class ForumTest {
         assertTrue(forum.savedComments(0).isEmpty());
         login("admin", "ADMIN");
         assertTrue(forum.inbox().isEmpty());
+        assertEquals("广告", forum.reports().getFirst().reason());
+        forum.dismiss(UUID.fromString(forum.reports().getFirst().id()));
+        assertTrue(forum.reports().isEmpty());
         forum.remove(post, parent);
         login("bob", "STUDENT");
         assertTrue(forum.inbox().isEmpty());

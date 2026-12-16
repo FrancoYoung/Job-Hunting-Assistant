@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CommunityCenter from '../components/CommunityCenter.vue'
 import SavedComments from '../components/SavedComments.vue'
 import ForumInbox from '../components/ForumInbox.vue'
 import { computed, nextTick, ref, watch } from 'vue'
@@ -136,6 +137,19 @@ async function react(post: Post | ForumComment, kind: 'like' | 'save') {
     if (account === epoch.value) sending.value = false
   }
 }
+async function report(commentId?: string) {
+  const reason = window.prompt('请说明举报原因，例如广告、骚扰或泄露隐私（最多 200 字）')
+  if (!reason?.trim()) return
+  if (reason.length > 200) { window.alert('原因不能超过 200 字。'); return }
+  const account = epoch.value
+  sending.value = true
+  try {
+    await forum.report(topic.value, commentId, reason.trim())
+    if (account === epoch.value) window.alert('已提交管理员审核。')
+  } catch (cause) {
+    if (account === epoch.value) window.alert(cause instanceof Error ? cause.message : '提交失败，请重试。')
+  } finally { if (account === epoch.value) sending.value = false }
+}
 async function copyLink() {
   try {
     await navigator.clipboard.writeText(window.location.href)
@@ -217,6 +231,7 @@ async function submit(action: 'post' | 'comment' | 'delete', commentId?: string)
       <button class="primary" :disabled="sending" @click="composing = !composing">{{ composing ? '收起编辑' : '＋ 发起讨论' }}</button>
     </header>
     <ForumInbox v-if="!topic && user" :key="user.userId" :owner="user.userId" />
+    <CommunityCenter v-if="!topic && user" :key="'center-' + user.userId" :admin="user.role === 'ADMIN'" @mine="search = ''; category = ''; switchFeed('mine')" />
     <SavedComments v-if="!topic && user" :key="'saved-' + user.userId" />
     <RouterLink v-if="topic && focus" class="back" :to="location(topic)">查看全部评论</RouterLink>
     <p v-if="draftWarning" role="alert">{{ draftWarning }}</p>
@@ -268,6 +283,7 @@ async function submit(action: 'post' | 'comment' | 'delete', commentId?: string)
           <span class="tag">{{ thread.post.category }}</span>
           <h1>{{ thread.post.title }}</h1>
           <div class="row"><small>{{ thread.post.author }} · {{ date(thread.post.createdAt) }}</small>
+            <button v-if="!thread.post.canDelete" @click="report()">举报帖子</button>
             <button v-if="thread.post.canDelete" class="danger" @click="submit('delete')">删除帖子</button>
           </div>
           <p class="body">{{ thread.post.body }}</p>
@@ -306,6 +322,7 @@ async function submit(action: 'post' | 'comment' | 'delete', commentId?: string)
                 <button :aria-pressed="item.liked" @click="react(item, 'like')">{{ item.liked ? '已赞' : '点赞' }} · {{ item.likes }}</button>
                 <button :aria-pressed="item.saved" @click="react(item, 'save')">{{ item.saved ? '★ 已收藏' : '☆ 收藏' }}</button>
                 <button @click="reply(item)">回复</button>
+                <button v-if="!item.canDelete" @click="report(item.id)">举报</button>
                 <button v-if="item.canDelete" class="danger" @click="submit('delete', item.id)">删除</button>
               </div>
             </article>

@@ -34,6 +34,11 @@ public class ProfileService implements ProfileApi {
         return user.userId();
     }
 
+    public ProfileDocument history(long revision) {
+        return repository.findRevision(ownerId(), revision).orElseThrow(() ->
+            new ProfileException(org.springframework.http.HttpStatus.NOT_FOUND, "PROFILE_HISTORY", "该历史版本已不存在。"));
+    }
+
     public ProfileDocument read() { return repository.find(ownerId()).orElseGet(ProfileDocument::empty); }
 
     @Transactional

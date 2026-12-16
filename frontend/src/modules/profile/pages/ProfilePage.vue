@@ -6,6 +6,7 @@ import { getTargetDetails, type JobTargetDetails } from '@/modules/jobs'
 import ProfileLayout from '../components/ProfileLayout.vue'
 import DraftActions from '../components/DraftActions.vue'
 import ServerGuestDraft from '../components/ServerGuestDraft.vue'
+import ExperienceHistory from '../components/ExperienceHistory.vue'
 import ExperienceInsights from '../components/ExperienceInsights.vue'
 import ExperienceEditor from '../components/ExperienceEditor.vue'
 import { useProfileDraft } from '../composables/useProfileDraft'
@@ -239,6 +240,9 @@ onMounted(() => {
           <RouterLink to="/ai-tools/photo" class="next-link"><span>制作简历证件照</span><b aria-hidden="true">↗</b></RouterLink>
           <p v-if="!account.isAuthenticated.value" class="small">生成简历和 AI 优化需要登录。</p>
         </section>
+        <ExperienceHistory v-if="account.isAuthenticated.value && sync.ready.value && sync.synced.value && !sync.busy.value"
+          :key="account.epoch.value" :entries="state.document.experiences"
+          @restore="state.document.experiences = $event; touch(); void sync.save()" />
         <ExperienceInsights v-if="!sync.loading.value" :entries="state.document.experiences" :busy="state.busy" @edit="open" />
       </aside>
     </div>

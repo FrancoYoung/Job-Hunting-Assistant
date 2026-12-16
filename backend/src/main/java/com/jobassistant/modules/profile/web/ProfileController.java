@@ -38,6 +38,11 @@ public class ProfileController {
     public record PreferenceRequest(@Min(0) long expectedRevision, @NotNull @Valid ProfileDocument.Preferences preferences) {}
     public record TextRequest(@NotBlank @Size(max = 30000) String text, boolean useAi) {}
 
+    @GetMapping("/history/{revision}")
+    public ApiResponse<ProfileDocument> documentHistory(@PathVariable long revision) {
+        return ApiResponse.ok(profiles.history(revision));
+    }
+
     @GetMapping public ApiResponse<ProfileDocument> read() { return ApiResponse.ok(profiles.read()); }
     @PutMapping public ApiResponse<ProfileDocument> save(@Valid @RequestBody SaveRequest request) {
         return ApiResponse.ok(profiles.save(request.document(), request.expectedRevision()));

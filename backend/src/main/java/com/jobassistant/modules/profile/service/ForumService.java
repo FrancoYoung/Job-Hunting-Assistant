@@ -193,13 +193,14 @@ public class ForumService {
     }
 
     public record Notice(String id, String postId, String title, String author, String excerpt,
-                         long createdAt, boolean directReply) {}
+                         long createdAt, boolean directReply, boolean seen) {}
 
     @Transactional(readOnly = true)
     public List<Notice> inbox() {
         String me = viewer().userId();
         return db.query("""
-            SELECT c.id, c.post_id, p.title, c.author_name, c.body, c.created_at, parent.author_id
+            SELECT c.id, c.post_id, p.title, c.author_name, c.body, c.created_at, parent.author_id,
+                EXISTS(SELECT 1 FROM profile_forum_seen s WHERE s.comment_id=c.id AND s.user_id=?) AS is_seen
             FROM profile_forum_comment c
             JOIN profile_forum_post p ON p.id=c.post_id
             LEFT JOIN profile_forum_comment parent ON parent.id=c.reply_to AND parent.post_id=p.id
@@ -210,8 +211,79 @@ public class ForumService {
                 String excerpt = body.codePointCount(0, body.length()) > 80
                     ? body.substring(0, body.offsetByCodePoints(0, 80)) + "…" : body;
                 return new Notice(row.getString("id"), row.getString("post_id"), row.getString("title"),
-                    row.getString("author_name"), excerpt, row.getLong("created_at"), me.equals(row.getString("author_id")));
-            }, me, me, me);
+                    row.getString("author_name"), excerpt, row.getLong("created_at"), me.equals(row.getString("author_id")), row.getBoolean("is_seen"));
+            }, me, me, me, me);
+    }
+
+    public void markSeen(List<UUID> ids) {
+        var me = writer();
+        if (ids == null || ids.size() > 30 || ids.stream().anyMatch(java.util.Objects::isNull)) throw invalid();
+        for (var id : ids.stream().distinct().sorted().toList()) {
+            db.update("""
+                INSERT INTO profile_forum_seen(user_id,comment_id)
+                SELECT ?,c.id FROM profile_forum_comment c
+                JOIN profile_forum_post p ON p.id=c.post_id
+                LEFT JOIN profile_forum_comment parent ON parent.id=c.reply_to AND parent.post_id=p.id
+                WHERE c.id=? AND c.author_id<>? AND (p.author_id=? OR parent.author_id=?)
+                AND NOT EXISTS(SELECT 1 FROM profile_forum_seen s WHERE s.user_id=? AND s.comment_id=c.id)
+                """, me.userId(), id.toString(), me.userId(), me.userId(), me.userId(), me.userId());
+        }
+    }
+
+    public record Activity(long posts, long comments, long receivedLikes, List<Comment> recent) {}
+
+    @Transactional(readOnly = true)
+    public Activity activity() {
+        var user = viewer();
+        String id = user.userId();
+        long posts = db.queryForObject("SELECT COUNT(*) FROM profile_forum_post WHERE author_id=?", Long.class, id);
+        long comments = db.queryForObject("SELECT COUNT(*) FROM profile_forum_comment WHERE author_id=?", Long.class, id);
+        long likes = db.queryForObject("""
+            SELECT (SELECT COUNT(*) FROM profile_forum_reaction r JOIN profile_forum_post p ON p.id=r.post_id
+                    WHERE p.author_id=? AND r.kind='like' AND r.user_id<>?)
+                 + (SELECT COUNT(*) FROM profile_comment_reaction r JOIN profile_forum_comment c ON c.id=r.comment_id
+                    WHERE c.author_id=? AND r.kind='like' AND r.user_id<>?)
+            """, Long.class, id, id, id, id);
+        var recent = db.query(COMMENTS + " WHERE c.author_id=? ORDER BY c.created_at DESC,c.id DESC LIMIT 10",
+            (row, i) -> readComment(row, user), id, id, id);
+        return new Activity(posts, comments, likes, recent);
+    }
+
+    public record ReportRequest(UUID commentId, String reason) {}
+    public record Report(String id, String postId, String commentId, String title, String body, String reason, long createdAt) {}
+
+    public void report(UUID postId, ReportRequest input) {
+        String reporter = writer().userId();
+        lockPost(postId);
+        UUID comment = input.commentId();
+        if (comment != null) lockComment(postId, comment);
+        String target = (comment == null ? postId : comment).toString();
+        String reason = clean(input.reason(), 200);
+        if (!db.queryForList("SELECT id FROM profile_forum_report WHERE reporter=? AND target_id=? FOR UPDATE",
+                String.class, reporter, target).isEmpty())
+            throw new ProfileException(HttpStatus.CONFLICT, "ALREADY_REPORTED", "该举报正在处理中。");
+        db.update("INSERT INTO profile_forum_report(id,reporter,post_id,comment_id,target_id,reason,created_at) VALUES(?,?,?,?,?,?,?)",
+            UUID.randomUUID().toString(), reporter, postId.toString(), comment == null ? null : target, target, reason, System.currentTimeMillis());
+    }
+
+    private void admin(CurrentUser user) {
+        if (!"ADMIN".equals(user.role())) throw new ProfileException(HttpStatus.FORBIDDEN, "FORUM_ADMIN", "仅管理员可处理举报。");
+    }
+
+    @Transactional(readOnly = true)
+    public List<Report> reports() {
+        admin(viewer());
+        return db.query("""
+            SELECT r.*,p.title,COALESCE(c.body,p.body) AS content FROM profile_forum_report r
+            JOIN profile_forum_post p ON p.id=r.post_id LEFT JOIN profile_forum_comment c ON c.id=r.comment_id
+            ORDER BY r.created_at,r.id LIMIT 30
+            """, (row,i) -> new Report(row.getString("id"), row.getString("post_id"), row.getString("comment_id"),
+                row.getString("title"), row.getString("content"), row.getString("reason"), row.getLong("created_at")));
+    }
+
+    public void dismiss(UUID id) {
+        admin(writer());
+        db.update("DELETE FROM profile_forum_report WHERE id=?", id.toString());
     }
 
     public String publish(NewPost input) {
@@ -279,6 +351,8 @@ public class ForumService {
     }
 
     void deleteByAuthor(String userId) {
+        db.update("DELETE FROM profile_forum_seen WHERE user_id=?", userId);
+        db.update("DELETE FROM profile_forum_report WHERE reporter=?", userId);
         db.update("DELETE FROM profile_comment_reaction WHERE user_id=?", userId);
         db.update("DELETE FROM profile_forum_reaction WHERE user_id=?", userId);
         db.update("DELETE FROM profile_forum_post WHERE author_id=?", userId);

@@ -22,6 +22,30 @@ public class ForumController {
         return ApiResponse.ok(service.list(category, q, page, view));
     }
 
+    @PutMapping("/inbox")
+    public ApiResponse<Void> markSeen(@RequestBody List<UUID> ids) {
+        service.markSeen(ids);
+        return ApiResponse.ok(null);
+    }
+
+    @GetMapping("/activity")
+    public ApiResponse<ForumService.Activity> activity() { return ApiResponse.ok(service.activity()); }
+
+    @PostMapping("/{id}/reports")
+    public ApiResponse<Void> report(@PathVariable UUID id, @RequestBody ForumService.ReportRequest input) {
+        service.report(id, input);
+        return ApiResponse.ok(null);
+    }
+
+    @GetMapping("/reports")
+    public ApiResponse<List<ForumService.Report>> reports() { return ApiResponse.ok(service.reports()); }
+
+    @DeleteMapping("/reports/{id}")
+    public ApiResponse<Void> dismiss(@PathVariable UUID id) {
+        service.dismiss(id);
+        return ApiResponse.ok(null);
+    }
+
     @GetMapping("/inbox")
     public ApiResponse<List<ForumService.Notice>> inbox() {
         return ApiResponse.ok(service.inbox());

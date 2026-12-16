@@ -10,7 +10,7 @@ interface Entry {
 }
 export interface Post extends Entry { category: string; title: string; count: number; likes: number; liked: boolean; saved: boolean }
 export interface ForumComment extends Entry { likes: number; liked: boolean; saved: boolean; postId: string; postTitle: string; isReply: boolean; replyAuthor: string | null }
-export interface Notice { id: string; postId: string; title: string; author: string; excerpt: string; createdAt: number; directReply: boolean }
+export interface Notice { id: string; postId: string; title: string; author: string; excerpt: string; createdAt: number; directReply: boolean; seen: boolean }
 export interface Thread { post: Post; groups: { root: ForumComment; replies: ForumComment[]; total: number }[]; hasMore: boolean }
 
 const base = '/api/profile/forum'
@@ -18,7 +18,15 @@ const json = (data: unknown) => ({
   method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data),
 })
 export type Feed = 'latest' | 'hot' | 'mine' | 'saved' | 'unanswered'
+export interface Activity { posts: number; comments: number; receivedLikes: number; recent: ForumComment[] }
+export interface Report { id: string; postId: string; commentId: string | null; title: string; body: string; reason: string; createdAt: number }
 export const forum = {
+  activity: () => request<Activity>(base + '/activity'),
+  seen: (ids: string[]) => request<void>(base + '/inbox', { ...json(ids), method: 'PUT' }),
+  report: (id: string, commentId: string | undefined, reason: string) =>
+    request<void>(base + '/' + id + '/reports', json({ commentId, reason })),
+  reports: () => request<Report[]>(base + '/reports'),
+  dismiss: (id: string) => request<void>(base + '/reports/' + id, { method: 'DELETE' }),
   inbox: () => request<Notice[]>(base + '/inbox'),
   list: (category: string, q: string, page: number, view: Feed = 'latest') =>
     request<Post[]>(base + '?' + new URLSearchParams({ category, q, page: String(page), view })),

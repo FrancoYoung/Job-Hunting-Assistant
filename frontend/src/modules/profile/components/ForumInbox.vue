@@ -9,7 +9,6 @@ const localOnly = ref(false)
 const loading = ref(false)
 const retry = ref(0)
 const unread = computed(() => notices.value.filter(n => !seen.value.includes(n.id)))
-const key = () => 'community.read.' + props.owner
 watch([() => props.owner, retry], async ([owner], _, cleanup) => {
   let active = true
   cleanup(() => { active = false })
@@ -21,24 +20,26 @@ watch([() => props.owner, retry], async ([owner], _, cleanup) => {
     const items = await forum.inbox()
     if (!active) return
     notices.value = items
-    try {
-      const ids = JSON.parse(localStorage.getItem(key()) || '[]')
-      if (Array.isArray(ids)) seen.value = ids
-    } catch { localOnly.value = true }
+    seen.value = items.filter(item => item.seen).map(item => item.id)
+    localOnly.value = false
   } catch { if (active) failed.value = true }
   finally { if (active) loading.value = false }
 }, { immediate: true })
-function mark(id?: string) {
-  seen.value = notices.value.filter(n => !id || n.id === id || seen.value.includes(n.id)).map(n => n.id)
-  try { localStorage.setItem(key(), JSON.stringify(seen.value)) }
-  catch { localOnly.value = true }
+async function mark(id?: string) {
+  const ids = unread.value.filter(n => !id || n.id === id).map(n => n.id)
+  if (!ids.length) return
+  try {
+    await forum.seen(ids)
+    seen.value = [...new Set([...seen.value, ...ids])]
+    localOnly.value = false
+  } catch { localOnly.value = true }
 }
 </script>
 <template>
   <details>
     <summary>互动消息 <b v-if="unread.length">{{ unread.length }} 未读</b><span v-if="failed"> · 加载失败</span></summary>
     <div class="controls">
-      <small>{{ localOnly ? '已读状态仅在当前页面有效' : '最近 30 条评论和回复，已读状态保存在本机' }}</small>
+      <small>{{ localOnly ? '已读同步失败，请重试' : '最近 30 条评论和回复，已读状态随账号同步' }}</small>
       <button :disabled="loading" @click="retry++">刷新消息</button>
       <button :disabled="!unread.length" @click="mark()">全部已读</button>
     </div>
