@@ -1,4 +1,6 @@
 import { readonly, ref } from 'vue'
+import type { MissingField } from '@/modules/profile'
+import type { ResumeSnapshot } from '@/modules/resume'
 
 export type JourneyStep = 1 | 2 | 3 | 4
 export const journeySteps = [
@@ -61,8 +63,12 @@ export function createJourneyStore(storage: () => JourneyStorage | null) {
   }
   function conversation(id: string, resumeId: string, versionId: string, targetId = '') {
     if (![id, resumeId, versionId].every(reference) || !state.value.active || !owner.startsWith('user-')) return
-    // A historical conversation must not roll back the current saved resume/export reference.
-    if (resumeId !== state.value.resumeId || !state.value.versionId) resume(resumeId, versionId, targetId)
+    // Opening history in the AI workspace is not a change of the selected job or résumé.
+    const current = state.value
+    if (current.targetId && current.targetId !== targetId) return
+    if (current.resumeId && current.resumeId !== resumeId) return
+    if (current.versionId && current.versionId !== versionId) return
+    if (!current.resumeId || !current.versionId) resume(resumeId, versionId, targetId)
     update({ conversationId: id })
   }
   function exported(resumeId: string, versionId: string, targetId: string) {
@@ -77,9 +83,16 @@ export function createJourneyStore(storage: () => JourneyStorage | null) {
 const journey = createJourneyStore(() => typeof window === 'undefined' ? null : window.localStorage)
 export const useJobJourney = () => journey
 
-export function journeyProgress(input: { profileLoaded: boolean; usableFacts: number; targetId: string; loadedTargetId: string;
+type ConversationBase = Pick<ResumeSnapshot, 'resumeId' | 'versionId' | 'revision' | 'targetId' | 'targetRevision'>
+export function matchesJourneyConversation(base: ConversationBase | undefined, current: ConversationBase | undefined, targetId: string) {
+  return !!base && !!current && !!targetId && base.resumeId === current.resumeId &&
+    base.versionId === current.versionId && base.revision === current.revision &&
+    base.targetId === targetId && current.targetId === targetId && base.targetRevision === current.targetRevision
+}
+
+export function journeyProgress(input: { completeness: { complete: boolean; missing: readonly MissingField[] } | null; targetId: string; loadedTargetId: string;
   resumeId: string; versionId: string; resumeTargetId: string; sections: number; exported: JourneyState['exported'] }) {
-  const profile = input.profileLoaded && input.usableFacts > 0
+  const profile = input.completeness?.complete === true && input.completeness.missing.length === 0
   const target = !!input.targetId && input.targetId === input.loadedTargetId
   const resume = target && !!input.resumeId && !!input.versionId && input.sections > 0 && input.resumeTargetId === input.targetId
   const exported = resume && input.exported?.resumeId === input.resumeId && input.exported.versionId === input.versionId && input.exported.targetId === input.targetId

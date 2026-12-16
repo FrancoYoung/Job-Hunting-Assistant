@@ -151,10 +151,12 @@
 | `backend/src/main/java/com/jobassistant/modules/account/domain/AccountPrincipal.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/account/domain/AccountUser.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/account/domain/GuestPrincipal.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/account/domain/JobApplication.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/account/repository/AccountRepository.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/account/repository/GuestRepository.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/account/repository/JdbcAccountRepository.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/account/repository/JdbcGuestRepository.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/account/repository/JobApplicationRepository.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/account/repository/UnavailableAccountRepository.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/account/repository/UnavailableGuestRepository.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/account/security/AccountAuthProperties.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
@@ -173,6 +175,7 @@
 | `backend/src/main/java/com/jobassistant/modules/account/service/GuestIdentityService.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/account/service/GuestRateLimitException.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/account/service/GuestTransferService.java` | 调用 B 的迁移接口，协调登录后资料接续，预留业务实现位置 |
+| `backend/src/main/java/com/jobassistant/modules/account/service/JobApplicationService.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/account/service/UserAdminService.java` | 账号禁用及跨模块删除编排，预留业务实现位置 |
 | `backend/src/main/java/com/jobassistant/modules/account/web/AccountAvatarController.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/account/web/AccountBusinessExceptionHandler.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
@@ -180,6 +183,7 @@
 | `backend/src/main/java/com/jobassistant/modules/account/web/AccountExceptionHandler.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/account/web/CredentialsRequest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/account/web/EmptyAccountRequest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/account/web/JobApplicationController.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/account/web/PasswordChangeRequest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/account/web/UserAdminController.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/account/web/UserStatusRequest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
@@ -200,6 +204,7 @@
 | `backend/src/main/resources/db/migration/account/V202610141117481__account_continuation.sql` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/resources/db/migration/account/V202610141120501__add_account_deletion.sql` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/resources/db/migration/account/V202611030030001__add_account_avatar.sql` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/resources/db/migration/account/V202612161856451__create_job_applications.sql` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/test/java/com/jobassistant/architecture/ScaffoldHttpTest.java` | 五模块 HTTP 联调与安全默认拒绝测试 |
 | `backend/src/test/java/com/jobassistant/modules/account/AccountAccessHttpTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/test/java/com/jobassistant/modules/account/AccountAuthHttpTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
@@ -220,6 +225,7 @@
 | `backend/src/test/java/com/jobassistant/modules/account/GuestWriteGuardTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/test/java/com/jobassistant/modules/account/JdbcAccountRepositoryTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/test/java/com/jobassistant/modules/account/JdbcGuestRepositoryTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/test/java/com/jobassistant/modules/account/JobApplicationHttpTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `compose.yaml` | 独立 MySQL 8.4 开发容器，默认 3307 不占本机 3306 |
 | `config/ownership.json` | 所有文件的归属规则、成员映射和用途 |
 | `design-qa.md` | 按文件名承担对应工程职责；变更由所属成员审核 |
@@ -253,6 +259,8 @@
 | `frontend/src/modules/account/adminUsers.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/api/client.ts` | 本模块 HTTP 调用入口，业务接口由负责人补充 |
 | `frontend/src/modules/account/api/types.ts` | 与后端公开契约对应的类型，修改需协调调用方 |
+| `frontend/src/modules/account/applications.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/account/applications.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/assets/journey-map.webp` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/avatar.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/avatar.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
@@ -260,6 +268,8 @@
 | `frontend/src/modules/account/components/AccountProfileSections.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/components/AccountWorkspace.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/components/AppNavigation.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/account/components/ApplicationCalendar.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/account/components/ApplicationEditor.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/components/AvatarSettings.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/components/DeletionJobPanel.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/components/FeatureLoginDialog.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
@@ -278,6 +288,7 @@
 | `frontend/src/modules/account/journey.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/journey.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/pages/AccountPage.vue` | 注册、登录、退出与游客登录续接页面 |
+| `frontend/src/modules/account/pages/ApplicationsPage.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/pages/ContinuationPage.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/pages/DeletionJobPage.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/pages/DeletionJobsPage.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
@@ -285,6 +296,7 @@
 | `frontend/src/modules/account/pages/MarketHomePage.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/pages/UserAdminPage.vue` | 账号状态、禁用与删除编排页面 |
 | `frontend/src/modules/account/pages/account-settings.css` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/account/pages/applications.css` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/pages/home.css` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/pages/market-home.css` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/pendingContinuation.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
@@ -296,6 +308,8 @@
 | `frontend/src/modules/account/session.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/useAccountProfileOverview.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/useAccountProfileOverview.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/account/useJourneyResources.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/account/useJourneyResources.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/validation.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/validation.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/account/workflowLabels.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |

@@ -72,6 +72,7 @@ const completedChecks = computed(() => totalChecks - (completeness.value?.missin
       </section>
       <nav class="account-glass-panel account-panel work-links" aria-labelledby="tools-heading">
         <h2 id="tools-heading">求职工作区</h2>
+        <RouterLink to="/applications"><span>投递追踪</span><span class="chevron" aria-hidden="true"></span></RouterLink>
         <RouterLink to="/profile"><span>我的经历</span><span class="chevron" aria-hidden="true"></span></RouterLink>
         <RouterLink to="/jobs"><span>查看岗位匹配</span><span class="chevron" aria-hidden="true"></span></RouterLink>
         <RouterLink v-if="user.role === 'ADMIN'" to="/admin/users"><span>用户管理</span><span class="chevron" aria-hidden="true"></span></RouterLink>

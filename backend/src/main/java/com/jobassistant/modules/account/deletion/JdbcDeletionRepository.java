@@ -161,6 +161,7 @@ public class JdbcDeletionRepository implements DeletionRepository {
                 auth_version=auth_version+1,row_version=row_version+1,updated_at=:now WHERE id=:id AND role='STUDENT' AND status='DELETING'
             """).param("id",id).param("now",time(now)).update();
         if (changed != 1) throw new IllegalStateException("Account deletion finalization changed");
+        jdbc.sql("DELETE FROM account_job_application WHERE owner_id = :id").param("id", id).update();
     }
     @Override public void complete(Job j, String actor, Instant now) {
         jdbc.sql("""

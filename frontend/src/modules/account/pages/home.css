@@ -48,6 +48,8 @@
 .quiet { background: white; color: var(--jh-accent); border-color: #c9d9e5; }
 .inline-action, .browse { color: var(--jh-accent); border: 0; background: none; padding: 0; font: 500 13px/1.7 var(--jh-sans); text-decoration: none; }
 .step-panel .inline-action { display: block; margin-top: 10px; }
+.missing-fields { display: grid; gap: 3px; margin: 10px 0 0; padding: 0; list-style: none; }
+.step-panel .missing-fields .inline-action { margin: 0; text-align: left; padding: 5px 0; }
 .inline-action:hover, .browse:hover { text-decoration: underline; text-underline-offset: 3px; }
 .existing-option { margin-top: 16px; }
 .existing-option label { display: block; margin-bottom: 6px; color: var(--jh-muted); font-size: 13px; }

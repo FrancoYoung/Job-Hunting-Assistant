@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { createJourneyStore, journeyProgress, readJourney } from './journey'
+import { createJourneyStore, journeyProgress, matchesJourneyConversation, readJourney } from './journey'
 
 function fixture() {
   const values = new Map<string, string>()
   const store = createJourneyStore(() => ({ getItem: key => values.get(key) ?? null, setItem: (key, value) => { values.set(key, value) } }))
   return { store, values }
 }
-const ready = { profileLoaded: true, usableFacts: 2, targetId: 'target-a', loadedTargetId: 'target-a', resumeId: 'resume-a',
+const ready = { completeness: { complete: true, missing: [] }, targetId: 'target-a', loadedTargetId: 'target-a', resumeId: 'resume-a',
   versionId: 'version-a', resumeTargetId: 'target-a', sections: 2, exported: null }
 describe('guided application journey', () => {
   it('isolates each account, preserves progress on reload, and keeps no content or credentials', () => {
@@ -41,10 +41,38 @@ describe('guided application journey', () => {
     expect(journeyProgress({ ...ready, exported, resumeTargetId: 'target-b' })).toEqual([true, true, false, false])
     expect(journeyProgress({ ...ready, exported, loadedTargetId: '' })).toEqual([true, false, false, false])
   })
-  it('does not complete based on clicked steps, local facts or empty resume shells', () => {
-    expect(journeyProgress({ ...ready, profileLoaded: false, sections: 0 })).toEqual([false, true, false, false])
-    expect(journeyProgress({ ...ready, usableFacts: 0 })).toEqual([false, true, true, false])
+  it('keeps the first step pending until the saved profile passes its required-field check', () => {
+    expect(journeyProgress({ ...ready, completeness: null, sections: 0 })).toEqual([false, true, false, false])
+    const missing = [{ field: 'contact' as const, message: '填写并确认至少一种联系方式' }]
+    expect(journeyProgress({ ...ready, completeness: { complete: false, missing } })).toEqual([false, true, true, false])
+    expect(journeyProgress({ ...ready, completeness: { complete: true, missing } })[0]).toBe(false)
     expect(journeyProgress(ready)).toEqual([true, true, true, false])
+  })
+  it('rejects old AI suggestions after an in-place edit even when the version ID is unchanged', () => {
+    const base = { resumeId: 'resume-a', versionId: 'v1', revision: 'rev1', targetId: 'target-a', targetRevision: 't1' }
+    expect(matchesJourneyConversation(base, base, 'target-a')).toBe(true)
+    expect(matchesJourneyConversation(base, { ...base, revision: 'rev2' }, 'target-a')).toBe(false)
+    expect(matchesJourneyConversation(base, { ...base, targetRevision: 't2' }, 'target-a')).toBe(false)
+    expect(matchesJourneyConversation(base, base, 'target-b')).toBe(false)
+  })
+  it('preserves the chosen résumé and receipt when another conversation is opened in history', () => {
+    const { store } = fixture()
+    store.bindOwner('alice')
+    store.start(4)
+    store.target('target-a')
+    store.resume('resume-a', 'v2', 'target-a')
+    store.conversation('current', 'resume-a', 'v2', 'target-a')
+    store.exported('resume-a', 'v2', 'target-a')
+    store.conversation('other', 'resume-b', 'v1', 'target-b')
+    store.conversation('other-resume', 'resume-b', 'v1', 'target-a')
+    store.conversation('old-version', 'resume-a', 'v1', 'target-a')
+    expect(store.state.value).toMatchObject({
+      targetId: 'target-a', resumeId: 'resume-a', versionId: 'v2', conversationId: 'current',
+      exported: { targetId: 'target-a', resumeId: 'resume-a', versionId: 'v2' },
+    })
+    store.target('target-b')
+    store.conversation('previous-job', 'resume-a', 'v2', 'target-a')
+    expect(store.state.value.conversationId).toBe('')
   })
   it('a new saved version clears export completion; loading old AI history cannot undo a current export', () => {
     const { store } = fixture(); store.bindOwner('alice'); store.start(); store.target('target-a'); store.resume('resume-a', 'v1')

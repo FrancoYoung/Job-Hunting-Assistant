@@ -29,6 +29,7 @@ const links = [{ to: '/', title: '首页' },
 { to: '/jobs', title: '找岗位' },
 { to: '/resumes', title: '我的简历' },
 { to: '/ai-tools', title: 'AI 工具' },
+{ to: '/applications', title: '投递追踪' },
 { to: '/community', title: '求职社区' }]
 </script>
 <template>
@@ -128,7 +129,8 @@ const links = [{ to: '/', title: '首页' },
     radial-gradient(ellipse 46rem 30rem at -8% 33rem, #c2e1f2 0%, transparent 90%),
     linear-gradient(125deg, #e4f0fb, #eef4fe 57%, #d7e7f7);
 }
-@media (max-width: 1040px) {
+.identity-name > span { max-width: 10em; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
+@media (max-width: 1170px) {
   .topbar, .admin-bar { width: calc(100% - 2 * var(--board-gutter)); }
   .topbar { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; padding-block: 10px 4px; }
   .primary-navigation { grid-row: 2; grid-column: 1 / -1; flex-wrap: wrap; }
@@ -139,8 +141,8 @@ const links = [{ to: '/', title: '首页' },
   .primary-navigation a { min-height: 34px; padding: 5px clamp(5px, 2vw, 12px); font-size: 12px; }
   .primary-navigation a.is-active::after { inset-inline: 6px; }
 }
-@media (max-width: 420px) {
-  .primary-navigation { display: grid; grid-template-columns: repeat(3, 1fr); }
+@media (max-width: 575px) {
+  .primary-navigation { display: grid; grid-template-columns: repeat(4, 1fr); }
   .primary-navigation a { min-height: 36px; font-size: 13px; }
 }
 @media (prefers-reduced-transparency: reduce) {
