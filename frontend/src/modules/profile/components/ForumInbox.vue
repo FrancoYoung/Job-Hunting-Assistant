@@ -1,18 +1,28 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { forum, type Notice } from '../api/forum'
+import ForumAvatar from './ForumAvatar.vue'
+import ForumIcon from './ForumIcon.vue'
+
 const props = defineProps<{ owner: string }>()
+const emit = defineEmits<{ unread: [count: number] }>()
 const notices = ref<Notice[]>([])
-const seen = ref<string[]>([])
 const failed = ref(false)
-const localOnly = ref(false)
+const syncFailed = ref(false)
 const loading = ref(false)
 const retry = ref(0)
-const unread = computed(() => notices.value.filter(n => !seen.value.includes(n.id)))
-watch([() => props.owner, retry], async ([owner], _, cleanup) => {
+const marking = ref(false)
+const unread = computed(() => notices.value.filter(item => !item.seen))
+watch(() => unread.value.length, count => emit('unread', count), { immediate: true })
+
+watch([() => props.owner, retry], async ([owner], [previous], cleanup) => {
   let active = true
   cleanup(() => { active = false })
-  notices.value = []
+  if (owner !== previous) {
+    notices.value = []
+    marking.value = false
+    syncFailed.value = false
+  }
   if (!owner) return
   loading.value = true
   failed.value = false
@@ -20,49 +30,74 @@ watch([() => props.owner, retry], async ([owner], _, cleanup) => {
     const items = await forum.inbox()
     if (!active) return
     notices.value = items
-    seen.value = items.filter(item => item.seen).map(item => item.id)
-    localOnly.value = false
+    syncFailed.value = false
   } catch { if (active) failed.value = true }
   finally { if (active) loading.value = false }
 }, { immediate: true })
+
 async function mark(id?: string) {
+  const owner = props.owner
   const ids = unread.value.filter(n => !id || n.id === id).map(n => n.id)
-  if (!ids.length) return
+  if (!ids.length || marking.value) return
+  marking.value = true
   try {
     await forum.seen(ids)
-    seen.value = [...new Set([...seen.value, ...ids])]
-    localOnly.value = false
-  } catch { localOnly.value = true }
+    if (props.owner !== owner) return
+    for (const item of notices.value) {
+      if (ids.includes(item.id)) item.seen = true
+    }
+    syncFailed.value = false
+  } catch { if (props.owner === owner) syncFailed.value = true }
+  finally { if (props.owner === owner) marking.value = false }
 }
 </script>
+
 <template>
-  <details>
-    <summary>互动消息 <b v-if="unread.length">{{ unread.length }} 未读</b><span v-if="failed"> · 加载失败</span></summary>
+  <div class="inbox">
     <div class="controls">
-      <small>{{ localOnly ? '已读同步失败，请重试' : '最近 30 条评论和回复，已读状态随账号同步' }}</small>
-      <button :disabled="loading" @click="retry++">刷新消息</button>
-      <button :disabled="!unread.length" @click="mark()">全部已读</button>
+      <small>最近 30 条评论和回复</small>
+      <button type="button" :disabled="loading || marking" @click="retry++"><ForumIcon name="refresh" />刷新消息</button>
+      <button type="button" :disabled="loading || marking || !unread.length" @click="mark()">全部已读</button>
     </div>
-    <p v-if="loading">正在加载消息…</p>
-    <p v-else-if="!failed && !notices.length">收到的评论和回复会出现在这里。</p>
-    <div class="list">
-      <RouterLink v-for="item in notices" :key="item.id" :to="{ path: '/community', query: { post: item.postId, focus: item.id } }" @click="mark(item.id)">
-        <strong><b v-if="!seen.includes(item.id)">未读</b> {{ item.author }} {{ item.directReply ? '回复了你' : '评论了你的帖子' }}</strong>
-        <span>{{ item.excerpt }}</span>
-        <small>《{{ item.title }}》 · {{ new Date(item.createdAt).toLocaleString('zh-CN') }}</small>
-      </RouterLink>
-    </div>
-  </details>
+    <p v-if="loading" role="status">正在加载消息…</p>
+    <p v-else-if="failed" role="alert">消息加载失败，请刷新重试。</p>
+    <p v-else-if="syncFailed" role="alert">已读状态同步失败，请重试。</p>
+    <p v-else-if="!notices.length" class="empty"><ForumIcon name="bell" />收到的评论和回复会出现在这里。</p>
+    <RouterLink v-for="item in notices" :key="item.id"
+      :to="{ path: '/community', query: { post: item.postId, focus: item.id } }" @click="mark(item.id)">
+      <ForumAvatar :author="item.author" />
+      <div class="byline">
+        <strong>{{ item.author }}</strong>
+        <span>{{ item.directReply ? '回复了你' : '评论了你的帖子' }}</span>
+        <span v-if="!item.seen" class="unread">未读</span>
+        <time>{{ new Date(item.createdAt).toLocaleString('zh-CN', { dateStyle: 'medium', timeStyle: 'short' }) }}</time>
+      </div>
+      <span class="excerpt">{{ item.excerpt }}</span>
+      <small>《{{ item.title }}》</small>
+    </RouterLink>
+  </div>
 </template>
+
 <style scoped>
-details { padding: 14px 18px; background: #ffffffcb; border-radius: 16px; margin-bottom: 14px; }
-summary { cursor: pointer; font-weight: 600; }
-b { color: #a83825; background: #ffeae6; border-radius: 10px; padding: 3px 8px; font-size: 12px; }
-.controls { display:flex; align-items:center; flex-wrap:wrap; gap: 8px; margin: 12px 0; }
-small { color: #506881; margin-right: auto; }
-button { background: transparent; color: #2159b9; border: none; cursor: pointer; }
-button:disabled { opacity: .5; }
-.list { max-height: 350px; overflow: auto; }
-a { display:grid; gap:6px; color: #243d56; text-decoration:none; border-top:1px solid #dce6f2; padding: 14px 4px; overflow-wrap:anywhere; }
-a:hover { background: #edf5ff; }
+.inbox { color: var(--forum-muted); font-size: 14px; overflow-wrap: anywhere; }
+.controls, .byline { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.controls { margin-bottom: 12px; }
+.controls small { margin-right: auto; }
+small, time { font-size: 13px; }
+time { margin-left: auto; }
+button { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; border: 0; padding: 7px 9px; background: transparent; color: var(--forum-accent); border-radius: 7px; }
+button svg { width: 15px; height: 15px; }
+button:enabled:hover, a:hover { background: #f6f9ff; }
+a { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 7px 12px; color: inherit; text-decoration: none; border-top: 1px solid var(--forum-line); padding: 17px 4px; }
+.forum-avatar { width: 34px; height: 34px; grid-row: 1 / 4; }
+strong, .excerpt { color: var(--forum-ink); }
+.excerpt { line-height: 1.65; }
+.unread { font-size: 12px; padding: 2px 7px; background: #ebf2ff; color: var(--forum-accent); border-radius: 6px; }
+.empty { text-align: center; padding: 36px 0; }
+.empty svg { display: block; width: 28px; height: 28px; margin: 0 auto 12px; color: #879eb9; }
+[role=alert] { color: #a82d2d; }
+@media (max-width: 540px) {
+  .controls small, time { width: 100%; }
+  .controls button { padding: 8px 6px; }
+}
 </style>

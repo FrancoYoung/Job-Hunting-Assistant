@@ -193,6 +193,7 @@ A 的完整岗位选择/生成接续仍缺 C `TargetContinuationParticipant`，D
 | `docs/modules/profile/dependency-request.md` | 项目文档 |
 | `docs/modules/profile/fictional-profile.json` | 项目文档 |
 | `docs/modules/profile/fixtures/fictional-course-project.pdf` | 项目文档 |
+| `docs/modules/profile/fixtures/fictional-forum.sql` | 项目文档 |
 | `docs/modules/profile/forum.md` | 项目文档 |
 | `docs/modules/profile/library-ux-20261103.md` | 项目文档 |
 | `docs/modules/profile/pdf-extraction.md` | 项目文档 |
@@ -210,7 +211,11 @@ A 的完整岗位选择/生成接续仍缺 C `TargetContinuationParticipant`，D
 | `frontend/src/modules/profile/components/ExperienceEditor.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/profile/components/ExperienceHistory.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/profile/components/ExperienceInsights.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/profile/components/ForumAvatar.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/profile/components/ForumCommentEditor.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/profile/components/ForumIcon.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/profile/components/ForumInbox.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/profile/components/ForumPostCard.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/profile/components/GuestSync.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/profile/components/ImportCandidateReview.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/profile/components/ImportCandidateReview.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
@@ -248,11 +253,13 @@ A 的完整岗位选择/生成接续仍缺 C `TargetContinuationParticipant`，D
 | `frontend/src/modules/profile/experience-content.css` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/profile/index.ts` | 本模块唯一跨模块公开入口 |
 | `frontend/src/modules/profile/library.css` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/profile/pages/ForumPage.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/profile/pages/ForumPage.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/profile/pages/PdfImportPage.vue` | 解析候选、人工检查、确认与原件删除页面 |
 | `frontend/src/modules/profile/pages/PreferencesPage.vue` | 岗位、城市、到岗时间和实习时长页面 |
 | `frontend/src/modules/profile/pages/ProfileContinuationPage.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/profile/pages/ProfilePage.vue` | 经历录入、完整性检查与自定义模块页面 |
+| `frontend/src/modules/profile/pages/forum.css` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/profile/routes.ts` | 本模块路由，可独立增加页面 |
 
 <!-- ownership:end -->
