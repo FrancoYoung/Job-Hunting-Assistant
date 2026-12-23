@@ -150,6 +150,28 @@ class ResumeAdoptionMysqlIT {
         assertThat(reopened.path("autoAdoption").path("state").asText()).isEqualTo("DONE");
     }
 
+    @Test void scoreThePublishedVersionFromTheOriginalConversation() throws Exception {
+        createCandidate(true);
+        try (var thread = Executors.newSingleThreadExecutor()) {
+            assertThat(thread.submit(worker::runOnce).get(10, TimeUnit.SECONDS)).isTrue();
+        }
+        assertSinglePublication();
+        String path = CONVERSATIONS + "/" + conversationId;
+        var panel = data(get(path + "/score-panel"), session);
+        var current = data(get("/api/resume/" + resumeId), session).required("currentVersionId");
+        assertThat(panel.required("versionId")).isEqualTo(current);
+        var sectionId = panel.required("sections").get(0).required("sectionId").asText();
+        doReturn(mapper.valueToTree(ScoringServiceTest.fixture(List.of(), sectionId, REVISED))).when(ai).complete(anyList());
+        var report = data(postJson(path + "/scores", Map.of("requestId", "score-saved", "externalProcessingConsent", true,
+            "expectedVersionId", current, "expectedRevision", panel.required("revision"))), session);
+        assertThat(report.required("baseVersionId")).isEqualTo(current);
+        assertThat(data(get(path + "/score-panel"), session).required("reports").get(0)).isEqualTo(report);
+        var fork = data(postJson("/api/ai-tools/copilot/scores/" + report.required("id").asText()
+            + "/suggestions/s1/conversation", Map.of("requestId", "discuss-saved")), session);
+        assertThat(fork.required("base").required("versionId")).isEqualTo(current);
+        assertThat(data(get(path), session).required("base").required("versionId").asText()).isEqualTo(versionId);
+    }
+
     @Test void concurrentWorkersPublishOnceWithoutAnOpenPage() throws Exception {
         assertThat(createCandidate(true).path("autoAdoption").path("state").asText()).isEqualTo("PENDING");
         var entered = new CountDownLatch(1);

@@ -1,44 +1,78 @@
 <script setup lang="ts">
-import { onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { ApiError } from '@/shared/api/http'
 import type { JobTarget } from '@/modules/jobs'
 import type { CopilotConversation } from '../api/copilot'
-import { createScore, listScores, optimizeScore, type ScoreReport, type ScoreRequest } from '../api/score'
+import { createScore, getScorePanel, listScores, optimizeScore, type SavedScorePanel, type ScoreReport, type ScoreRequest } from '../api/score'
 const props = defineProps<{ conversation?: CopilotConversation; disabled?: boolean; configured?: boolean }>()
 const emit = defineEmits<{ optimize: [conversation: CopilotConversation]; busy: [busy: boolean] }>()
 const busy = ref(false), error = ref(''), report = ref<ScoreReport | null>(null)
 const hasTarget = ref(false), targetTitle = ref(''), requirements = ref(''), consent = ref(false)
 const pending = ref<ScoreRequest | null>(null)
+const panel = shallowRef<SavedScorePanel | null>(null)
+const notice = ref('')
+const formal = computed(() => props.conversation?.source === 'MODULE_SNAPSHOT')
+const awaitingAdoption = computed(() => formal.value && props.conversation?.adoption?.status === 'NOT_ADOPTED'
+  && ['PENDING', 'RUNNING', 'DONE'].includes(props.conversation.autoAdoption?.state ?? ''))
+const versionNotice = computed(() => {
+  const saved = panel.value, conversation = props.conversation
+  if (!saved || !conversation) return ''
+  const adoption = conversation.adoption
+  const version = adoption?.status === 'ADOPTED' && adoption.versionId === saved.versionId
+    ? `（第 ${adoption.versionNumber} 版）` : ''
+  const changed = saved.versionId !== conversation.base.versionId || saved.revision !== conversation.base.revision
+  return `评估最新保存的简历${version}。${changed ? '原对话保留当时的版本。' : ''}`
+})
 let selectedTarget: JobTarget | null = null
 let contextGeneration = 0
 const transfers = new Map<string, string>()
 const labels = { FULL: '完整证据', PARTIAL: '部分证据', MISSING: '缺少证据', UNVERIFIED: '未证实' }
 const dimensionLabels: Record<string, string> = { clarity: '表达清晰度', structure: '结构与信息组织', evidence: '事实支撑', specificity: '职责与成果具体性', targeting: '核心要求证据覆盖' }
 function sectionTitle(sectionId: string) {
-  return props.conversation?.base.sections.find(s => s.sectionId === sectionId)?.title || '相关经历'
+  const sections = formal.value ? panel.value?.sections : props.conversation?.base.sections
+  return sections?.find(s => s.sectionId === sectionId)?.title || '相关经历'
 }
-function targetSummaryLabel() {
-  if (props.conversation?.target) {
-    const { company, target } = props.conversation.target
-    return company ? `${company} · ${target.title}` : target.title
-  }
-  return props.conversation?.base.targetId ? '已绑定目标岗位' : '未指定岗位，仅评内容质量'
+function resetScore() {
+  panel.value = null; report.value = null; pending.value = null; consent.value = false
+  notice.value = ''; transfers.clear()
 }
 function edited() { report.value = null; pending.value = null; selectedTarget = null; error.value = '' }
-async function run(action: (isCurrent: () => boolean) => Promise<void>) {
-  const generation = contextGeneration
+function setBusy(value: boolean) {
+  if (busy.value === value) return
+  busy.value = value; emit('busy', value)
+}
+async function run(action: (isCurrent: () => boolean) => Promise<void>, mode: 'read' | 'write' = 'write'): Promise<void> {
+  const generation = ++contextGeneration
   const isCurrent = () => generation === contextGeneration
-  busy.value = true; emit('busy', true); error.value = ''
+  setBusy(true); error.value = ''; notice.value = ''
   try { await action(isCurrent) } catch (e) {
     if (!isCurrent()) return
+    const stale = e instanceof ApiError && ['STALE_SCORE', 'STALE_CONTEXT'].includes(e.code)
+    if (formal.value && (stale || (e instanceof ApiError && e.status === 404))) {
+      resetScore()
+      // Never replay a submission after the user-approved revision has changed.
+      if (mode === 'write' && stale) return refresh(true)
+    }
     error.value = e instanceof Error ? e.message : '评分请求失败，请重试。'
     if (e instanceof ApiError && [404, 409].includes(e.status)) report.value = null
-  } finally { if (isCurrent()) { busy.value = false; emit('busy', false) } }
+  } finally { if (isCurrent()) setBusy(false) }
 }
-async function refresh() {
-  if (!props.conversation) return
+async function refresh(afterConflict = false): Promise<void> {
+  if (!props.conversation || awaitingAdoption.value) return
   const id = props.conversation.id
   await run(async isCurrent => {
+    if (formal.value) {
+      const saved = await getScorePanel(id)
+      if (!isCurrent()) return
+      const old = panel.value
+      const changed = old && (saved.versionId !== old.versionId || saved.revision !== old.revision || saved.profileRevision !== old.profileRevision)
+      if (changed) resetScore()
+      panel.value = saved
+      report.value = saved.reports.at(-1) ?? null
+      if (pending.value && report.value?.requestId === pending.value.requestId) pending.value = null
+      if (afterConflict || changed) notice.value = '评分依据已更新，请核对最新版本并重新授权评分。'
+      return
+    }
     const reports = await listScores(id)
     if (!isCurrent() || props.conversation?.id !== id) return
     const latest = reports[reports.length - 1] ?? null
@@ -48,29 +82,34 @@ async function refresh() {
       hasTarget.value = Boolean(latest.target); targetTitle.value = latest.target?.title ?? ''
       requirements.value = latest.target?.coreRequirements.join('\n') ?? ''
     }
-  })
+  }, 'read')
 }
 watch([() => props.conversation?.id, () => props.conversation?.base.versionId,
-  () => props.conversation?.base.revision, () => props.conversation?.base.profileRevision], () => {
+  () => props.conversation?.base.revision, () => props.conversation?.base.profileRevision,
+  () => props.conversation?.adoption?.status, () => props.conversation?.adoption?.versionId,
+  () => props.conversation?.adoption?.currentVersion, () => props.conversation?.autoAdoption?.state], () => {
   contextGeneration++
-  report.value = null; pending.value = null; error.value = ''; consent.value = false
-  hasTarget.value = false; targetTitle.value = ''; requirements.value = ''; transfers.clear()
+  resetScore(); error.value = ''
+  hasTarget.value = false; targetTitle.value = ''; requirements.value = ''
   selectedTarget = props.conversation?.scoreOrigin?.target ?? null
   if (selectedTarget && props.conversation?.source === 'LOCAL_USER_SUPPLIED') {
     hasTarget.value = true; targetTitle.value = selectedTarget.title; requirements.value = selectedTarget.coreRequirements.join('\n')
   }
-  if (props.conversation) void refresh()
-  else if (busy.value) { busy.value = false; emit('busy', false) }
+  if (props.conversation && !awaitingAdoption.value) void refresh()
+  else setBusy(false)
 }, { immediate: true })
-onBeforeUnmount(() => { contextGeneration++ })
+onBeforeUnmount(() => { contextGeneration++; setBusy(false) })
 async function score() {
-  if (!props.conversation || busy.value || props.disabled) return
+  if (!props.conversation || busy.value || props.disabled || (formal.value && !panel.value)) return
   const id = props.conversation.id
   await run(async isCurrent => {
     if (!consent.value) throw new Error('请先允许将当前简历、事实及可选岗位资料发送至 DeepSeek 评分。')
     if (!pending.value) {
       pending.value = { requestId: crypto.randomUUID(), externalProcessingConsent: true }
-      if (props.conversation?.source === 'LOCAL_USER_SUPPLIED' && hasTarget.value) {
+      if (panel.value) {
+        pending.value.expectedVersionId = panel.value.versionId
+        pending.value.expectedRevision = panel.value.revision
+      } else if (props.conversation?.source === 'LOCAL_USER_SUPPLIED' && hasTarget.value) {
         if (!targetTitle.value.trim()) { pending.value = null; throw new Error('请填写目标岗位名称。') }
         pending.value.localTarget = selectedTarget ?? { targetId: `local-${pending.value.requestId}`, revision: pending.value.requestId, title: targetTitle.value.trim(), sourceType: 'JD',
           coreRequirements: requirements.value.split('\n').map(x => x.trim()).filter(Boolean), bonusRequirements: [] }
@@ -96,9 +135,11 @@ async function optimize(suggestionId: string) {
     <header><div><p class="eyebrow">简历评估</p><h3>简历评分与优化建议</h3></div><span class="badge">智能评估</span></header>
     <p v-if="!conversation" class="muted">请先在对话工具中准备当前简历和事实资料，开启会话后即可评分。</p>
     <template v-else>
-      <p class="muted">评估本轮简历版本。无岗位目标时只评内容质量；评分是 AI 辅助审阅，不代表录用概率。</p>
+      <p v-if="awaitingAdoption" class="muted" role="status">正在保存优化后的简历，保存完成后会自动更新评分依据。</p>
+      <p v-else-if="formal && !panel && busy" class="muted" role="status">正在读取最新保存的简历…</p>
+      <p v-else class="muted">{{ formal ? versionNotice : '评估本轮手动提供的简历。' }}评分仅供参考，不代表录用概率。</p>
       <p v-if="configured === false" class="warning">AI 评分服务暂不可用，当前无法生成新评分；已有评分记录仍可查看。</p>
-      <fieldset :disabled="busy || disabled">
+      <fieldset v-if="!awaitingAdoption" :disabled="busy || disabled">
         <template v-if="conversation.source === 'LOCAL_USER_SUPPLIED'">
           <label class="check"><input v-model="hasTarget" type="checkbox" @change="edited">提供目标岗位（可选）</label>
           <div v-if="hasTarget" class="target-fields">
@@ -107,9 +148,10 @@ async function optimize(suggestionId: string) {
             <p class="muted">手动填写的岗位要求仅用于本次评分参考。</p>
           </div>
         </template>
-        <p v-else class="muted">评估目标：{{ targetSummaryLabel() }}</p>
-        <label class="check"><input v-model="consent" type="checkbox">允许将本轮简历、事实和岗位资料发送至 AI 服务进行评分</label>
-        <div class="actions"><button class="primary" :disabled="!consent" @click="score">{{ busy ? '处理中…' : pending ? '重试评分' : report ? '重新评分' : '开始评分' }}</button><button class="secondary" @click="refresh">刷新评分结果</button></div>
+        <p v-else-if="panel" class="muted">评估目标：{{ [panel.company, panel.targetTitle].filter(Boolean).join(' · ') || '未指定岗位，仅评内容质量' }}</p>
+        <p v-if="notice" class="muted" role="status">{{ notice }}</p>
+        <label class="check"><input v-model="consent" type="checkbox" :disabled="formal && !panel">允许将{{ formal ? '最新保存的简历' : '本轮简历' }}、事实和岗位资料发送至 AI 服务进行评分</label>
+        <div class="actions"><button class="primary" :disabled="!consent" @click="score">{{ busy ? '处理中…' : pending ? '重试评分' : report ? '重新评分' : '开始评分' }}</button><button class="secondary" @click="refresh()">刷新评分结果</button></div>
       </fieldset>
       <p v-if="error" class="error" role="alert">{{ error }}</p>
       <div v-if="report" class="report" aria-live="polite">

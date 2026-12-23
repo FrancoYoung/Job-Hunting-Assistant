@@ -1,13 +1,13 @@
 package com.jobassistant.modules.aitools;
 
 import com.jobassistant.modules.aitools.service.DeepSeekClient;
+import com.jobassistant.modules.profile.api.ProfileApi;
+import com.jobassistant.modules.resume.api.ResumeApi;
+import com.jobassistant.modules.resume.api.ResumeSnapshot;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.ObjectMapper;
 import static org.mockito.Mockito.*;
@@ -22,6 +22,43 @@ class ScoringHttpTest {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper mapper;
     @MockitoBean DeepSeekClient ai;
+    @MockitoSpyBean ResumeApi resumes;
+    @MockitoSpyBean ProfileApi profiles;
+
+    @Test void scorePanelShowsOnlyTheOwnersSavedRevisionAndRequiresThatRevisionOnSubmission() throws Exception {
+        var alice = AccountTestLogin.register(mvc);
+        var bob = AccountTestLogin.register(mvc);
+        doReturn(CopilotWorkflowTest.base()).when(resumes).getCurrentSnapshot("r1");
+        doReturn(CopilotWorkflowTest.facts()).when(profiles).getConfirmedSnapshot(anyString());
+        doReturn(null).when(profiles).getConfirmedDetails(anyString());
+        String conversations = "/api/ai-tools/copilot/conversations";
+        var response = mvc.perform(post(conversations).session(alice).with(csrf()).contentType("application/json").content("""
+            {"resumeId":"r1","versionId":"v1","externalProcessingConsent":true}
+            """)).andExpect(status().isOk()).andReturn().getResponse();
+        String path = conversations + "/" + mapper.readTree(response.getContentAsString()).path("data").path("id").asText();
+        var section = new ResumeSnapshot.Section("s1", "新版项目", "负责前端页面开发。", java.util.List.of("f1"));
+        doReturn(new ResumeSnapshot("r1", "v2", "rev2", "zh-CN", "", "", "p1", java.util.List.of(section)))
+            .when(resumes).getCurrentSnapshot("r1");
+        mvc.perform(get(path + "/score-panel").session(bob)).andExpect(status().isNotFound());
+        mvc.perform(get(path + "/score-panel").session(alice)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.versionId").value("v2")).andExpect(jsonPath("$.data.revision").value("rev2"))
+            .andExpect(jsonPath("$.data.profileRevision").value("p1")).andExpect(jsonPath("$.data.reports").isEmpty())
+            .andExpect(jsonPath("$.data.sections[0].title").value("新版项目"))
+            .andExpect(jsonPath("$.data.sections[0].content").doesNotExist()).andExpect(jsonPath("$.data.facts").doesNotExist());
+        mvc.perform(post(path + "/scores").session(alice).with(csrf()).contentType("application/json").content("""
+            {"requestId":"old","externalProcessingConsent":true,"expectedVersionId":"v1","expectedRevision":"rev1"}
+            """)).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("STALE_SCORE"));
+        verify(ai, never()).complete(anyList());
+        when(ai.model()).thenReturn("deepseek-flash");
+        doReturn(mapper.valueToTree(ScoringServiceTest.fixture(java.util.List.of()))).when(ai).complete(anyList());
+        mvc.perform(post(path + "/scores").session(alice).with(csrf()).contentType("application/json").content("""
+            {"requestId":"latest","externalProcessingConsent":true,"expectedVersionId":"v2","expectedRevision":"rev2"}
+            """)).andExpect(status().isOk()).andExpect(jsonPath("$.data.baseVersionId").value("v2"))
+            .andExpect(jsonPath("$.data.baseRevision").value("rev2"));
+        mvc.perform(get(path).session(alice)).andExpect(status().isOk()).andExpect(jsonPath("$.data.base.versionId").value("v1"));
+        verify(ai).complete(anyList());
+    }
+
     @Test void scoresAndSuggestionsAreScopedAndHandoffStillRequiresCandidateValidation() throws Exception {
         when(ai.configured()).thenReturn(true); when(ai.model()).thenReturn("deepseek-flash");
         var counter = new java.util.concurrent.atomic.AtomicInteger();
