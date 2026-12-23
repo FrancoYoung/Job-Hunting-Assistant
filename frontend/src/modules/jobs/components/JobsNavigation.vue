@@ -7,6 +7,7 @@ defineProps<{ admin?: boolean; subnavigation?: boolean }>()
   <nav aria-label="岗位模块导航" class="jobs-nav" :class="{
     'jobs-subnavigation': subnavigation,
     'jobs-index-navigation': subnavigation && route.name === 'JobsPage',
+    'with-management': admin,
   }">
     <div class="jobs-navigation-inner">
       <RouterLink to="/jobs" :aria-current="route.path === '/jobs' || route.path.startsWith('/jobs/positions/') ? 'page' : undefined">职位</RouterLink>
@@ -67,6 +68,13 @@ a.router-link-exact-active { background: #244e3c; color: white; }
 }
 .jobs-index-navigation a:hover { background: #ffffff85; color: #214ca6; }
 .jobs-index-navigation a.router-link-exact-active { background: #fffffff2; color: #1c50bc; box-shadow: 0 1px 5px #577a9b29; }
+@media (max-width: 440px) {
+  .jobs-subnavigation.with-management .jobs-navigation-inner {
+    width: 92vw; justify-content: space-between; gap: 1px;
+  }
+  .jobs-subnavigation.with-management a { font-size: clamp(12px, 3.4vw, 13px); }
+  .jobs-index-navigation.with-management a { padding-inline: clamp(5px, 2vw, 10px); }
+}
 @media (prefers-reduced-transparency: reduce) {
   .jobs-subnavigation { background: #f1f7ff; }
 }

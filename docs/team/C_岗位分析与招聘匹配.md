@@ -107,6 +107,7 @@
 | `backend/src/main/java/com/jobassistant/modules/jobs/domain/MatchingRule.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/jobs/domain/Requirement.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/jobs/domain/TargetRequirements.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/jobs/integration/CampusHttpClient.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/jobs/integration/CampusJobsSource.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/jobs/integration/JobsAiClient.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/jobs/integration/JsonRecruitmentSource.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
@@ -147,6 +148,7 @@
 | `backend/src/test/java/com/jobassistant/modules/jobs/JobsStoreTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/test/java/com/jobassistant/modules/jobs/JobsWorkflowTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/test/java/com/jobassistant/modules/jobs/MatchingServiceTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/test/java/com/jobassistant/modules/jobs/integration/OfficialCampusJobsSourceTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `docs/modules/jobs/.gitignore` | 项目文档 |
 | `docs/modules/jobs/README.md` | 本模块接口、示例及开发说明 |
 | `docs/modules/jobs/collect_public_jobs.py` | 项目文档 |

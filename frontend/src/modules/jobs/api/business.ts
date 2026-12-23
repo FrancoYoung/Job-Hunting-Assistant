@@ -65,7 +65,11 @@ export const recommend = (kind: Kind, filters: RecommendationFilters, options: R
   write<Recommendation[]>(kind === 'profiles' ? '/recommendations' : '/recruitment-recommendations', 'POST', { ...filters, ...options })
 export const collectionRuns = () => request<Resource<Run>[]>(root + '/admin/collection-runs')
 export interface CampusSource { id: string; name: string; scope: string; url: string }
-export interface CampusResult { source: string; status: string; scanned: number; received: number; created: number; updated: number; preserved: number; skipped: number; bounded: boolean; errorCode: string }
+export interface CampusResult {
+  source: string; status: string; scanned: number; received: number; created: number; updated: number
+  preserved: number; skipped: number; bounded: boolean; errorCode: string
+  failedDetails?: number; failedPages?: number
+}
 export interface CampusBatch { status: string; startedAt: string; finishedAt: string | null; results: CampusResult[] }
 export const campusSources = () => request<CampusSource[]>(root + '/admin/public-collection/sources')
 export const campusRuns = () => request<Resource<CampusBatch>[]>(root + '/admin/public-collection/runs')

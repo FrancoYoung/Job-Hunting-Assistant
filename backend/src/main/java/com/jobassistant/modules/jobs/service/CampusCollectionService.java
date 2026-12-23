@@ -54,9 +54,17 @@ public class CampusCollectionService {
             results.set(i, result(provider, "RUNNING", ""));
             run = save(run, "RUNNING", null, results);
             int created = 0, updated = 0, preserved = 0, skipped = 0, scanned = 0, received = 0;
-            boolean bounded = false; String error = "";
+            int failedDetails = 0, failedPages = 0;
+            boolean bounded = false;
+            String fetchError = "", importError = "";
             try {
-                var fetched = source.fetch(provider); scanned = fetched.scanned(); received = fetched.vacancies().size(); bounded = fetched.bounded();
+                var fetched = source.fetch(provider);
+                scanned = fetched.scanned();
+                received = fetched.vacancies().size();
+                bounded = fetched.bounded();
+                failedDetails = fetched.failedDetails();
+                failedPages = fetched.failedPages();
+                fetchError = fetched.errorCode();
                 var seen = new HashSet<String>();
                 for (var vacancy : fetched.vacancies()) {
                     if (Thread.currentThread().isInterrupted()) throw new JobsException(503, "JOBS_COLLECTION_INTERRUPTED", "采集中断");
@@ -68,12 +76,16 @@ public class CampusCollectionService {
                             case "PRESERVED" -> preserved++;
                             default -> skipped++;
                         }
-                    } catch (JobsException | IllegalArgumentException e) { skipped++; error = "JOBS_SOME_ITEMS_SKIPPED"; }
+                    } catch (JobsException | IllegalArgumentException e) { skipped++; importError = "JOBS_SOME_ITEMS_SKIPPED"; }
                 }
-            } catch (JobsException e) { error = e.code(); }
-            catch (RuntimeException e) { error = "JOBS_COLLECTION_FAILED"; }
-            String status = error.isEmpty() ? "SUCCEEDED" : created + updated + preserved > 0 ? "PARTIAL" : "FAILED";
-            results.set(i, new Result(provider, status, scanned, received, created, updated, preserved, skipped, bounded, error));
+            } catch (JobsException e) { importError = e.code(); }
+            catch (RuntimeException e) { importError = "JOBS_COLLECTION_FAILED"; }
+            // Keep the source error even when individual vacancies also fail validation.
+            String error = fetchError.isEmpty() ? importError : fetchError;
+            boolean hasPartialResult = fetchError.isEmpty() ? created + updated + preserved > 0 : received > 0;
+            String status = error.isEmpty() ? "SUCCEEDED" : hasPartialResult ? "PARTIAL" : "FAILED";
+            results.set(i, new Result(provider, status, scanned, received, created, updated, preserved, skipped, bounded,
+                    error, failedDetails, failedPages));
             run = save(run, "RUNNING", null, results);
         }
         long successes = results.stream().filter(r -> "SUCCEEDED".equals(r.status())).count();

@@ -14,7 +14,7 @@ function submit() {
 }
 </script>
 <template>
-  <form class="editor" :class="{ 'jd-editor': mode === 'jd' }" @submit.prevent="submit"><fieldset :disabled="busy">
+  <form class="editor" :class="mode === 'jd' ? 'jd-editor' : 'admin-editor'" @submit.prevent="submit"><fieldset :disabled="busy">
     <legend>{{ mode === 'jd' ? '核对岗位要求' : '岗位信息' }}</legend>
     <label>岗位名称<input v-model="draft.title" required maxlength="160"></label>
     <label v-if="mode === 'profiles'">分类<select v-model="draft.categoryId" required><option value="">请选择</option><option v-for="c in categories" :key="c.id" :value="c.id">{{ c.value.name }}</option></select></label>
@@ -35,19 +35,22 @@ function submit() {
       <label>程度<select v-model="requirement.requiredLevel"><option :value="null">未说明</option><option :value="1">了解</option><option :value="2">使用过</option><option :value="3">熟练</option></select></label>
       <label class="quote-field">岗位原文依据<textarea v-model="requirement.sourceQuote" :required="mode === 'jd'" rows="2"></textarea></label>
       <label v-if="mode !== 'jd'">学习建议<textarea v-model="requirement.learningAdvice" rows="2"></textarea></label>
-      <button type="button" @click="draft.requirements.splice(index, 1)">删除此项</button>
+      <button type="button" :class="mode !== 'jd' && 'admin-btn danger small'" @click="draft.requirements.splice(index, 1)">删除此项</button>
     </div>
-    <button type="button" @click="addRequirement">添加能力要求</button>
-    <div class="actions"><button type="submit" class="primary-button">{{ busy ? '保存中…' : mode === 'jd' ? '确认岗位要求' : '保存岗位' }}</button><button type="button" @click="$emit('cancel')">取消</button></div>
+    <button type="button" :class="mode !== 'jd' && 'admin-btn small'" @click="addRequirement">添加能力要求</button>
+    <div class="actions">
+      <button type="submit" :class="mode === 'jd' ? 'primary-button' : 'admin-btn primary'">{{ busy ? '保存中…' : mode === 'jd' ? '确认岗位要求' : '保存岗位' }}</button>
+      <button type="button" :class="mode !== 'jd' && 'admin-btn'" @click="$emit('cancel')">取消</button>
+    </div>
   </fieldset></form>
 </template>
 <style scoped>
-.editor { margin: 20px 0; } fieldset { border: 1px solid #cbdcd5; border-radius: 12px; padding: 20px; }
-label { display: grid; gap: 6px; margin: 12px 0; } input, select, textarea { box-sizing: border-box; width: 100%; border: 1px solid #bacbc5; border-radius: 6px; padding: 10px; font: inherit; background: white; color: #193a30; }
+label { display: grid; gap: 6px; }
+input, select, textarea { box-sizing: border-box; width: 100%; }
 textarea { resize: vertical; } .conditions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
-.requirement-edit { padding: 16px; background: #f3f7f5; border-radius: 8px; margin: 12px 0; }
-.actions { display: flex; gap: 12px; margin-top: 24px; } button { cursor: pointer; padding: 10px 16px; border: 1px solid #739386; border-radius: 6px; } button:disabled { cursor: wait; opacity: .6; }
-@media (max-width: 600px) { .conditions { grid-template-columns: 1fr; } fieldset { padding: 12px; } }
+.jd-editor .requirement-edit { padding: 16px; margin: 12px 0; }
+.actions { display: flex; gap: 12px; margin-top: 24px; } .jd-editor button:disabled { cursor: wait; opacity: .6; }
+@media (max-width: 600px) { .conditions { grid-template-columns: 1fr; } }
 
 .jd-editor { margin: 18px 0 0; }
 .jd-editor fieldset { margin: 0; padding: 5px 0 0; min-width: 0; border: 0; border-top: 1px solid var(--detail-line); border-radius: 0; }
@@ -76,4 +79,29 @@ textarea { resize: vertical; } .conditions { display: grid; grid-template-column
 .jd-editor .requirement-edit button { justify-self: start; color: #8b443a; }
 .jd-editor .actions { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--detail-line); }
 .jd-editor .primary-button { border-color: #396bce; color: #fff; background: linear-gradient(#3979ed, #2255be); }
+
+.admin-editor { margin: 16px 0 0; }
+.admin-editor fieldset {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px;
+  min-width: 0; padding: 16px 0 0; margin: 0; border: 0; border-top: 1px solid var(--admin-line); border-radius: 0;
+}
+.admin-editor legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.admin-editor label { margin: 0; min-width: 0; color: var(--jh-ink); font: 550 13px/1.5 var(--jh-sans); }
+.admin-editor fieldset > :is(.conditions, .requirement-edit, h3, p, .actions, button, label:first-of-type, label:has(textarea)) { grid-column: 1 / -1; }
+.admin-editor .conditions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.admin-editor h3 { margin: 5px 0 0; padding-top: 18px; font-size: 16px; border-top: 1px solid var(--admin-line); }
+.admin-editor h3 + p { margin: -7px 0 0; font-size: 13px; color: var(--admin-muted); }
+.admin-editor .requirement-edit {
+  display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 12px; margin: 0;
+  padding: 14px; border: 1px solid var(--admin-line); border-radius: 14px; background: var(--admin-wash);
+}
+.admin-editor .requirement-edit label { grid-column: span 6; }
+.admin-editor .requirement-edit label:has(select) { grid-column: span 3; }
+.admin-editor .requirement-edit button { grid-column: 1 / -1; justify-self: end; }
+.admin-editor fieldset > button { justify-self: start; }
+.admin-editor .actions { margin: 4px 0 0; padding-top: 16px; border-top: 1px solid var(--admin-line); flex-wrap: wrap; }
+@media (max-width: 650px) {
+  .admin-editor :is(fieldset, .conditions, .requirement-edit) { grid-template-columns: minmax(0, 1fr); }
+  .admin-editor .requirement-edit :is(label, label:has(select)) { grid-column: auto; }
+}
 </style>

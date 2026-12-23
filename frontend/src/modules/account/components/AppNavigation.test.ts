@@ -20,6 +20,7 @@ async function render(role: CurrentUser['role'] | null, path = '/jobs?keyword=vu
     ['/resumes', 'ResumeListPage'], ['/resumes/editor', 'ResumeEditorPage'], ['/resumes/versions', 'ResumeVersionsPage'],
     ['/ai-tools', 'AiToolsPage'], ['/ai-tools/photo', 'PhotoPage'], ['/ai-tools/translate', 'TranslationPage'],
     ['/admin/users', 'UserAdminPage'], ['/admin/jobs', 'JobAdminPage'], ['/admin/deletion-jobs', 'DeletionJobsPage'],
+    ['/admin/deletion-jobs/:jobId', 'DeletionJobPage'],
   ]
   const router = createRouter({
     history: createMemoryHistory(),
@@ -68,7 +69,23 @@ describe('product navigation', () => {
   it('only admins receive the separate management navigation', async () => {
     const html = await render('ADMIN')
     expect(html).toContain('aria-label="管理中心"')
+    expect(html).not.toContain('aria-label="管理栏目"')
+    expect(html).not.toContain('admin-shell')
     for (const path of ['/admin/users', '/admin/jobs', '/admin/deletion-jobs']) expect(html).toContain(`href="${path}"`)
+  })
+  it.each([
+    ['/admin/users', '用户管理'], ['/admin/jobs', '岗位数据管理'],
+    ['/admin/deletion-jobs', '账号删除任务'], ['/admin/deletion-jobs/example', '账号删除任务'],
+  ])('keeps a single current section in the admin workspace on %s', async (path, title) => {
+    const html = await render('ADMIN', path)
+    expect(html).toContain('admin-shell')
+    const tabs = html.match(/<nav[^>]*aria-label="管理栏目"[\s\S]*?<\/nav>/)?.[0] ?? ''
+    expect(tabs.match(/aria-current="page"/g)).toHaveLength(1)
+    expect(tabs).toMatch(new RegExp(`aria-current="page"[^>]*>${title}</a>`))
+    expect(html).not.toContain('aria-label="岗位模块导航"')
+    for (const role of ['STUDENT', null] as const) {
+      expect(await render(role, path)).not.toMatch(/admin-shell|管理中心|管理栏目/)
+    }
   })
   it('shows plain creation and editor labels with their return links', async () => {
     expect(await render('STUDENT', '/resumes')).not.toContain('aria-label="简历导航"')

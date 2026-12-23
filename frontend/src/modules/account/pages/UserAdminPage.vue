@@ -2,6 +2,7 @@
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import type { AdminUser } from '../api/types'
+import { avatarInitial } from '../avatar'
 import { useAdminUsers } from '../adminUsers'
 import { useDeletion } from '../deletion'
 import { cleanupModuleLabels, impactLabels } from '../workflowLabels'
@@ -51,84 +52,279 @@ watch(selected, async (row) => {
   }
 })
 
-function formatDate(value: string): string {
-  return new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
+const registrationTime = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short' })
+function resetFilters() {
+  filters.query = ''
+  filters.status = ''
+  void users.load(1)
 }
 onMounted(() => { void users.load() })
 onBeforeUnmount(() => { dialog.value?.close(); deleteDialog.value?.close() })
 </script>
 
 <template>
-  <section>
-    <span class="eyebrow">管理员</span><h1>用户管理</h1>
-    <p class="muted">查询账号并调整学生账号状态。禁用会使已有登录会话失效，恢复后用户需要重新登录。</p>
-    <RouterLink to="/admin/deletion-jobs">查看删除任务</RouterLink>
-    <div v-if="!isAdmin" class="module-card" role="alert"><h2>无权访问</h2><p>只有管理员可以查看用户列表。</p></div>
+  <section class="admin-page">
+    <header class="admin-heading">
+      <div>
+        <h1>用户管理</h1>
+        <p>仅可禁用、恢复或删除学生账号。</p>
+      </div>
+      <button class="admin-btn" type="button" :disabled="loading || changing || !isAdmin" @click="users.load(page)">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 4v6h-6M3 20v-6h6M20.8 10a9 9 0 0 0-16.5-2.6M3.2 14a9 9 0 0 0 16.5 2.6" />
+        </svg>
+        刷新列表
+      </button>
+    </header>
+    <div v-if="!isAdmin" class="admin-message error" role="alert">只有管理员可以查看用户列表。</div>
     <template v-else>
-      <div class="module-card">
-        <form class="filter-form" @submit.prevent="users.load(1)">
-          <div class="filter-field"><label for="user-query">用户名</label><input id="user-query" v-model="filters.query" maxlength="32" placeholder="输入用户名关键词" autocomplete="off" :disabled="changing" /></div>
-          <div class="filter-field"><label for="user-status">账号状态</label><select id="user-status" v-model="filters.status" :disabled="changing"><option value="">全部</option><option value="ACTIVE">正常</option><option value="DISABLED">已禁用</option><option value="DELETING">删除处理中</option><option value="DELETED">已删除</option></select></div>
-          <div class="filter-field page-size"><label for="user-page-size">每页数量</label><select id="user-page-size" v-model.number="filters.size" :disabled="changing"><option :value="10">10</option><option :value="20">20</option><option :value="50">50</option><option :value="100">100</option></select></div>
-          <button class="primary-button" type="submit" :disabled="loading || changing">{{ loading ? '查询中…' : '查询' }}</button>
+      <div class="admin-panel users-panel">
+        <form class="filter-form" role="search" aria-label="查询用户" @submit.prevent="users.load(1)">
+          <div class="search-field">
+            <label for="user-query" class="visually-hidden">用户名</label>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+              <circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/>
+            </svg>
+            <input id="user-query" v-model="filters.query" class="admin-input" type="search" maxlength="32"
+              placeholder="搜索用户名" autocomplete="off" :disabled="changing" />
+          </div>
+          <label class="visually-hidden" for="user-status">账号状态</label>
+          <select id="user-status" v-model="filters.status" class="admin-input" :disabled="changing">
+            <option value="">全部状态</option>
+            <option v-for="(label, key) in statusLabels" :key="key" :value="key">{{ label }}</option>
+          </select>
+          <button class="admin-btn primary" type="submit" :disabled="loading || changing">{{ loading ? '查询中…' : '查询' }}</button>
+          <button class="admin-btn" type="button" :disabled="loading || changing" @click="resetFilters">重置</button>
         </form>
-        <p v-if="notice" class="success-message" role="status">{{ notice }}</p>
-        <div v-if="error" class="error-message" role="alert"><span>{{ error }}</span><button type="button" :disabled="loading || changing" @click="users.load(page)">重试查询</button></div>
-        <p v-if="loading" role="status" aria-live="polite">正在加载用户列表…</p>
-        <p v-else-if="!items.length && !error" class="empty-state">没有符合条件的账号。</p>
-        <div v-if="items.length" class="table-scroll">
-          <table><caption class="visually-hidden">用户账号、角色、状态和注册时间</caption>
-            <thead><tr><th scope="col">用户名</th><th scope="col">角色</th><th scope="col">状态</th><th scope="col">注册时间</th><th scope="col">操作</th></tr></thead>
-            <tbody><tr v-for="row in items" :key="row.userId"><th scope="row">{{ row.username || '已清除账号资料' }}</th><td>{{ row.role === 'ADMIN' ? '管理员' : '学生' }}</td><td><span class="status-badge" :class="row.status.toLowerCase()">{{ statusLabels[row.status] }}</span></td><td>{{ formatDate(row.createdAt) }}</td><td>
-              <button v-if="users.canModify(row)" type="button" class="row-action" :class="{ destructive: row.status === 'ACTIVE' }" :disabled="changing || loading" @click="openConfirmation(row, $event)">{{ row.status === 'ACTIVE' ? '禁用' : '恢复' }}</button>
-              <span v-else class="muted">{{ row.role === 'ADMIN' ? '管理员只读' : '状态不可调整' }}</span>
-              <button v-if="row.role === 'STUDENT' && row.status !== 'DELETED' && row.userId !== session.user.value?.userId" type="button" class="row-action destructive deletion-action" :disabled="changing || loading || submitting" @click="openDeletion(row, $event)">{{ row.status === 'DELETING' ? '查看删除预览' : '删除预览' }}</button>
-            </td></tr></tbody>
+        <p v-if="notice" class="admin-message success" role="status">{{ notice }}</p>
+        <div v-if="error" class="admin-message error query-error" role="alert">
+          <span>{{ error }}</span>
+          <button class="admin-btn small" type="button" :disabled="loading || changing" @click="users.load(page)">重试查询</button>
+        </div>
+        <div v-if="loading" class="admin-empty" role="status">正在加载用户列表…</div>
+        <div v-else-if="!items.length && !error" class="admin-empty" role="status">
+          没有符合条件的账号，请更换用户名或调整状态筛选。
+        </div>
+        <div v-if="items.length" class="admin-scroll">
+          <table class="admin-table users-table">
+            <caption class="visually-hidden">用户账号、角色、状态和注册时间</caption>
+            <thead>
+              <tr>
+                <th scope="col">用户名</th>
+                <th scope="col">角色</th>
+                <th scope="col">状态</th>
+                <th scope="col">注册时间</th>
+                <th scope="col" class="actions-col">操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="row in items" :key="row.userId">
+                <th scope="row" class="username">
+                  <div>
+                    <span class="initial" :class="{ admin: row.role === 'ADMIN' }" aria-hidden="true">{{ avatarInitial(row.username).toUpperCase() }}</span>
+                    <span>{{ row.username || '已清除账号资料' }}</span>
+                  </div>
+                </th>
+                <td class="role">
+                  <span v-if="row.role === 'ADMIN'" class="role-admin">管理员</span>
+                  <template v-else>学生</template>
+                </td>
+                <td class="state">
+                  <span class="admin-status" :class="{
+                    positive: row.status === 'ACTIVE', warning: row.status === 'DISABLED', negative: row.status === 'DELETING',
+                  }">{{ statusLabels[row.status] }}</span>
+                </td>
+                <td class="registered">
+                  <span class="date-label">注册于 </span><time :datetime="row.createdAt">{{ registrationTime.format(new Date(row.createdAt)) }}</time>
+                </td>
+                <td class="actions-col">
+                  <div class="actions">
+                    <button v-if="users.canModify(row)" type="button" class="admin-btn small" :disabled="changing || loading"
+                      @click="openConfirmation(row, $event)">{{ row.status === 'ACTIVE' ? '禁用' : '恢复' }}</button>
+                    <span v-else-if="row.role === 'ADMIN' || row.status !== 'DELETING'" class="readonly">
+                      {{ row.role === 'ADMIN' ? '管理员只读' : '状态不可调整' }}
+                    </span>
+                    <button v-if="row.role === 'STUDENT' && row.status !== 'DELETED' && row.userId !== session.user.value?.userId"
+                      type="button" class="admin-btn small danger" :disabled="changing || loading || submitting"
+                      @click="openDeletion(row, $event)">{{ row.status === 'DELETING' ? '查看删除预览' : '删除预览' }}</button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
           </table>
         </div>
-        <div class="pagination"><span>{{ loading ? '正在查询账号…' : `共 ${total} 个账号 · 第 ${page} / ${pageCount} 页` }}</span><div><button type="button" :disabled="page <= 1 || loading || changing" @click="users.load(page - 1)">上一页</button><button type="button" :disabled="page >= pageCount || loading || changing" @click="users.load(page + 1)">下一页</button></div></div>
+        <div v-if="items.length" class="admin-pagination">
+          <span>共 {{ total }} 个账号</span>
+          <div class="pager">
+            <label for="user-page-size">每页</label>
+            <select id="user-page-size" v-model.number="filters.size" class="admin-input" :disabled="loading || changing" @change="users.load(1)">
+              <option v-for="n in [10, 20, 50, 100]" :key="n" :value="n">{{ n }}</option>
+            </select>
+            <template v-if="pageCount > 1">
+              <button type="button" class="admin-btn small" :disabled="page <= 1 || loading || changing" @click="users.load(page - 1)">上一页</button>
+              <span>第 {{ page }} / {{ pageCount }} 页</span>
+              <button type="button" class="admin-btn small" :disabled="page >= pageCount || loading || changing" @click="users.load(page + 1)">下一页</button>
+            </template>
+          </div>
+        </div>
       </div>
 
-      <dialog ref="dialog" class="status-dialog" aria-labelledby="status-dialog-title" aria-describedby="status-dialog-description" @cancel.prevent="users.cancelSelection()" @close="users.cancelSelection()">
+      <dialog ref="dialog" class="status-dialog" aria-labelledby="status-dialog-title" aria-describedby="status-dialog-description"
+        @cancel.prevent="users.cancelSelection()" @close="users.cancelSelection()">
         <template v-if="selected">
           <h2 id="status-dialog-title">{{ targetStatus === 'DISABLED' ? '禁用' : '恢复' }}账号 {{ selected.username }}</h2>
-          <p id="status-dialog-description">{{ targetStatus === 'DISABLED' ? '确认后，这个学生账号将无法登录，已有登录会话也会失效。该操作不会删除账号或求职资料。' : '确认后，这个学生账号可以重新登录。之前失效的会话不会恢复。' }}</p>
-          <p v-if="actionError" class="error-message" role="alert">{{ actionError }}</p>
-          <div class="dialog-actions"><button ref="cancelButton" type="button" autofocus :disabled="changing" @click="users.cancelSelection()">取消</button><button type="button" class="primary-button" :class="{ 'danger-button': targetStatus === 'DISABLED' }" :disabled="changing || selectionStale" @click="users.confirmChange()">{{ changing ? '正在提交…' : targetStatus === 'DISABLED' ? '确认禁用' : '确认恢复' }}</button></div>
+          <p id="status-dialog-description">
+            {{ targetStatus === 'DISABLED'
+              ? '禁用后，该学生将无法登录，现有会话也会失效。账号和求职资料会保留。'
+              : '恢复后，该学生可以重新登录。之前失效的会话不会恢复。' }}
+          </p>
+          <p v-if="actionError" class="admin-message error" role="alert">{{ actionError }}</p>
+          <div class="dialog-actions">
+            <button ref="cancelButton" class="admin-btn" type="button" autofocus :disabled="changing" @click="users.cancelSelection()">取消</button>
+            <button type="button" class="admin-btn primary" :class="{ danger: targetStatus === 'DISABLED' }"
+              :disabled="changing || selectionStale" @click="users.confirmChange()">
+              {{ changing ? '正在提交…' : targetStatus === 'DISABLED' ? '确认禁用' : '确认恢复' }}
+            </button>
+          </div>
         </template>
       </dialog>
-      <dialog ref="deleteDialog" class="status-dialog deletion-dialog" aria-labelledby="deletion-dialog-title" aria-describedby="deletion-dialog-description" @cancel.prevent="deletions.closePreview()" @close="deletions.closePreview()">
+
+      <dialog ref="deleteDialog" class="status-dialog deletion-dialog" aria-labelledby="deletion-dialog-title" aria-describedby="deletion-dialog-description"
+        @cancel.prevent="deletions.closePreview()" @close="deletions.closePreview()">
         <h2 id="deletion-dialog-title">{{ preview ? `删除账号 ${preview.user.username || '已清除账号资料'}` : '账号删除预览' }}</h2>
-        <p id="deletion-dialog-description">确认提交后，账号将停止登录和新增业务任务，系统会逐项清理关联资料。全部步骤完成后才会显示删除完成。</p>
-        <p v-if="previewLoading" role="status">正在查询影响范围和清理能力…</p><p v-if="previewError" class="error-message" role="alert">{{ previewError }}</p>
+        <p id="deletion-dialog-description">提交后，该账号将无法登录或发起新任务。系统会逐项清理关联资料，全部完成后才会标记为已删除。</p>
+        <p v-if="previewLoading" role="status">正在检查影响范围和清理服务…</p>
+        <p v-if="previewError" class="admin-message error" role="alert">{{ previewError }}</p>
         <template v-if="preview">
-          <h3>影响范围</h3><ul><li v-for="category in preview.impactCategories" :key="category">{{ impactLabels[category] || category }}</li></ul>
-          <h3>清理能力</h3><ul><li v-for="dependency in preview.dependencies" :key="dependency.module">{{ cleanupModuleLabels[dependency.module] }}：{{ dependency.ready ? '已就绪' : '尚未接入' }}</li></ul>
-          <p v-if="!preview.canDelete || previewStale" class="warning-message">{{ preview.blockReason === 'ACCOUNT_STATE_CONFLICT' ? '账号当前状态不允许再次提交删除，请查看已有任务或重新查询。' : '清理条件尚未全部就绪，当前不能提交删除。你仍可以使用账号禁用功能。' }}</p>
-          <RouterLink v-if="preview.existingJobId" :to="{ name: 'DeletionJobPage', params: { jobId: preview.existingJobId } }">查看已有删除任务</RouterLink>
-          <div v-if="preview.canDelete && !preview.existingJobId && !previewStale" class="confirmation-field"><label for="deletion-username">请输入完整用户名 {{ preview.user.username }} 确认</label><input id="deletion-username" v-model="confirmationUsername" autocomplete="off" spellcheck="false" :disabled="submitting" /><p>删除操作不可恢复，请先核对目标账号和影响范围。</p></div>
+          <div class="preview-details">
+            <section>
+              <h3>影响范围</h3>
+              <ul>
+                <li v-for="category in preview.impactCategories" :key="category">{{ impactLabels[category] || category }}</li>
+              </ul>
+            </section>
+            <section>
+              <h3>清理服务</h3>
+              <ul>
+                <li v-for="dependency in preview.dependencies" :key="dependency.module" class="dependency">
+                  {{ cleanupModuleLabels[dependency.module] }}
+                  <span class="admin-status" :class="dependency.ready ? 'positive' : 'warning'">{{ dependency.ready ? '已就绪' : '尚未接入' }}</span>
+                </li>
+              </ul>
+            </section>
+          </div>
+          <p v-if="!preview.canDelete || previewStale" class="admin-message warning">
+            {{ preview.blockReason === 'ACCOUNT_STATE_CONFLICT'
+              ? '账号当前状态不允许再次提交删除，请查看已有任务或重新查询。'
+              : '清理条件尚未全部就绪，当前不能提交删除。你仍可以使用账号禁用功能。' }}
+          </p>
+          <RouterLink v-if="preview.existingJobId" class="admin-btn" :to="{ name: 'DeletionJobPage', params: { jobId: preview.existingJobId } }">查看已有删除任务</RouterLink>
+          <div v-if="preview.canDelete && !preview.existingJobId && !previewStale" class="confirmation-field">
+            <label for="deletion-username">删除后无法恢复。请输入完整用户名 <strong>{{ preview.user.username }}</strong> 确认。</label>
+            <input id="deletion-username" v-model="confirmationUsername" class="admin-input" autocomplete="off" spellcheck="false" :disabled="submitting" />
+          </div>
         </template>
-        <div class="dialog-actions"><button ref="deleteCancelButton" type="button" autofocus :disabled="submitting" @click="deletions.closePreview()">取消</button><button v-if="previewUserId && (previewError || previewStale || !preview?.canDelete)" type="button" :disabled="previewLoading || submitting" @click="deletions.openPreview(previewUserId)">重新获取预览</button><button type="button" class="primary-button danger-button" :disabled="!canSubmit" @click="deletions.confirmDeletion()">{{ submitting ? '正在受理…' : '确认提交删除任务' }}</button></div>
+        <div class="dialog-actions">
+          <button ref="deleteCancelButton" class="admin-btn" type="button" autofocus :disabled="submitting" @click="deletions.closePreview()">取消</button>
+          <button v-if="previewUserId && (previewError || previewStale || !preview?.canDelete)" type="button" class="admin-btn"
+            :disabled="previewLoading || submitting" @click="deletions.openPreview(previewUserId)">重新获取预览</button>
+          <button type="button" class="admin-btn primary danger" :disabled="!canSubmit" @click="deletions.confirmDeletion()">
+            {{ submitting ? '正在受理…' : '确认提交删除任务' }}
+          </button>
+        </div>
       </dialog>
     </template>
   </section>
 </template>
 
 <style scoped>
-.filter-form { display: flex; flex-wrap: wrap; align-items: end; gap: 16px; } .filter-field { flex: 1; min-width: 160px; } .page-size { flex: 0 1 100px; min-width: 100px; }
-label { display: block; font-size: 13px; font-weight: 650; margin-bottom: 8px; } input, select { width: 100%; min-height: 42px; border: 1px solid #b8cdce; border-radius: 6px; padding: 9px 11px; font: inherit; background: #fff; }
-input:focus-visible, select:focus-visible { outline: 3px solid #16746740; border-color: #167467; outline-offset: 1px; }
-.filter-form .primary-button { min-height: 42px; } .table-scroll { width: 100%; overflow-x: auto; margin-top: 24px; }
-table { border-collapse: collapse; width: 100%; text-align: left; font-size: 14px; } th, td { padding: 15px 12px; border-bottom: 1px solid #e3ecea; white-space: nowrap; } thead th { background: #f3f8f6; color: #466269; font-size: 13px; } tbody th { font-weight: 500; }
-.status-badge { display: inline-block; border-radius: 20px; padding: 5px 10px; background: #eef2f3; font-size: 12px; color: #536c73; } .status-badge.active { background: #eaf7f0; color: #216047; } .status-badge.disabled { background: #fff1e5; color: #885320; }
-.row-action { border: 1px solid #b8cdce; border-radius: 6px; color: #186a56; background: #fff; padding: 7px 12px; } .row-action.destructive { color: #983831; border-color: #e9c5c0; }
-.deletion-action { margin-left: 9px; } .deletion-dialog { max-height: calc(100vh - 48px); overflow-y: auto; } .deletion-dialog li { font-size: 14px; line-height: 1.8; }
-.confirmation-field { margin-top: 22px; } .confirmation-field p { margin: 7px 0 0; font-size: 12px; } .warning-message { padding: 12px; border-radius: 6px; background: #fff6df; color: #71541d; font-size: 13px; line-height: 1.8; }
-.pagination { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-top: 24px; font-size: 13px; color: #536c73; } .pagination div { display: flex; gap: 10px; }
-.pagination button, .error-message button, .dialog-actions > button:first-child { border: 1px solid #b8cdce; border-radius: 6px; color: #315157; background: #fff; padding: 8px 12px; }
-.error-message, .success-message { border-radius: 6px; padding: 12px; font-size: 13px; line-height: 1.8; overflow-wrap: anywhere; } .error-message { color: #983831; background: #fff0ed; } .success-message { color: #17654e; background: #edf8f1; }
-.error-message button { margin-left: 12px; } .empty-state { text-align: center; margin: 36px 0; color: #64777e; }
-.status-dialog { width: min(480px, calc(100vw - 40px)); border: 1px solid #d4e2df; border-radius: 12px; padding: 28px; color: #172b36; } .status-dialog::backdrop { background: #0e283b70; }
-.status-dialog h2 { line-height: 1.6; overflow-wrap: anywhere; } .status-dialog p { font-size: 14px; color: #536c73; } .dialog-actions { display: flex; justify-content: flex-end; gap: 12px; margin-top: 28px; } .danger-button { background: #a43d35; }
-.visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; padding: 0;
+  margin: -1px; clip-path: inset(50%); white-space: nowrap;
+}
+.filter-form {
+  display: grid; grid-template-columns: minmax(230px, 360px) minmax(140px, 176px) auto auto;
+  justify-content: start; gap: 12px; margin-bottom: 20px;
+}
+.filter-form .admin-btn { min-width: 80px; }
+.search-field { position: relative; }
+.search-field svg { position: absolute; top: 50%; transform: translateY(-50%); left: 13px; color: var(--admin-muted); pointer-events: none; }
+.search-field .admin-input { padding-left: 39px; }
+.users-panel > .admin-message { margin-bottom: 14px; }
+.query-error { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.users-table .username { width: 30%; white-space: normal; overflow-wrap: anywhere; }
+.username div, .actions, .dialog-actions, .pager, .dependency { display: flex; align-items: center; gap: 10px; }
+.initial {
+  flex: none; display: grid; place-items: center; width: 34px; height: 34px;
+  border: 1px solid #bcd2edab; border-radius: 50%; background: #e1edfc; color: #396195;
+  font-size: 15px; font-weight: 600;
+}
+.initial.admin { background: #d0e3ff; color: #1648a0; }
+.role-admin { color: var(--admin-accent); font-weight: 600; }
+.registered, .readonly { color: var(--admin-muted); font-size: 13px; }
+.date-label { display: none; }
+.users-table .actions-col { text-align: right; }
+.actions, .dialog-actions { justify-content: flex-end; }
+.pager, .dialog-actions { flex-wrap: wrap; }
+.pager .admin-input { width: auto; min-height: 32px; padding: 5px 9px; font-size: 13px; }
+.status-dialog {
+  width: min(470px, calc(100vw - 32px)); max-width: none; max-height: calc(100dvh - 40px);
+  padding: var(--admin-pad); border: 1px solid #fff; border-radius: 19px; overflow-wrap: anywhere; overscroll-behavior: contain;
+  color: var(--jh-ink); background: linear-gradient(140deg, #fff, #f2f7ff); box-shadow: 0 22px 72px #122e5b40;
+}
+.status-dialog::backdrop { background: #132e5059; -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+.status-dialog h2 { font-size: 20px; margin: 0; }
+.status-dialog p:not(.admin-message) { color: var(--admin-muted); margin: 10px 0 0; }
+.status-dialog .admin-message { margin-block: 14px; }
+.dialog-actions { margin-top: 24px; }
+.deletion-dialog { width: min(640px, calc(100vw - 32px)); }
+.preview-details {
+  display: grid; grid-template-columns: 1fr 1.15fr; gap: 16px; margin: 18px 0; padding: 16px 18px;
+  background: #e8f1fc; border-radius: 12px;
+}
+.preview-details h3 { margin: 0 0 8px; font-size: 15px; }
+.preview-details ul { margin: 0; padding-left: 18px; color: #405b77; font-size: 13px; line-height: 1.95; }
+.preview-details section + section { border-left: 1px solid var(--admin-line); padding-left: 18px; }
+.preview-details section + section ul { padding-left: 0; }
+.dependency { justify-content: space-between; gap: 6px; margin-bottom: 5px; }
+.confirmation-field label { display: block; margin-bottom: 9px; }
+.confirmation-field strong { color: #a42d3a; }
+@media (max-width: 850px) {
+  .users-table :is(th, td) { padding-inline: 9px; }
+  .filter-form { grid-template-columns: minmax(0, 1fr) 140px auto auto; }
+  .users-table .username { width: 25%; }
+}
+@media (max-width: 800px) {
+  .users-table, .users-table tbody { display: block; }
+  .users-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .users-table tr {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto auto; padding-block: 14px;
+    gap: 9px 12px; align-items: center; border-top: 1px solid var(--admin-line);
+  }
+  .users-table tr:last-child { border-bottom: 1px solid var(--admin-line); }
+  .users-table tr > :is(th, td) { padding: 0; border: 0; }
+  .users-table tbody th.username { width: auto; min-width: 0; }
+  .username div > span:last-child { min-width: 0; }
+  .users-table .registered { grid-column: 1 / -1; grid-row: 2; white-space: normal; }
+  .date-label { display: inline; }
+  .users-table .actions-col { grid-column: 1 / -1; }
+  .actions { justify-content: flex-start; }
+  .pager { gap: 7px; }
+}
+@media (max-width: 600px) {
+  .filter-form { grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; margin-bottom: 16px; }
+  .filter-form .admin-btn { min-width: 0; padding-inline: 14px; }
+  .search-field { grid-column: 1 / -1; }
+  .preview-details { grid-template-columns: 1fr; }
+  .preview-details section + section { border: 0; padding-left: 0; }
+  .initial { width: 28px; height: 28px; font-size: 13px; }
+}
+@media (max-width: 370px) {
+  .initial { display: none; }
+  .filter-form #user-status { grid-column: 1 / -1; }
+  .filter-form { grid-template-columns: 1fr 1fr; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .status-dialog::backdrop { -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
 </style>
