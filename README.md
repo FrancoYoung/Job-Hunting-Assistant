@@ -1,23 +1,52 @@
 # <img src="frontend/src/shared/assets/falcon.svg" width="48" alt=""> 见机 JobHunting
 
-面向大学生实习求职的 PC Web 项目。技术栈为 Vue 3、TypeScript、Spring Boot 和 MySQL；五名成员各自负责一个模块的前后端。
+**见机是面向大学生实习与校招的 AI 求职助手。** 你只需把课程项目、竞赛和实习经历整理一次，就能对照不同岗位的要求挑选素材，分别制作简历，跟进每次投递。
 
-## 当前完成范围
+[项目亮点](#求职痛点与项目亮点) · [功能一览](#功能一览) · [本地运行](#本地运行) · [架构与协作](docs/architecture.md) · [提交前检查](#提交前检查)
 
-已整合 A 的账号权限、游客写入保护和接续编排，B 的持久经历库、文字型 PDF 提取及独立登录迁移，C 的岗位/JD/匹配与腾讯音乐、网易、联想官方招聘采集，以及 main 原有 E 的对话、评分和照片服务实现。D 正式简历生成仍为骨架；完整目标接续、整站账号删除和外部 AI 效果仍需联合验收，不能把分支合并等同于全部业务已完成。各模块使用公开接口协作，持久化功能需要 MySQL。
+## 求职痛点与项目亮点
 
-2026-10-28 全分支整合及测试结果见 [main 整合记录](docs/modules/account/main-integration-20261028.md)。**已有数据库升级请先阅读其中的迁移限制：B 的两份早期迁移可能早于旧库已执行版本，不能直接套用全新数据库的启动流程，也不要改写旧迁移或强行启用乱序执行。**
+**同一个校园项目，投两个岗位，简历该怎么写？**
 
-账号页面为 `/account`，登录接续页面为 `/account/continuation`，管理员页面为 `/admin/users` 与 `/admin/deletion-jobs`。经历与岗位模块入口需要可信游客或登录身份，简历与 AI 对话入口需要登录，管理入口需要 ADMIN；各模块还需校验自身资源所有者。未登记的接口继续默认拒绝；诊断状态不等同于完整模块业务验收。账号接口与验证见 [A 模块说明](docs/modules/account/README.md)，跨模块接入见 [编排交接说明](docs/modules/account/orchestration-handoff.md)。
+假设你在校园活动报名系统中负责报名接口和数据统计。见机会对照岗位要求标出相关经历，帮你决定这一版简历该突出哪些细节。
 
-## 环境
+- **后端开发实习生**｜开发活动报名接口，提交时校验学生是否已报名，防止重复提交。
+- **数据分析实习生**｜用 SQL 按活动类型汇总报名人数，比较不同类型活动的报名情况。
+
+| 求职时的困惑 | 见机怎么帮你 |
+| --- | --- |
+| 项目散落在多份旧简历里，每次都要重新整理 | **经历可复用。** 导入旧简历，对照原文核对每段经历。编辑某份简历时，经历库里的原始记录保持不变。 |
+| 看完岗位描述，还是不知道自己够不够格 | **匹配有依据。** 对照核心要求和加分项，查看哪些经历能证明你的能力，哪些要求暂时缺少材料支持。 |
+| AI 把“参与”写成了“主导”，还添了没统计过的数据 | **改写可以核对。** AI 对照已确认的经历检查修改建议，信息不足时会追问。默认由你逐项决定是否采纳。 |
+| 收到面试通知，却想不起当时投了哪一版 | **投递有记录。** 把导出的简历版本加入对应岗位的投递备注，面试前可以回看当时的内容。 |
+
+## 功能一览
+
+首次使用可从首页进入 **四步求职向导**（`/journey`），依次整理经历、选择岗位、制作简历、导出 PDF。已有简历或目标职位时，也可以直接从对应入口开始。
+
+| 功能 | 可以做什么 | 页面入口 |
+| --- | --- | --- |
+| [个人经历库](docs/modules/profile/README.md) | 手动录入、粘贴文本或导入文字型 PDF，拆分、核对和去重，按需恢复历史记录 | `/profile` |
+| [职位与匹配](docs/modules/jobs/README.md) | 按城市和关键词找职位，或粘贴岗位描述（JD），核对要求、分析匹配情况并保存目标 | `/jobs` · `/jobs/jd` |
+| [简历工作台](docs/modules/resume/README.md) | 按目标岗位推荐相关经历，手动调整取舍和顺序，切换模板、恢复版本、导出 PDF | `/resumes` |
+| [AI 简历优化](docs/modules/ai-tools/README.md) | 围绕具体简历对话改写，查看评分和修改建议，也可使用中英互译与证件照工具 | `/ai-tools` |
+| 投递追踪 | 按公司和岗位记录投递阶段，在日历中查看截止日期和面试安排 | `/applications` |
+| 求职社区 | 分享求职经验，讨论简历写法和面试问题 | `/community` |
+
+职位信息以企业官方招聘页为准。请在企业指定渠道完成投递，再回到见机更新进度。
+
+## 本地运行
+
+见机是一个基于 Vue 3、TypeScript、Spring Boot 和 MySQL 的 Web 应用。体验完整求职流程请先配置 [MySQL 模式](#mysql-模式)，再启动前后端。AI 对话和评分还需在本地配置 `DEEPSEEK_API_KEY`，详见 [AI 简历助手配置与授权](docs/modules/ai-tools/resume-agent-20261111.md)。
+
+### 环境
 
 - Node.js 22.12 或以上的兼容版本，建议使用 22.x LTS；npm 10 或以上。
 - JDK 21，设置 `JAVA_HOME`；已提供 Maven Wrapper，无需全局安装 Maven。
 - MySQL 8.4 用于业务开发。默认 `local` 模式不连接数据库，注册/登录明确返回 501；`mysql` 模式启用持久化账号。
 - 前端依赖版本在 `frontend/package-lock.json` 固定；后端版本在 `backend/pom.xml` 固定。
 
-## 一键启动和停止
+### 一键启动和停止
 
 Windows 下在仓库根目录运行，无需分别打开两个终端：
 
@@ -56,7 +85,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\stop-dev.ps1
 
 脚本为 Java 网络临时文件指定仓库内目录，避免部分 Windows JDK 在系统临时目录下启动时报 `Unable to establish loopback connection`。默认启动等待上限为每个服务 120 秒，可用 `-TimeoutSeconds 180` 调整；依赖下载和构建耗时不计入该上限。
 
-## 分别启动
+### 分别启动
 
 需要单独调试时，前端仍可运行 `npm --prefix frontend ci` 和 `npm --prefix frontend run dev`，Windows 后端仍可运行 `.\scripts\dev-backend.ps1`。这些手动启动的进程不由停止脚本管理。
 
@@ -67,13 +96,15 @@ cd backend
 bash mvnw spring-boot:run
 ```
 
-打开 [本地前端](http://127.0.0.1:5173)。页面会通过 Vite 的 `/api` 代理访问后端 8080 端口。每个模块应显示“已连接”，但仍标注为开发骨架。
+打开 [本地前端](http://127.0.0.1:5173)。页面会通过 Vite 的 `/api` 代理访问后端 8080 端口。游客可浏览职位，使用经历库、简历工作台和 AI 工具需先在 `/account` 登录。
 
 诊断接口：`GET /api/health`、`GET /api/account/status`、`GET /api/profile/status`、`GET /api/jobs/status`、`GET /api/resume/status`、`GET /api/ai-tools/status`。`health` 只表示进程存活，不表示数据库就绪。
 
 如果本机 npm 缓存目录不可写，可仅为当前 PowerShell 会话设置 `$env:npm_config_cache = Join-Path $PWD '.cache/npm'` 后重试，不需要修改全局 npm 配置。依赖源需可访问；锁文件使用 npm 官方源。
 
-## MySQL 模式
+### MySQL 模式
+
+> **已有数据库升级前**，请先阅读 [整合记录中的迁移限制](docs/modules/account/main-integration-20261028.md) 和 [旧库修复说明](docs/modules/account/startup-and-database-recovery-20261102.md)。经历库的两份早期迁移可能早于旧库已执行版本，请勿直接套用新库流程、改写旧迁移或强行启用乱序执行。
 
 可用 Docker Compose 创建独立数据库，默认使用 **3307**，避免与已有 3306 服务冲突。不要覆盖已有 `.env`；首次复制后修改两个示例密码。
 
@@ -110,7 +141,7 @@ bash backend/mvnw -f backend/pom.xml spring-boot:run
 
 前端在另一个终端运行 `npm --prefix frontend run dev`，进入 `/account` 注册或登录。登录 Cookie 为 HttpOnly、SameSite=Lax，仅通过 Cookie 传输；开发 HTTP 默认不启用 Secure。部署 HTTPS 时设置 `SESSION_COOKIE_SECURE=true`。账号使用 Argon2id 散列保存，登录会话闲置 30 分钟或登录满 12 小时后过期；服务重启保留数据库账号，但需要重新登录。
 
-## 第一个管理员
+### 第一个管理员
 
 账号注册只创建学生；项目没有默认管理员或公共提权接口。需由维护者在本机为自己的开发库运行一次初始化，选择新的用户名。已有管理员时拒绝再次创建，已有学生账号不能通过该流程升级。
 
@@ -128,7 +159,11 @@ export SPRING_PROFILES_ACTIVE=mysql
 
 初始化采用非网页模式，成功或失败后关闭进程，不会留下初始化 HTTP 接口。用户名和密码沿用注册规则；凭据不会进入初始化日志。恢复正常 mysql 模式启动后，用管理员账号进入 `/admin/users`。普通管理员只能禁用/恢复学生，不能修改自己、其他管理员或删除中的账号。
 
-## 五人文件归属
+## 开发与协作
+
+五名成员各自负责一个业务模块的前后端。登录后资料接续入口为 `/account/continuation`，用户管理和账号删除任务入口为 `/admin/users` 与 `/admin/deletion-jobs`，仅管理员可访问后两者。接口与权限边界见 [账号模块说明](docs/modules/account/README.md) 和 [跨模块编排说明](docs/modules/account/orchestration-handoff.md)。
+
+### 五人文件归属
 
 | 成员 | 模块 | 精确到文件的职责与验收 |
 |---|---|---|
