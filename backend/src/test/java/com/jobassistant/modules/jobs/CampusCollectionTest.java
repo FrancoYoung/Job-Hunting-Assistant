@@ -32,7 +32,8 @@ class CampusCollectionTest {
         when(accounts.currentActor()).thenReturn(CurrentActor.forUser(new CurrentUser("test-admin", "测试管理员", "ADMIN")));
         var access = new JobsAccess(accounts); records = new JobRecords(new LocalJobsStore(), mapper);
         catalog = new CatalogService(records, access); importer = new CampusJobImporter(records, catalog);
-        when(source.sources()).thenReturn(List.of(new CampusJobsSource.Source("NETEASE_INTERNS", "网易", "国内实习", "https://hr.163.com"),
+        when(source.sources()).thenReturn(List.of(new CampusJobsSource.Source("TME_CAMPUS", "腾讯音乐", "国内实习／校招", "https://join.tencentmusic.com"),
+                new CampusJobsSource.Source("NETEASE_INTERNS", "网易", "国内实习", "https://hr.163.com"),
                 new CampusJobsSource.Source("LENOVO_CAMPUS", "联想", "国内校招", "https://talent.lenovo.com.cn")));
         service = new CampusCollectionService(source, importer, records, access, "");
         mvc = MockMvcBuilders.standaloneSetup(new CampusCollectionController(service)).setControllerAdvice(new JobsErrorHandler()).build();
@@ -125,6 +126,76 @@ class CampusCollectionTest {
         assertThatThrownBy(() -> importer.upsert("NETEASE_INTERNS", fake)).isInstanceOf(JobsException.class);
         assertThat(records.list(Kind.RECRUITMENT, Posting.class)).isEmpty();
     }
+    @Test void historicalCollectionJsonDefaultsMissingFailureCountsToZero() {
+        records.store().save(Kind.PUBLIC_COLLECTION, "legacy", "PUBLIC", 0, """
+                {"status":"SUCCEEDED","startedAt":"2026-10-28T12:19:41Z","finishedAt":"2026-10-28T12:20:12Z",
+                 "results":[{"source":"TME_CAMPUS","status":"SUCCEEDED","scanned":128,"received":124,"created":0,
+                             "updated":83,"preserved":0,"skipped":41,"bounded":false,"errorCode":""}]}
+                """);
+        var result = service.runs().getFirst().value().results().getFirst();
+        assertThat(result.updated()).isEqualTo(83);
+        assertThat(result.skipped()).isEqualTo(41);
+        assertThat(result.failedDetails()).isZero();
+        assertThat(result.failedPages()).isZero();
+    }
+    @Test void failedFirstPageIsNotASuccessfulEmptyCollection() throws Exception {
+        when(source.fetch("LENOVO_CAMPUS")).thenReturn(new CampusJobsSource.Fetch(
+                List.of(), 0, false, 0, 1, "JOBS_SOURCE_HTTP_503"));
+        var batch = await(service.start(List.of("LENOVO_CAMPUS")).id()).value();
+        assertThat(batch.status()).isEqualTo("FAILED");
+        var result = batch.results().getFirst();
+        assertThat(result.status()).isEqualTo("FAILED");
+        assertThat(result.errorCode()).isEqualTo("JOBS_SOURCE_HTTP_503");
+        assertThat(result.failedPages()).isEqualTo(1);
+        assertThat(result.failedDetails()).isZero();
+        assertThat(result.skipped()).isZero();
+        assertThat(records.list(Kind.RECRUITMENT, Posting.class)).isEmpty();
+    }
+    @Test void partialFetchImportsValidDetailsAndKeepsSourceErrorSeparateFromSkippedItems() throws Exception {
+        var valid = new CampusJobsSource.Vacancy("123", "Java开发实习生", "腾讯音乐", "", "Java",
+                List.of("深圳"), "实习生", "", "https://join.tencentmusic.com/campus/post-details/?id=123");
+        var invalid = new CampusJobsSource.Vacancy("124", valid.title(), valid.company(), "", valid.requirements(),
+                valid.cities(), valid.employmentType(), "", "https://example.invalid/job/124");
+        when(source.fetch("TME_CAMPUS")).thenReturn(new CampusJobsSource.Fetch(
+                List.of(valid, invalid), 5, true, 3, 1, "JOBS_SOURCE_UNAVAILABLE"));
+        var batch = await(service.start(List.of("TME_CAMPUS")).id()).value();
+        assertThat(batch.status()).isEqualTo("PARTIAL");
+        var result = batch.results().getFirst();
+        assertThat(result.status()).isEqualTo("PARTIAL");
+        assertThat(result.errorCode()).isEqualTo("JOBS_SOURCE_UNAVAILABLE");
+        assertThat(result.scanned()).isEqualTo(5);
+        assertThat(result.received()).isEqualTo(2);
+        assertThat(result.failedDetails()).isEqualTo(3);
+        assertThat(result.failedPages()).isEqualTo(1);
+        assertThat(result.bounded()).isTrue();
+        assertThat(result.created()).isEqualTo(1);
+        assertThat(result.skipped()).isEqualTo(1);
+        assertThat(records.list(Kind.RECRUITMENT, Posting.class)).extracting(Resource::id)
+                .containsExactly("public-tme-job-123");
+    }
+    @Test void aFailedPageStillCountsAsPartialWhenOtherVacanciesWereFilteredByBusinessRules() throws Exception {
+        var v = vacancy("123");
+        var hardware = new CampusJobsSource.Vacancy(v.id(), "硬件开发工程师", v.company(), v.duties(),
+                v.requirements(), v.cities(), v.employmentType(), v.publishedDate(), v.url());
+        when(source.fetch("NETEASE_INTERNS")).thenReturn(new CampusJobsSource.Fetch(
+                List.of(hardware), 1, false, 0, 1, "JOBS_SOURCE_SCHEMA_CHANGED"));
+        var batch = await(service.start(List.of("NETEASE_INTERNS")).id()).value();
+        var result = batch.results().getFirst();
+        assertThat(result.status()).isEqualTo("PARTIAL");
+        assertThat(result.received()).isEqualTo(1);
+        assertThat(result.skipped()).isEqualTo(1);
+        assertThat(result.created()).isZero();
+    }
+    @Test void emptySourceWithoutFailedRequestsRemainsSuccessful() throws Exception {
+        when(source.fetch("LENOVO_CAMPUS")).thenReturn(new CampusJobsSource.Fetch(List.of(), 0, false));
+        var batch = await(service.start(List.of("LENOVO_CAMPUS")).id()).value();
+        assertThat(batch.status()).isEqualTo("SUCCEEDED");
+        var result = batch.results().getFirst();
+        assertThat(result.received()).isZero();
+        assertThat(result.errorCode()).isEmpty();
+        assertThat(result.failedPages()).isZero();
+        assertThat(result.failedDetails()).isZero();
+    }
     @Test void failedSourceDoesNotPreventOtherSourceAndTaskHasAccurateCounts() throws Exception {
         when(source.fetch("NETEASE_INTERNS")).thenReturn(new CampusJobsSource.Fetch(List.of(vacancy("123"), vacancy("123")), 15, true));
         when(source.fetch("LENOVO_CAMPUS")).thenThrow(new JobsException(502, "JOBS_SOURCE_UNAVAILABLE", "test unavailable"));
@@ -162,7 +233,11 @@ class CampusCollectionTest {
         var live = new OfficialCampusJobsSource(mapper);
         for (var provider : live.sources()) {
             var data = live.fetch(provider.id());
-            assertThat(data.vacancies()).as(provider.id()).isNotEmpty();
+            // A valid empty list is possible between campus recruiting seasons.
+            assertThat(data.errorCode()).as(provider.id()).isEmpty();
+            assertThat(data.failedDetails() + data.failedPages()).as(provider.id()).isZero();
+            assertThat(data.scanned()).as(provider.id()).isGreaterThanOrEqualTo(data.vacancies().size());
+            if (data.scanned() > 0) assertThat(data.vacancies()).as(provider.id()).isNotEmpty();
             System.out.println("LIVE " + provider.id() + " scanned=" + data.scanned() + " received=" + data.vacancies().size());
         }
     }

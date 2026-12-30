@@ -27,7 +27,7 @@ export interface MatchResult {
   rejectedEvidence: { key: string; factId: string; reason: 'FACT_NOT_FOUND' | 'FACT_UNCONFIRMED' | 'QUOTE_MISMATCH' }[]
 }
 
-export type MatchView = { state: 'idle' } | { state: 'loading' } | { state: 'error'; message: string }
+export type MatchView = { state: 'idle' } | { state: 'loading'; message?: string } | { state: 'error'; message: string }
   | { state: 'ready'; result: MatchResult; stale: boolean }
 
 export const statusLabels: Record<MatchStatus, string> = {

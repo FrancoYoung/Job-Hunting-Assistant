@@ -107,6 +107,7 @@
 | `backend/src/main/java/com/jobassistant/modules/jobs/domain/MatchingRule.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/jobs/domain/Requirement.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/jobs/domain/TargetRequirements.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/jobs/integration/CampusHttpClient.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/jobs/integration/CampusJobsSource.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/jobs/integration/JobsAiClient.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/jobs/integration/JsonRecruitmentSource.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
@@ -147,6 +148,7 @@
 | `backend/src/test/java/com/jobassistant/modules/jobs/JobsStoreTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/test/java/com/jobassistant/modules/jobs/JobsWorkflowTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/test/java/com/jobassistant/modules/jobs/MatchingServiceTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/test/java/com/jobassistant/modules/jobs/integration/OfficialCampusJobsSourceTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `docs/modules/jobs/.gitignore` | 项目文档 |
 | `docs/modules/jobs/README.md` | 本模块接口、示例及开发说明 |
 | `docs/modules/jobs/collect_public_jobs.py` | 项目文档 |
@@ -172,6 +174,7 @@
 | `frontend/src/modules/jobs/components/JobsAvailabilityNotice.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/jobs/components/JobsNavigation.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/jobs/components/JobsTargetPicker.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/jobs/components/MatchFeedback.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/jobs/components/MatchResultPanel.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/jobs/components/MatchResultPanel.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/jobs/components/PositionIndex.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
@@ -196,6 +199,7 @@
 | `frontend/src/modules/jobs/pages/JdAnalysisPage.vue` | 原文提取、核心与加分要求页面 |
 | `frontend/src/modules/jobs/pages/JobAdminPage.vue` | 岗位画像与招聘职位维护页面 |
 | `frontend/src/modules/jobs/pages/JobDetailPage.vue` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `frontend/src/modules/jobs/pages/JobMatchFlow.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/jobs/pages/JobsFlow.test.ts` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/src/modules/jobs/pages/JobsPage.vue` | 画像、匹配证据、能力缺口和学习建议页面 |
 | `frontend/src/modules/jobs/pages/RecruitmentPage.vue` | 采集与手工职位的筛选及详情页面 |

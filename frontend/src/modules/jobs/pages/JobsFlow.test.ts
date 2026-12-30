@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import JobsPage from './JobsPage.vue'
 import JdAnalysisPage from './JdAnalysisPage.vue'
 import JobAdminPage from './JobAdminPage.vue'
+import PostingEditor from '../components/PostingEditor.vue'
 import PositionIndex from '../components/PositionIndex.vue'
 import { emptyPosting, type ProfileStatus, type Recommendation } from '../api/business'
 import { recommendationBlocker } from '../model/availability'
@@ -152,12 +153,45 @@ describe('岗位页面的功能门槛与下一步', () => {
   it('后台有独立的官方采集入口，未配置自定义来源仍可手工录入', async () => {
     signedIn.value = true
     const html = await render(JobAdminPage, '/admin/jobs')
+    expect(html).toContain('href="/jobs"')
+    expect(html).not.toContain('aria-label="岗位模块导航"')
+    expect(html).toMatch(/aria-pressed="true"[^>]*>岗位画像/)
+    expect(html).toMatch(/aria-pressed="false"[^>]*>招聘职位/)
+    expect(html).toContain('岗位分类管理')
     expect(html).toMatch(/<button disabled[^>]*>执行一次采集/)
     expect(html).toContain('采集来源尚未配置')
+    expect(html).toContain('仍可使用官方采集')
     expect(html).toContain('手工新增招聘职位')
     expect(html).toContain('草稿和归档记录不会出现在学生列表')
     expect(html).toContain('官方实习与校招采集')
     expect(html).toContain('一键采集并更新')
     expect(html).toContain('人工修改或归档的职位保留')
+  })
+  it('个人经历状态不可用时仍以岗位接口返回值判断自定义采集是否已配置', async () => {
+    signedIn.value = true
+    const state = useJobsAvailability()
+    state.capabilities.value = { storage: 'MYSQL', aiConfigured: false, sourceConfigured: true }
+    state.availabilityError.value = '功能状态检查失败，请刷新后重试。'
+    const html = await render(JobAdminPage, '/admin/jobs')
+    expect(html).toMatch(/自定义 JSON 来源采集<small[^>]*>已配置/)
+    expect(html).toMatch(/<button(?![^>]*disabled)[^>]*>执行一次采集/)
+    expect(html).not.toContain('配置检查失败')
+  })
+  it('岗位管理与普通 JD 核对使用各自的表单操作', async () => {
+    const editor = (mode: 'jd' | 'profiles' | 'recruitments') =>
+      renderToString(createSSRApp(PostingEditor, { value: emptyPosting(), mode, busy: false }))
+    const description = await editor('jd')
+    expect(description).toContain('确认岗位要求')
+    expect(description).not.toMatch(/admin-(editor|btn)|保存岗位/)
+    const profile = await editor('profiles')
+    expect(profile).toContain('分类')
+    expect(profile).not.toContain('公司名称')
+    const recruitment = await editor('recruitments')
+    expect(recruitment).toContain('公司名称')
+    expect(recruitment).toContain('对应岗位方向')
+    for (const html of [profile, recruitment]) {
+      expect(html).toContain('admin-editor')
+      expect(html).toContain('保存岗位')
+    }
   })
 })

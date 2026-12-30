@@ -76,20 +76,23 @@ public class ChatService {
         String targetId = accountId == null ? input.targetId() : base.targetId();
         if (accountId != null && input.targetId() != null && !input.targetId().equals(base.targetId()))
             throw new CopilotException(409, "STALE_TARGET", "请先在工作台保存目标公司岗位，再开启优化。");
+        loadSessionDetails(session, targetId);
+        publish(owner, () -> { add(session); return null; });
+        return view(session);
+    }
+    private void loadSessionDetails(Session session, String targetId) {
         if (targetId != null && !targetId.isBlank()) {
             session.target = jobs.getTargetDetails(targetId);
             require(session.target != null && session.target.target() != null, "目标岗位不可用。");
-            if (accountId != null && !base.targetRevision().equals(session.target.target().revision())) throw stale();
+            if (session.accountId != null && !session.base.targetRevision().equals(session.target.target().revision())) throw stale();
         }
-        if (accountId != null) {
-            var details = profiles.getConfirmedDetails(accountId);
+        if (session.accountId != null) {
+            var details = profiles.getConfirmedDetails(session.accountId);
             if (details != null) {
-                if (!facts.revision().equals(details.revision())) throw stale();
+                if (!session.facts.revision().equals(details.revision())) throw stale();
                 session.experiences = List.copyOf(details.experiences());
             }
         }
-        publish(owner, () -> { add(session); return null; });
-        return view(session);
     }
     private void add(Session session) {
         fresh(session);
@@ -107,28 +110,38 @@ public class ChatService {
                 "MODULE_SNAPSHOT".equals(s.source) ? s.base.resumeId() : null,
                 "MODULE_SNAPSHOT".equals(s.source) ? s.base.versionId() : null)).toList();
     }
-    /** Immutable scope for E scoring; not an HTTP endpoint and never accepts browser owner IDs. */
-    public record ScoringContext(ResumeSnapshot base, ProfileSnapshot facts, String source, Instant expiresAt) { }
-    public ScoringContext scoringContext(String owner, String id) {
-        var s = owned(owner, id);
-        synchronized (s) {
-            if (Set.of("CHATTING", "ENDING", "DELETED").contains(s.state)) throw conflict();
-            checkResumeAndFacts(s);
-            return new ScoringContext(s.base, s.facts, s.source, s.expires);
+    /** A conversation scopes access and retention. Its transcript keeps its original snapshot. */
+    public record ScoringContext(ResumeSnapshot base, ProfileSnapshot facts, String source, Instant expiresAt,
+                                 boolean matchesConversation) {
+        public ScoringContext(ResumeSnapshot base, ProfileSnapshot facts, String source, Instant expiresAt) {
+            this(base, facts, source, expiresAt, true);
         }
     }
-    public Conversation forkForScore(String owner, String id, String requirement, Origin origin) {
+    public ScoringContext scoringContext(String owner, String id) {
         var s = owned(owner, id);
-        synchronized (s) {
-            scoringContext(owner, id);
-            var fork = new Session(owner, s.source, s.base, s.facts, retention());
-            fork.accountId = s.accountId; fork.scoreOrigin = origin;
-            // Contact sharing and automatic adoption belong to one conversation, never its follow-ups.
+        if (Set.of("CHATTING", "ENDING", "DELETED").contains(s.state)) throw conflict();
+        if (s.accountId == null) return new ScoringContext(s.base, s.facts, s.source, s.expires);
+        var base = resumes.getCurrentSnapshot(s.base.resumeId());
+        if (base == null || !s.base.resumeId().equals(base.resumeId())) throw notFound("当前简历不可用。");
+        var facts = profiles.getConfirmedSnapshot(s.accountId);
+        if (facts == null || !Objects.equals(base.profileRevision(), facts.revision()))
+            throw new CopilotException(409, "STALE_SCORE", "当前简历的经历依据已过期。请在简历编辑页使用最新经历依据，保存后刷新评分结果。");
+        validate(base, facts, false);
+        return new ScoringContext(base, facts, s.source, s.expires, s.base.equals(base) && s.facts.equals(facts));
+    }
+    Conversation forkForScore(String owner, String id, ScoringContext scored, String requirement, Origin origin) {
+        var s = owned(owner, id);
+        var fork = new Session(owner, s.source, scored.base(), scored.facts(), retention());
+        fork.accountId = s.accountId; fork.scoreOrigin = origin;
+        // Never carry contact sharing or automatic adoption to a follow-up conversation.
+        if (scored.matchesConversation()) {
             fork.target = s.target; fork.experiences = s.experiences; fork.analysis = s.analysis;
-            // A selected suggestion is a user request, never a new confirmed fact or a fabricated assistant reply.
-            fork.turns.add(new Turn("user", requirement));
-            return publish(owner, () -> { add(fork); return view(fork); });
+        } else {
+            loadSessionDetails(fork, scored.base().targetId());
         }
+        // A selected suggestion is a user request, never a new confirmed fact or a fabricated assistant reply.
+        fork.turns.add(new Turn("user", requirement));
+        return publish(owner, () -> { add(fork); return view(fork); });
     }
     public Conversation get(String owner, String id) {
         var s = owned(owner, id);

@@ -2,6 +2,7 @@ package com.jobassistant.modules.aitools.service;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.JsonNode;
 import java.net.URI;
@@ -161,14 +162,7 @@ public class DeepSeekClient {
             if (status == 401 || status == 403) throw new CopilotException(502, "AI_AUTH_FAILED", "DeepSeek 认证失败，请检查服务端密钥。");
             if (status == 429) throw new CopilotException(503, "AI_RATE_LIMITED", "DeepSeek 请求受限，请稍后重试。");
             if (status != 200) throw new CopilotException(502, "AI_UPSTREAM_FAILED", "DeepSeek 暂时无法完成请求，请稍后重试。");
-            if (bytes.length > 512_000) throw invalid();
-            var choice = mapper.readTree(bytes).path("choices").path(0);
-            if (!"stop".equals(choice.path("finish_reason").asText())) throw invalid();
-            var content = choice.path("message").path("content");
-            if (!content.isString() || content.asText().isBlank()) throw invalid();
-            var result = mapper.readTree(content.asText());
-            if (!result.isObject()) throw invalid();
-            return result;
+            return decodeCompletion(bytes);
         } catch (HttpTimeoutException e) { throw new CopilotException(504, "AI_TIMEOUT", "DeepSeek 响应超时，记录已保留，可重试。"); }
         catch (InterruptedException e) { Thread.currentThread().interrupt(); throw new CopilotException(503, "AI_INTERRUPTED", "AI 请求中断，请重试。"); }
         catch (ExecutionException e) {
@@ -177,6 +171,45 @@ public class DeepSeekClient {
         }
         catch (CopilotException e) { throw e; }
         catch (RuntimeException e) { throw invalid(); }
+    }
+    private JsonNode decodeCompletion(byte[] bytes) {
+        if (bytes.length > 512_000) throw CompletionError.TOO_LARGE.failure(bytes.length);
+        if (bytes.length == 0) throw CompletionError.EMPTY.failure(0);
+        JsonNode envelope;
+        try { envelope = mapper.readTree(bytes); }
+        catch (JacksonException malformed) { throw CompletionError.ENVELOPE.failure(bytes.length); }
+        if (envelope == null || !envelope.path("choices").path(0).isObject())
+            throw CompletionError.ENVELOPE.failure(bytes.length);
+        var choice = envelope.path("choices").path(0);
+        String finish = choice.path("finish_reason").asText("");
+        if ("length".equals(finish)) throw CompletionError.TRUNCATED.failure(bytes.length);
+        if (!"stop".equals(finish)) throw CompletionError.INCOMPLETE.failure(bytes.length);
+        var content = choice.path("message").path("content");
+        if (content.isMissingNode() || content.isNull() || (content.isString() && content.asText().isBlank()))
+            throw CompletionError.EMPTY.failure(bytes.length);
+        if (!content.isString()) throw CompletionError.ENVELOPE.failure(bytes.length);
+        JsonNode result;
+        try { result = mapper.readTree(content.asText()); }
+        catch (JacksonException malformed) { throw CompletionError.MALFORMED_JSON.failure(bytes.length); }
+        if (result == null || !result.isObject()) throw CompletionError.NOT_OBJECT.failure(bytes.length);
+        return result;
+    }
+    // Provider values and parser exceptions can contain resume text. Only log the category and byte count.
+    private enum CompletionError {
+        TOO_LARGE("DeepSeek 返回的数据超过大小限制，请重试。"),
+        ENVELOPE("无法读取 DeepSeek 的响应结构，请重试。"),
+        TRUNCATED("DeepSeek 的回复达到长度上限，内容被截断，请重试。"),
+        INCOMPLETE("DeepSeek 未正常完成回复，请重试。"),
+        EMPTY("DeepSeek 返回了空白回复，请重试。"),
+        MALFORMED_JSON("DeepSeek 回复的 JSON 格式有误，请重试。"),
+        NOT_OBJECT("DeepSeek 的回复缺少所需的 JSON 对象，请重试。");
+
+        private final String message;
+        CompletionError(String message) { this.message = message; }
+        CopilotException failure(int bytes) {
+            log.warn("DeepSeek completion rejected: category={}, responseBytes={}", name(), bytes);
+            return new CopilotException(502, "AI_INVALID_RESPONSE", message);
+        }
     }
     public static CopilotException invalid() { return new CopilotException(502, "AI_INVALID_RESPONSE", "AI 返回的内容格式无效或不完整，请重试。"); }
 }

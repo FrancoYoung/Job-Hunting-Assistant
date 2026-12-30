@@ -85,6 +85,10 @@ public class CopilotController {
     }
     @GetMapping("/conversations/{id}/scores")
     public ApiResponse<java.util.List<ScoreModels.Report>> scores(HttpServletRequest request, @PathVariable String id) { return ApiResponse.ok(scores.list(owner(request), id)); }
+    @GetMapping("/conversations/{id}/score-panel")
+    public ApiResponse<ScoreModels.Panel> scorePanel(HttpServletRequest request, @PathVariable String id) {
+        return ApiResponse.ok(scores.panel(owner(request), id));
+    }
     @GetMapping("/scores/{scoreId}")
     public ApiResponse<ScoreModels.Report> score(HttpServletRequest request, @PathVariable String scoreId) { return ApiResponse.ok(scores.get(owner(request), scoreId)); }
     @PostMapping("/scores/{scoreId}/suggestions/{suggestionId}/conversation")

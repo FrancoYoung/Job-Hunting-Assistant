@@ -124,6 +124,7 @@
 | `backend/src/main/java/com/jobassistant/modules/aitools/service/ResumeAdoptionWorker.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/aitools/service/ResumeAgentPrompt.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/aitools/service/ResumeFactClaims.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
+| `backend/src/main/java/com/jobassistant/modules/aitools/service/ScoreEvidence.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/aitools/service/ScoringService.java` | 绑定简历修订与岗位目标的评分，预留业务实现位置 |
 | `backend/src/main/java/com/jobassistant/modules/aitools/service/TranslationService.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/main/java/com/jobassistant/modules/aitools/web/AiToolsController.java` | AI 优化与工具 HTTP 控制器，当前仅公开开发状态 |

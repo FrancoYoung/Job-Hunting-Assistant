@@ -7,7 +7,15 @@ import java.util.List;
 /** E owns resume-quality scoring; target coverage is evidence-based, not hiring probability. */
 public final class ScoreModels {
     private ScoreModels() { }
-    public record Request(String requestId, JobTarget localTarget, Boolean externalProcessingConsent) { }
+    public record Request(String requestId, JobTarget localTarget, Boolean externalProcessingConsent,
+                          String expectedVersionId, String expectedRevision) {
+        public Request(String requestId, JobTarget localTarget, Boolean externalProcessingConsent) {
+            this(requestId, localTarget, externalProcessingConsent, null, null);
+        }
+    }
+    public record SectionTitle(String sectionId, String title) { }
+    public record Panel(String versionId, String revision, String profileRevision, String targetTitle, String company,
+                        List<SectionTitle> sections, List<Report> reports) { }
     public record Handoff(String requestId) { }
     public record Quote(String sectionId, String quote, List<String> factIds) { }
     public record Dimension(String code, String label, int weight, int score, Integer level, String reason, List<Quote> evidence) { }

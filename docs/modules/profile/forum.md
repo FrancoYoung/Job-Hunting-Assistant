@@ -22,6 +22,18 @@
 | DELETE | /{id} | 删除帖子及评论 |
 | DELETE | /{id}/comments/{commentId} | 删除单条评论 |
 
+## 可选的本地演示数据
+
+用 `mysql` 配置启动后端并完成迁移后，可在仓库根目录执行以下命令。请先确认连接的是本机空白开发库。命令使用项目默认端口 3307，密码在提示时输入。
+
+```sh
+mysql --default-character-set=utf8mb4 -h 127.0.0.1 -P 3307 -u job_assistant -p job_assistant < docs/modules/profile/fixtures/fictional-forum.sql
+```
+
+[示例脚本](fixtures/fictional-forum.sql) 仅在 `job_assistant` 库的社区没有帖子时写入，已有帖子时会跳过。它使用虚构昵称，不创建登录账号，也不会随应用启动自动执行。
+
+登录后打开 `/community`，四个板块各有 10 篇帖子，共 108 条评论和 547 个赞。「等你来答」应有 8 篇帖子。搜索「抢座流程」可以查看多层回复。
+
 ## 双账号演示
 
 1. 甲在「求职问答」发帖，复制详情链接。

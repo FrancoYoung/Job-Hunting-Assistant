@@ -322,6 +322,7 @@
 | `frontend/src/shared/components/ModuleWorkspace.vue` | 通用开发占位视图及真实状态接口检查 |
 | `frontend/src/shared/components/NotFound.vue` | 未知路由页面 |
 | `frontend/src/shared/types/module.ts` | 模块联调状态契约 |
+| `frontend/src/styles/admin.css` | 管理中心共用的页面布局、面板、表单、状态和表格样式 |
 | `frontend/src/styles/base.css` | 全局基础样式，模块使用 scoped 样式 |
 | `frontend/src/styles/hero-scenery.css` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `frontend/tsconfig.json` | TypeScript 严格检查和别名 |

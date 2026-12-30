@@ -1,11 +1,23 @@
 import { configureRequestSecurity } from '@/shared/api/http'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { openCopilotSession } from './copilot'
-import { createScore, optimizeScore, listScores } from './score'
+import { createScore, getScorePanel, optimizeScore, listScores } from './score'
 const response = (data: unknown, status = 200, code = 'OK') => new Response(JSON.stringify({ code, message: code, data }), { status })
 beforeEach(() => configureRequestSecurity({ getCsrfToken: async () => ({ headerName: 'X-CSRF-TOKEN', token: 'account-token' }), getContext: () => 1, onError: () => {} }))
 afterEach(() => { vi.unstubAllGlobals(); configureRequestSecurity(null) })
 describe('resume scoring', () => {
+  it('reads the saved version and pins it when scoring within the original conversation', async () => {
+    const fetch = vi.fn().mockResolvedValueOnce(response({ versionId: 'v4', revision: 'revision-4', reports: [] }))
+      .mockResolvedValueOnce(response({ baseVersionId: 'v4' }))
+    vi.stubGlobal('fetch', fetch)
+    const saved = await getScorePanel('c/1')
+    expect(fetch.mock.calls[0]![0]).toBe('/api/ai-tools/copilot/conversations/c%2F1/score-panel')
+    await createScore('c/1', { requestId: 'q1', externalProcessingConsent: true,
+      expectedVersionId: saved.versionId, expectedRevision: saved.revision })
+    expect(fetch.mock.calls[1]![0]).toBe('/api/ai-tools/copilot/conversations/c%2F1/scores')
+    expect(JSON.parse(fetch.mock.calls[1]![1].body)).toEqual({ requestId: 'q1', externalProcessingConsent: true,
+      expectedVersionId: 'v4', expectedRevision: 'revision-4' })
+  })
   it('sends selected target and stable request ID with CSRF and never a provider key', async () => {
     const fetch = vi.fn().mockResolvedValueOnce(response({ csrfHeader: 'X-CSRF-TOKEN', csrfToken: 'token' })).mockResolvedValueOnce(response({ overall: 61, targetStatus: 'NO_TARGET' }))
     vi.stubGlobal('fetch', fetch); await openCopilotSession()

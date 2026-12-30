@@ -15,6 +15,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ObjectNode;
 import java.util.*;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -30,15 +31,18 @@ class ScoringServiceTest {
     final ScoringService scoring = new ScoringService(chat, ai, jobs, mapper);
     @BeforeEach void model() { when(ai.model()).thenReturn("deepseek-flash"); }
     String start() { return chat.start("alice", CopilotWorkflowTest.input()).id(); }
-    static Map<String, Object> quote() { return Map.of("sectionId", "s1", "quote", "负责前端页面开发。", "factIds", List.of("f1")); }
     static Map<String, Object> fixture(List<String> statuses) {
+        return fixture(statuses, "s1", "负责前端页面开发。");
+    }
+    static Map<String, Object> fixture(List<String> statuses, String sectionId, String text) {
+        var quote = Map.of("sectionId", sectionId, "quote", text, "factIds", List.of("f1"));
         var dimensions = new ArrayList<Map<String, Object>>();
         var codes = List.of("clarity", "structure", "evidence", "specificity");
-        for (int i = 0; i < codes.size(); i++) dimensions.add(Map.of("code", codes.get(i), "level", 4 - i, "reason", "仅依据提供内容审阅", "evidence", List.of(quote())));
+        for (int i = 0; i < codes.size(); i++) dimensions.add(Map.of("code", codes.get(i), "level", 4 - i, "reason", "仅依据提供内容审阅", "evidence", List.of(quote)));
         var requirements = new ArrayList<Map<String, Object>>();
-        for (int i = 0; i < statuses.size(); i++) requirements.add(Map.of("id", "r" + (i + 1), "status", statuses.get(i), "reason", "依据简历片段及关联事实判断", "evidence", List.of(quote())));
+        for (int i = 0; i < statuses.size(); i++) requirements.add(Map.of("id", "r" + (i + 1), "status", statuses.get(i), "reason", "依据简历片段及关联事实判断", "evidence", List.of(quote)));
         return Map.of("overall", 999, "dimensions", dimensions, "requirements", requirements,
-            "suggestions", List.of(Map.of("dimension", "clarity", "sectionId", "s1", "issue", "职责描述可更简洁", "action", "仅精简已有职责表达，不添加技能或数字", "kind", "REPHRASE", "factIds", List.of("f1"))));
+            "suggestions", List.of(Map.of("dimension", "clarity", "sectionId", sectionId, "issue", "职责描述可更简洁", "action", "仅精简已有职责表达，不添加技能或数字", "kind", "REPHRASE", "factIds", List.of("f1"))));
     }
     void output(List<String> statuses) { doReturn(mapper.valueToTree(fixture(statuses))).when(ai).complete(anyList()); }
     ScoreModels.Request request(String id, JobTarget target) { return new ScoreModels.Request(id, target, true); }
@@ -191,6 +195,98 @@ class ScoringServiceTest {
             .singleElement().extracting(ScoreModels.Dimension::score).isEqualTo(expectedEvidenceScore);
         assertThat(report.requirements().getFirst().status()).isEqualTo(expectedStatus);
     }
+    private Start longIdInput() {
+        var first = new ResumeSnapshot.Section(UUID.randomUUID().toString(), "开发", "负责前端页面开发。", List.of(UUID.randomUUID().toString()));
+        var second = new ResumeSnapshot.Section(UUID.randomUUID().toString(), "测试", "编写接口测试用例。\n记录复现步骤。", List.of(UUID.randomUUID().toString()));
+        var base = new ResumeSnapshot("r1", "v1", "rev1", "zh-CN", "", "", "p1", List.of(first, second));
+        var facts = new ProfileSnapshot("p", "p1", List.of(
+            new ProfileSnapshot.Fact(first.factIds().getFirst(), "PROJECT", first.content(), true),
+            new ProfileSnapshot.Fact(second.factIds().getFirst(), "PROJECT", second.content(), true),
+            new ProfileSnapshot.Fact("unused", "PROJECT", "未选入简历的其他经历", true)));
+        return new Start(null, null, base, facts, true, true);
+    }
+    private JsonNode referencedScore(Map<String, ?> citation, String suggestionFact) {
+        JsonNode result = mapper.valueToTree(fixture(List.of("FULL")));
+        for (String group : List.of("dimensions", "requirements"))
+            for (var item : result.path(group)) ((ObjectNode) item).set("evidence", mapper.valueToTree(List.of(citation)));
+        var suggestion = (ObjectNode) result.path("suggestions").get(0);
+        suggestion.remove("sectionId"); suggestion.remove("factIds");
+        suggestion.put("sectionRef", "s1").putArray("factRefs").add(suggestionFact);
+        return result;
+    }
+    private static final JobTarget TEST_TARGET = new JobTarget("t", "1", "测试开发", "JD", List.of("编写接口测试用例"), List.of());
+
+    @Test void shortReferencesRestoreTheExactSavedTextAndKeepEachSectionsOwnFacts() {
+        var input = longIdInput();
+        String id = chat.start("alice", input).id();
+        var first = input.localResume().sections().getFirst();
+        var second = input.localResume().sections().getLast();
+        when(ai.complete(anyList())).thenReturn(referencedScore(Map.of("quoteRef", "q2", "factRefs", List.of("f2")), "f1"));
+        var report = scoring.score("alice", id, request("short", TEST_TARGET));
+        var quote = new ScoreModels.Quote(second.sectionId(), "编写接口测试用例。", second.factIds());
+        assertThat(report.dimensions().getFirst().evidence()).containsExactly(quote);
+        assertThat(report.requirements().getFirst().evidence()).containsExactly(quote);
+        assertThat(report.requirements().getFirst().status()).isEqualTo("FULL");
+        assertThat(report.suggestions().getFirst().sectionId()).isEqualTo(first.sectionId());
+        assertThat(report.suggestions().getFirst().factIds()).isEqualTo(first.factIds());
+        ArgumentCaptor<List<Map<String, String>>> messages = ArgumentCaptor.captor();
+        verify(ai).complete(messages.capture());
+        String payload = messages.getValue().getLast().get("content");
+        assertThat(payload).doesNotContain(first.sectionId(), second.sectionId(), first.factIds().getFirst(),
+            second.factIds().getFirst(), "未选入简历的其他经历");
+        var submitted = mapper.readTree(payload);
+        var section = submitted.path("resume").path("sections").get(1);
+        assertThat(section.path("sectionRef").asText()).isEqualTo("s2");
+        assertThat(section.path("quotes").get(0).path("quoteRef").asText()).isEqualTo("q2");
+        assertThat(section.path("quotes").get(0).path("text").asText()).isEqualTo(quote.quote());
+        assertThat(submitted.path("confirmedFacts").size()).isEqualTo(2);
+    }
+
+    @Test void rejectUnknownMixedOrCrossSectionReferencesWithoutPublishingAnyScore() {
+        String id = chat.start("alice", longIdInput()).id();
+        for (var invalid : List.of(
+                referencedScore(Map.of("quoteRef", "q999", "factRefs", List.of("f2")), "f1"),
+                referencedScore(Map.of("quoteRef", "q2", "factRefs", List.of("f1")), "f1"),
+                referencedScore(Map.of("quoteRef", "q2", "factRefs", List.of("f2"), "quote", "虚构引文"), "f1"),
+                referencedScore(Map.of("quoteRef", "q2", "factRefs", List.of("f2")), "f2"))) {
+            doReturn(invalid).when(ai).complete(anyList());
+            assertThatThrownBy(() -> scoring.score("alice", id, request(UUID.randomUUID().toString(), TEST_TARGET)))
+                .isInstanceOfSatisfying(CopilotException.class, e -> assertThat(e.code()).isEqualTo("AI_INVALID_RESPONSE"));
+        }
+        assertThat(scoring.list("alice", id)).isEmpty();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"factIds,missing", "factIds,null", "factIds,f1", "factIds,unknown",
+                "factRefs,missing", "factRefs,null", "factRefs,f1", "factRefs,unknown"})
+    void missingOrUnverifiedReferencesNeverEarnCredit(String field, String variant) {
+        String id = start();
+        JsonNode reply = field.equals("factRefs") ? referencedScore(Map.of("quoteRef", "q1"), "f1")
+            : mapper.valueToTree(fixture(List.of("FULL")));
+        for (String group : List.of("dimensions", "requirements")) {
+            for (var item : reply.path(group)) {
+                var evidence = (ObjectNode) item.path("evidence").get(0);
+                switch (variant) {
+                    case "missing" -> evidence.remove(field);
+                    case "null" -> evidence.putNull(field);
+                    default -> evidence.put(field, variant);
+                }
+            }
+        }
+        when(ai.complete(anyList())).thenReturn(reply);
+        var input = request("legacy", new JobTarget("t", "1", "开发", "JD", List.of("前端页面开发"), List.of()));
+        if (variant.equals("unknown")) {
+            assertThatThrownBy(() -> scoring.score("alice", id, input))
+                .isInstanceOfSatisfying(CopilotException.class, e -> assertThat(e.code()).isEqualTo("AI_INVALID_RESPONSE"));
+            return;
+        }
+        var report = scoring.score("alice", id, input);
+        boolean supported = variant.equals("f1");
+        assertThat(report.dimensions().get(2).score()).isEqualTo(supported ? 50 : 0);
+        assertThat(report.requirements().getFirst().status()).isEqualTo(supported ? "FULL" : "UNVERIFIED");
+        assertThat(report.dimensions().getLast().score()).isEqualTo(supported ? 100 : 0);
+    }
+
     @Test void invalidModelLevelQuoteOrSuggestionNeverBecomesAReport() {
         String id = start(); String raw = mapper.writeValueAsString(fixture(List.of()));
         for (String invalid : List.of(raw.replace("\"level\":4", "\"level\":5"), raw.replace("负责前端页面开发。", "并不存在的原文"), raw.replace("\"sectionId\":\"s1\"", "\"sectionId\":\"unknown\""))) {
@@ -241,6 +337,95 @@ class ScoringServiceTest {
         assertThatThrownBy(() -> chat.finish("alice", fork.id())).isInstanceOfSatisfying(CopilotException.class, e -> assertThat(e.code()).isEqualTo("STALE_SCORE"));
         assertThatThrownBy(() -> scoring.score("alice", id, request("q2", new JobTarget("x", "1", "覆盖", "JD", List.of(), List.of())))).isInstanceOf(CopilotException.class);
     }
+    @Test void anAutoAdoptedVersionCanBeScoredAndDiscussedWithoutRewritingItsOriginalConversation() {
+        var target = new JobTarget("t1", "tr1", "前端开发", "JD", List.of("前端页面开发"), List.of());
+        var details = new JobTargetDetails(target, "示例公司", "", "", "", null);
+        var base = new ResumeSnapshot("r1", "v1", "rev1", "zh-CN", "t1", "tr1", "p1", CopilotWorkflowTest.base().sections());
+        when(accounts.currentUser()).thenReturn(new CurrentUser("alice", "student", "USER"));
+        when(profiles.getConfirmedSnapshot("alice")).thenReturn(profileWithContacts());
+        when(resumes.getCurrentSnapshot("r1")).thenReturn(base);
+        when(resumes.getContact("r1", "v1")).thenReturn(new ResumeModels.Contact("", "", VERSION_EMAIL, ""));
+        when(jobs.getTarget("t1")).thenReturn(target);
+        when(jobs.getTargetDetails("t1")).thenReturn(details);
+        String id = chat.start(OWNER, new Start("r1", "v1", null, null, false, true, true, null, true, "rev1")).id();
+        output(List.of("FULL"));
+        var old = scoring.score(OWNER, id, request("before", null));
+        when(ai.complete(anyList())).thenReturn(mapper.readTree("""
+            {"gaps":[{"requirement":"前端页面开发","status":"COVERED","factIds":["f1"],"reason":"原文已包含","question":""}]}
+            """), mapper.readTree("""
+            {"requirements":["润色"],"conflicts":[],"edits":[{"sectionId":"s1","content":"承担前端页面开发工作。","factIds":["f1"],"reason":"润色"}]}
+            """), mapper.readTree("""
+            {"checks":[{"sectionId":"s1","status":"SUPPORTED","reason":"原文支持","evidence":[{"factId":"f1","quote":"负责前端页面开发。"}]}]}
+            """));
+        assertThat(chat.analyze(OWNER, id).analysis()).isNotNull();
+        when(ai.stream(anyList(), any())).thenReturn(mapper.readTree("""
+            {"reply":"润色职责","intent":"EDIT","questions":[]}
+            """));
+        var ended = chat.streamMessage(OWNER, id, new Message("edit", "帮我润色"), (event, data) -> {});
+        assertThat(ended.result().status()).isEqualTo("READY");
+        var saved = new ResumeSnapshot("r1", "v2", "rev2", "zh-CN", "t1", "tr1", "p1", ended.result().proposal().candidate().sections());
+        when(resumes.getCurrentSnapshot("r1")).thenReturn(saved);
+        when(resumes.getProposalAdoption("r1", ended.taskId())).thenReturn(
+            new ResumeApi.ProposalAdoption("ADOPTED", "r1", "v2", 2, "AI 优化", java.time.Instant.now(), true));
+        var history = chat.get(OWNER, id);
+        var panel = scoring.panel(OWNER, id);
+        assertThat(panel.versionId()).isEqualTo("v2");
+        assertThat(panel.revision()).isEqualTo("rev2");
+        assertThat(panel.company()).isEqualTo(details.company());
+        assertThat(panel.targetTitle()).isEqualTo(target.title());
+        assertThat(panel.reports()).isEmpty();
+        assertStaleScore(() -> scoring.optimize(OWNER, old.id(), "s1", new ScoreModels.Handoff("old")));
+
+        clearInvocations(ai);
+        doReturn(mapper.valueToTree(fixture(List.of("FULL"), "s1", "承担前端页面开发工作。")))
+            .when(ai).complete(anyList());
+        var report = scoring.score(OWNER, id, new ScoreModels.Request("after", null, true, panel.versionId(), panel.revision()));
+        assertThat(report.baseVersionId()).isEqualTo(saved.versionId());
+        assertThat(report.baseRevision()).isEqualTo(saved.revision());
+        assertThat(scoring.panel(OWNER, id).reports()).containsExactly(report);
+        ArgumentCaptor<List<Map<String, String>>> messages = ArgumentCaptor.captor();
+        verify(ai).complete(messages.capture());
+        assertThat(messages.getValue().getLast().get("content")).contains("承担前端页面开发工作。").doesNotContain(VERSION_EMAIL);
+        var fork = scoring.optimize(OWNER, report.id(), "s1", new ScoreModels.Handoff("new"));
+        assertThat(fork.base()).isEqualTo(saved);
+        assertThat(fork.target()).isEqualTo(details);
+        assertThat(fork.analysis()).isNull();
+        assertThat(fork.allowAutonomousChanges()).isFalse();
+        assertThat(fork.shareResumeContact()).isFalse();
+        assertThat(chat.get(OWNER, id)).isEqualTo(history);
+        assertThat(history.base()).isEqualTo(base);
+    }
+
+    private void assertStaleScore(org.assertj.core.api.ThrowableAssert.ThrowingCallable action) {
+        assertThatThrownBy(action).isInstanceOfSatisfying(CopilotException.class, e -> assertThat(e.code()).isEqualTo("STALE_SCORE"));
+    }
+
+    @Test void aSavedEditWithinTheSameVersionRequiresNewConsentAndMatchingProfileFacts() {
+        String id = startFormal(VERSION_EMAIL);
+        var before = scoring.panel(OWNER, id);
+        var edited = new ResumeSnapshot("r1", "v1", "rev2", "zh-CN", "", "", "p1", CopilotWorkflowTest.base().sections());
+        when(resumes.getCurrentSnapshot("r1")).thenReturn(edited);
+        assertStaleScore(() -> scoring.score(OWNER, id, new ScoreModels.Request("old", null, true, before.versionId(), before.revision())));
+        assertStaleScore(() -> scoring.score(OWNER, id, request("legacy", null)));
+        assertStaleScore(() -> scoring.score(OWNER, id, new ScoreModels.Request("wrong-version", null, true, "v0", "rev2")));
+        when(profiles.getConfirmedSnapshot("alice")).thenReturn(new ProfileSnapshot("p", "p2", profileWithContacts().facts()));
+        assertStaleScore(() -> scoring.panel(OWNER, id));
+        assertStaleScore(() -> scoring.score(OWNER, id, new ScoreModels.Request("facts", null, true, "v1", "rev2")));
+        verify(ai, never()).complete(anyList());
+    }
+
+    @Test void savingWhileTheModelIsScoringPreventsPublishingItsResult() {
+        String id = startFormal(VERSION_EMAIL);
+        var latest = new ResumeSnapshot("r1", "v2", "rev2", "zh-CN", "", "", "p1", CopilotWorkflowTest.base().sections());
+        doAnswer(call -> {
+            when(resumes.getCurrentSnapshot("r1")).thenReturn(latest);
+            return mapper.valueToTree(fixture(List.of()));
+        }).when(ai).complete(anyList());
+        assertStaleScore(() -> scoring.score(OWNER, id, new ScoreModels.Request("race", null, true, "v1", "rev1")));
+        verify(ai).complete(anyList());
+        assertThat(scoring.panel(OWNER, id).reports()).isEmpty();
+    }
+
     @Test void currentScoresRemainListableAfterTheSameConversationRebindsItsFacts() {
         var sections = CopilotWorkflowTest.base().sections();
         var oldBase = new ResumeSnapshot("r1", "v1", "rev1", "zh-CN", "", "", "1", sections);

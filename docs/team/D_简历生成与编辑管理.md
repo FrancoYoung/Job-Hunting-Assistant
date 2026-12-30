@@ -120,6 +120,7 @@
 | `backend/src/test/java/com/jobassistant/modules/resume/ResumePhotoTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `backend/src/test/java/com/jobassistant/modules/resume/ResumeWorkflowTest.java` | 按文件名承担对应工程职责；变更由所属成员审核 |
 | `docs/modules/resume/README.md` | 本模块接口、示例及开发说明 |
+| `docs/modules/resume/library-layout.cjs` | 项目文档 |
 | `docs/modules/resume/photo-templates-20261104.md` | 项目文档 |
 | `docs/modules/resume/workbench-20261102.md` | 项目文档 |
 | `docs/team/D_简历生成与编辑管理.md` | 本成员分工、验收与文件清单 |

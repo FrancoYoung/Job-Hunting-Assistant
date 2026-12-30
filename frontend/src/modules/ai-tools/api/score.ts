@@ -14,7 +14,17 @@ export interface ScoreReport {
   requirements: { id: string; text: string; status: 'FULL' | 'PARTIAL' | 'MISSING' | 'UNVERIFIED'; reason: string; evidence: ScoreQuote[] }[]
   suggestions: ScoreSuggestion[]
 }
-export interface ScoreRequest { requestId: string; localTarget?: JobTarget; externalProcessingConsent: boolean }
+export interface SavedScorePanel {
+  versionId: string; revision: string; profileRevision: string
+  targetTitle: string; company: string; sections: { sectionId: string; title: string }[]
+  reports: ScoreReport[]
+}
+export interface ScoreRequest {
+  requestId: string; localTarget?: JobTarget; externalProcessingConsent: boolean
+  expectedVersionId?: string; expectedRevision?: string
+}
+export const getScorePanel = (conversationId: string) =>
+  request<SavedScorePanel>(`/api/ai-tools/copilot/conversations/${encodeURIComponent(conversationId)}/score-panel`)
 export const createScore = (conversationId: string, input: ScoreRequest) => mutate<ScoreReport>(`/conversations/${encodeURIComponent(conversationId)}/scores`, input)
 export const listScores = (conversationId: string) => request<ScoreReport[]>(`/api/ai-tools/copilot/conversations/${encodeURIComponent(conversationId)}/scores`)
 export const getScore = (id: string) => request<ScoreReport>(`/api/ai-tools/copilot/scores/${encodeURIComponent(id)}`)

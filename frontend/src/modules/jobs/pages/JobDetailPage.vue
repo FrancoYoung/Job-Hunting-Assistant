@@ -8,6 +8,7 @@ import CompanyLogo from '../components/CompanyLogo.vue'
 import { getCompanyProfile } from '../model/companyCatalog'
 import JobsAvailabilityNotice from '../components/JobsAvailabilityNotice.vue'
 import TargetSavedNotice from '../components/TargetSavedNotice.vue'
+import MatchFeedback from '../components/MatchFeedback.vue'
 import MatchResultPanel from '../components/MatchResultPanel.vue'
 import { useJobsAvailability } from '../model/useJobsAvailability'
 import { deadlineDate, jobsReturnLocation, postingDate, sourceLink } from '../model/recruitmentCatalog'
@@ -16,6 +17,7 @@ const route = useRoute(), router = useRouter(), account = useAccountSession()
 const { capabilities, checking, availabilityError, signedIn, matchingMessage, canMatch, refreshAvailability } = useJobsAvailability()
 const item = ref<api.Resource<api.Posting> | null>(null), loading = ref(true), busy = ref(false), error = ref(''), actionError = ref(''), snapshotId = ref('')
 const matchView = ref<MatchView>({ state: 'idle' })
+const results = ref<InstanceType<typeof MatchResultPanel> | null>(null)
 const back = computed(() => jobsReturnLocation(route.query.returnTo))
 const active = computed(() => item.value?.value.status === 'ACTIVE')
 const sourceLabels: Record<string, string> = { TME_CAMPUS: '腾讯音乐校园招聘官网', NETEASE_INTERNS: '网易校园招聘官网', LENOVO_CAMPUS: '联想校园招聘官网', MANUAL: '平台收录' }
@@ -48,7 +50,7 @@ async function action(kind: 'select' | 'match' | 'latest') {
   if (!item.value || busy.value || !signedIn.value || (kind !== 'latest' && !active.value) || (kind === 'match' && !canMatch.value)) return
   const ticket = serial, selected = item.value
   busy.value = true; actionError.value = ''
-  if (kind !== 'select') matchView.value = { state: 'loading' }
+  if (kind !== 'select') matchView.value = { state: 'loading', message: kind === 'latest' ? '正在读取最近分析…' : undefined }
   try {
     if (kind === 'select') {
       const result = await api.selectTarget('RECRUITMENT', selected.id, selected.revision)
@@ -60,8 +62,11 @@ async function action(kind: 'select' | 'match' | 'latest') {
       const result = await api.latestMatch('RECRUITMENT', selected.id)
       if (ticket === serial) matchView.value = { state: 'ready', result: result.assessment.value.result, stale: result.stale }
     }
-  } catch (e) { if (ticket === serial) { actionError.value = api.messageOf(e); if (kind !== 'select') matchView.value = { state: 'error', message: actionError.value } } }
-  finally { if (ticket === serial) busy.value = false }
+  } catch (e) {
+    if (ticket !== serial) return
+    if (kind === 'select') actionError.value = api.messageOf(e)
+    else matchView.value = { state: 'error', message: api.messageOf(e) }
+  } finally { if (ticket === serial) busy.value = false }
 }
 watch(() => route.params.id, () => { void load() }, { immediate: true })
 watch(account.epoch, () => { void load() })
@@ -136,7 +141,7 @@ onBeforeUnmount(() => { serial++ })
               </dl>
               <p class="source-caution">本站内容为整理摘要，完整要求与投递状态请到官方来源核对。</p>
             </section>
-            <MatchResultPanel v-if="matchView.state !== 'idle'" class="jobs-glass-card detail-panel" :view="matchView" @supplement="router.push({ path: '/profile', query: snapshotId ? { targetId: snapshotId } : {} })" />
+            <MatchResultPanel v-if="matchView.state !== 'idle'" ref="results" class="jobs-glass-card detail-panel" :view="matchView" @supplement="router.push({ path: '/profile', query: snapshotId ? { targetId: snapshotId } : {} })" />
           </div>
 
           <aside class="detail-sidebar" aria-labelledby="detail-service-title">
@@ -149,7 +154,8 @@ onBeforeUnmount(() => { serial++ })
                 <button type="button" class="action-button" :disabled="busy || !signedIn" @click="action('latest')">查看最近分析</button>
                 <button type="button" class="action-button save-action" :disabled="busy || !signedIn || !active" @click="action('select')">保存为岗位目标</button>
               </div>
-              <p v-if="busy" role="status">正在处理…</p>
+              <MatchFeedback :view="matchView" @reveal="results?.reveal()" />
+              <p v-if="busy && matchView.state !== 'loading'" role="status">正在保存岗位目标…</p>
               <p v-if="actionError" class="detail-error" role="alert">{{ actionError }}</p>
               <p class="action-help">保存目标后，可带入简历工作台或 AI 优化工具。</p>
               <TargetSavedNotice :id="snapshotId" :title="item.value.title" />
@@ -188,10 +194,6 @@ onBeforeUnmount(() => { serial++ })
 .inactive-notice { padding: 12px 18px; border: 1px solid #e8d2ac; border-radius: 10px; font-size: 14px; }
 
 .detail-grid { display: grid; grid-template-columns: minmax(0, 2.15fr) minmax(260px, 1fr); gap: 18px; align-items: start; margin-top: 16px; }
-@media (max-width: 960px) {
-  .detail-grid { grid-template-columns: minmax(0, 1fr); }
-  .detail-sidebar { position: static; }
-}
 .detail-content { display: grid; min-width: 0; gap: 16px; }
 .detail-panel h2 { margin: 0; font-size: 20px; line-height: 1.45; letter-spacing: -.025em; }
 .description-panel section + section { margin-top: 19px; padding-top: 19px; border-top: 1px solid var(--detail-line); }
@@ -207,6 +209,12 @@ onBeforeUnmount(() => { serial++ })
 .source-facts dd { margin: 0; }
 .source-caution, .action-help { margin: 15px 0 0; color: var(--detail-muted); font-size: 13px; line-height: 1.7; }
 .detail-sidebar { min-width: 0; position: sticky; top: 60px; }
+@media (max-width: 960px) {
+  .detail-grid { grid-template-columns: minmax(0, 1fr); }
+  .detail-content { display: contents; }
+  .detail-sidebar { position: static; }
+  .match-panel { order: 1; }
+}
 .service-panel { padding: 22px; }
 .service-panel h2 { display: flex; align-items: center; gap: 10px; }
 .service-icon { display: grid; place-items: center; width: 30px; height: 30px; color: var(--detail-accent); background: #f5faffbe; border: 1px solid #fff; border-radius: 9px; font: 25px/1 Georgia, serif; }
