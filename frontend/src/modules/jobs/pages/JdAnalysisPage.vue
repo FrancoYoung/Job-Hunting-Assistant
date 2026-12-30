@@ -8,12 +8,14 @@ import { useJobsAvailability } from '../model/useJobsAvailability'
 import PostingEditor from '../components/PostingEditor.vue'
 import JobsAvailabilityNotice from '../components/JobsAvailabilityNotice.vue'
 import TargetSavedNotice from '../components/TargetSavedNotice.vue'
+import MatchFeedback from '../components/MatchFeedback.vue'
 import MatchResultPanel from '../components/MatchResultPanel.vue'
 const route = useRoute(), router = useRouter()
 const { capabilities, profileStatus, checking, availabilityError, signedIn, matchingMessage, canMatch, refreshAvailability } = useJobsAvailability()
 const raw = ref(''), draft = ref<api.Resource<api.Draft> | null>(null), busy = ref(false), error = ref(''), snapshotId = ref(''), dirty = ref(false)
 const history = ref<api.Resource<api.Draft>[]>([])
 const view = ref<MatchView>({ state: 'idle' })
+const results = ref<InstanceType<typeof MatchResultPanel> | null>(null)
 async function loadHistory() {
   if (!signedIn.value) { history.value = []; return }
   try { history.value = await api.listJdAnalyses() } catch { /* ignore history failure */ }
@@ -54,27 +56,49 @@ async function create() {
 }
 async function openDraft(item: api.Resource<api.Draft>) {
   if (busy.value) return
-  draft.value = item
-  raw.value = item.value.rawText
-  dirty.value = false
-  resetResult()
-  await router.replace({ query: { analysis: item.id } })
+  await action(async () => {
+    const current = await api.getJd(item.id)
+    draft.value = current
+    raw.value = current.value.rawText
+    dirty.value = false
+    resetResult()
+    await router.replace({ query: { analysis: current.id } })
+  })
 }
 async function parse() {
   if (!capabilities.value?.aiConfigured || dirty.value) return
-  await action(async () => { if (draft.value) { draft.value = await api.parseJd(draft.value); dirty.value = false; resetResult() } })
+  await action(async () => {
+    if (!draft.value) return
+    draft.value = await api.parseJd(draft.value)
+    dirty.value = false
+    resetResult()
+    void loadHistory()
+  })
 }
-async function confirm(value: api.Posting) { await action(async () => { if (draft.value) { draft.value = await api.confirmJd(draft.value, value); dirty.value = false; resetResult() } }) }
+async function confirm(value: api.Posting) {
+  await action(async () => {
+    if (!draft.value) return
+    draft.value = await api.confirmJd(draft.value, value)
+    dirty.value = false
+    resetResult()
+    void loadHistory()
+  })
+}
 async function select() {
   if (dirty.value || draft.value?.value.status !== 'CONFIRMED') return
   await action(async () => { if (draft.value) snapshotId.value = (await api.selectTarget('JD', draft.value.id, draft.value.revision)).id })
 }
-async function match() {
-  if (!canMatch.value || dirty.value || draft.value?.value.status !== 'CONFIRMED') return
+async function match(kind: 'match' | 'latest') {
+  if (!confirmed.value || (kind === 'match' && !canMatch.value)) return
   await action(async () => {
     if (!draft.value) return
-    view.value = { state: 'loading' }
+    view.value = { state: 'loading', message: kind === 'latest' ? '正在读取最近分析…' : undefined }
     try {
+      if (kind === 'latest') {
+        const { assessment, stale } = await api.latestMatch('JD', draft.value.id)
+        view.value = { state: 'ready', result: assessment.value.result, stale }
+        return
+      }
       const { snapshot, assessment } = await api.analyzeTarget('JD', draft.value.id, draft.value.revision)
       snapshotId.value = snapshot.id
       view.value = { state: 'ready', result: assessment.value.result, stale: false }
@@ -106,7 +130,7 @@ onMounted(() => {
       <div class="jd-layout">
         <div class="jd-column">
           <p v-if="error" class="feedback error" role="alert">{{ error }}</p>
-          <p v-if="busy" class="feedback" role="status">正在处理，请稍候…</p>
+          <p v-if="busy && view.state !== 'loading'" class="feedback" role="status">正在处理，请稍候…</p>
 
           <form v-if="!draft" class="jobs-glass-card work-panel" @submit.prevent="create">
             <h2><label for="raw-jd">岗位描述原文</label></h2>
@@ -137,12 +161,14 @@ onMounted(() => {
             <section v-if="draft.value.status === 'CONFIRMED'" class="jobs-glass-card work-panel" aria-labelledby="jd-target-title">
               <h2 id="jd-target-title">岗位目标</h2>
               <div class="target-actions">
-                <button type="button" class="jd-button primary" :disabled="busy || dirty || !canMatch" :title="matchingMessage" @click="match">分析经历匹配</button>
+                <button type="button" class="jd-button primary" :disabled="busy || dirty || !canMatch" :title="matchingMessage" @click="match('match')">分析经历匹配</button>
+                <button type="button" class="jd-button" :disabled="busy || dirty" @click="match('latest')">查看最近分析</button>
                 <button type="button" class="jd-button" :disabled="busy || dirty" @click="select">保存为岗位目标</button>
               </div>
+              <MatchFeedback :view="view" @reveal="results?.reveal()" />
               <TargetSavedNotice :id="snapshotId" :title="draft.value.candidate.title" />
             </section>
-            <MatchResultPanel v-if="confirmed" class="jobs-glass-card work-panel" :view="view" @supplement="router.push({ path: '/profile', query: snapshotId ? { targetId: snapshotId } : {} })" />
+            <MatchResultPanel v-if="confirmed" ref="results" class="jobs-glass-card work-panel" :view="view" @supplement="router.push({ path: '/profile', query: snapshotId ? { targetId: snapshotId } : {} })" />
           </template>
         </div>
 
@@ -194,12 +220,12 @@ onMounted(() => {
 .jd-history-list button { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; padding: 8px 10px; border: 1px solid var(--detail-line); border-radius: 9px; background: #ffffffb5; color: var(--detail-ink); text-align: left; font-size: 13px; }
 .jd-history-list button.active { border-color: var(--detail-accent); background: #eaf3ff; color: var(--detail-accent); }
 .jd-history-list small { flex: none; color: var(--detail-muted); font-size: 11px; }
+.jd-column, .jd-sidebar { display: grid; min-width: 0; gap: 16px; }
+.jd-sidebar { position: sticky; top: 64px; }
 @media (max-width: 960px) {
   .jd-layout { grid-template-columns: minmax(0, 1fr); }
   .jd-sidebar { position: static; }
 }
-.jd-column, .jd-sidebar { display: grid; min-width: 0; gap: 16px; }
-.jd-sidebar { position: sticky; top: 64px; }
 .work-panel { padding: 25px 28px; }
 .side-panel { padding: 21px 23px; }
 .work-panel h2, .side-panel h2 { margin: 0; font-size: 20px; line-height: 1.45; letter-spacing: -.025em; }

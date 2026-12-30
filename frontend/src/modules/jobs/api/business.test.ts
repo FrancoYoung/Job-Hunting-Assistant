@@ -75,6 +75,15 @@ describe('C 业务接口契约', () => {
     await api.matchTarget('snapshot1', 'revision2')
     expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ snapshotId: 'snapshot1', expectedProfileRevision: 'revision2' })
   })
+  it('没有最近分析时给出操作提示，只查询记录，不创建匹配', async () => {
+    const fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify({ code: 'JOBS_NOT_FOUND', message: '记录不存在或不可访问', data: null }), { status: 404 }))
+    vi.stubGlobal('fetch', fetch)
+    await expect(api.latestMatch('RECRUITMENT', 'job-1')).rejects.toMatchObject({
+      status: 404, code: 'JOBS_NOT_FOUND', message: expect.stringContaining('暂无可查看的匹配记录'),
+    })
+    expect(fetch).toHaveBeenCalledOnce()
+    expect(fetch.mock.calls[0][0]).toBe('/api/jobs/matches/latest?sourceType=RECRUITMENT&sourceId=job-1')
+  })
   it('AI 与采集失败状态不会在客户端被转换为成功状态', async () => {
     const fetch = vi.fn().mockResolvedValue(response({ id: 'run1', value: { status: 'FAILED', errorCode: 'JOBS_SOURCE_NOT_CONFIGURED' } })); vi.stubGlobal('fetch', fetch)
     expect((await api.collect()).value.status).toBe('FAILED')

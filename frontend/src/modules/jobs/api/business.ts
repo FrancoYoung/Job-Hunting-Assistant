@@ -1,4 +1,4 @@
-import { request } from '@/shared/api/http'
+import { ApiError, request } from '@/shared/api/http'
 import type { MatchItem, MatchResult } from '../model/matching'
 export type Kind = 'profiles' | 'recruitments'
 export interface Resource<T> { id: string; revision: number; updatedAt: string; value: T }
@@ -60,7 +60,16 @@ export async function analyzeTarget(sourceType: string, sourceId: string, source
   const assessment = await matchTarget(snapshot.id, profile.revision)
   return { snapshot, assessment }
 }
-export const latestMatch = (sourceType: string, sourceId: string) => request<{ assessment: Resource<Assessment>; stale: boolean }>(`${root}/matches/latest?${new URLSearchParams({ sourceType, sourceId })}`)
+export async function latestMatch(sourceType: string, sourceId: string) {
+  try {
+    return await request<{ assessment: Resource<Assessment>; stale: boolean }>(`${root}/matches/latest?${new URLSearchParams({ sourceType, sourceId })}`)
+  } catch (error) {
+    if (error instanceof ApiError && error.code === 'JOBS_NOT_FOUND') {
+      throw new ApiError(error.status, error.code, '该岗位暂无可查看的匹配记录。请先点击“分析经历匹配”。')
+    }
+    throw error
+  }
+}
 export const recommend = (kind: Kind, filters: RecommendationFilters, options: RecommendationOptions) =>
   write<Recommendation[]>(kind === 'profiles' ? '/recommendations' : '/recruitment-recommendations', 'POST', { ...filters, ...options })
 export const collectionRuns = () => request<Resource<Run>[]>(root + '/admin/collection-runs')
