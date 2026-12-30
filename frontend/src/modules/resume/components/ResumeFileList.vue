@@ -127,6 +127,7 @@ watch(filtered, items => {
   --muted: #4b637c;
   --accent: #1a51c8;
   --line: #d4e2f0;
+  container-type: inline-size;
   padding: 19px clamp(17px, 1.7vw, 26px) 22px;
   border: 1px solid #ffffffe8;
   border-radius: 21px;
@@ -180,5 +181,26 @@ watch(filtered, items => {
 .file-management { min-height: 48px; margin-inline: clamp(16px, 1.7vw, 26px); padding-block: 7px; border-top: 1px solid #cfdfef; }
 .file-management .delete-action, .file-management .delete-action:hover:not(:disabled), .delete-notice { color: #973a35; }
 .delete-notice { margin-right: auto; font-size: 13px; }
+/* The four desktop columns, gaps and padding need at least 767px. */
+@container (max-width: 800px) {
+  .library-columns { display: none; }
+  .file-record:first-child { border-top: 0; }
+  .resume-file-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 8px; padding: 14px 12px; }
+  .file-title, .file-actions { flex: 0 0 100%; }
+  .file-title { gap: 10px; }
+  .file-title .document-tile { width: 36px; height: 38px; }
+  .modified-at small { display: inline; margin-left: 5px; }
+  .file-actions, .file-management { flex-wrap: wrap; gap: 8px; }
+  .file-actions { justify-content: space-between; }
+  .file-actions a { display: inline-flex; align-items: center; min-height: 38px; }
+  .more-actions { width: 38px; height: 38px; }
+  .delete-notice { flex-basis: 100%; }
+}
+@container (max-width: 560px) {
+  .library-heading { flex-direction: column; align-items: stretch; gap: 12px; }
+  .heading-copy { flex-wrap: wrap; gap: 6px 12px; }
+  .heading-copy h2 { font-size: 21px; }
+  .refresh-list { flex: none; }
+}
 @media (prefers-reduced-motion: reduce) { .actions-drawer { transition: none; } }
 </style>

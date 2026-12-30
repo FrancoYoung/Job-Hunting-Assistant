@@ -106,7 +106,7 @@ function clearSearch() {
 }
 .cover-intro h1 { margin: 0; font-size: clamp(46px, 4vw, 62px); font-weight: 750; line-height: 1.14; letter-spacing: -.055em; }
 .cover-intro p { margin: 12px 0 21px; color: var(--secondary); font-size: 15px; line-height: 1.65; }
-.cover-actions { display: flex; align-items: center; gap: 12px; }
+.cover-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .cover-actions :is(a, button) {
   display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 43px;
   padding: 0 18px; border-radius: 11px; font: 600 15px/1.5 var(--jh-sans); text-decoration: none;
@@ -142,7 +142,7 @@ function clearSearch() {
 .paper-text { top: 37px; left: 10px; width: 40px; height: 2px; background: #84a9cf; box-shadow: 0 7px #cbddef, 0 13px #cbddef, 0 23px #84a9cf, 0 30px #cbddef; }
 .library-body { padding-top: 24px; }
 .library-search {
-  display: flex; align-items: center; gap: 10px; width: clamp(210px, 20vw, 300px); min-height: 38px;
+  display: flex; flex-grow: 1; align-items: center; gap: 10px; width: clamp(210px, 20vw, 300px); min-width: 0; min-height: 38px;
   padding: 0 11px 0 13px; border: 1px solid #c5d8ec; border-radius: 11px; background: #ffffffc9;
 }
 .library-search:focus-within { border-color: #5180d1; box-shadow: 0 0 0 2px #4a7ce82e; }
@@ -154,4 +154,11 @@ function clearSearch() {
 .library-search input::placeholder { color: #5a7189; }
 .clear-search { flex: none; width: 23px; height: 23px; padding: 0; background: #eaf3fd; color: #3b6084; border: 0; border-radius: 50%; font-size: 16px; line-height: 1; }
 .cover-actions :focus-visible, .card-link:focus-visible, .clear-search:focus-visible { outline: 3px solid #3974d7; outline-offset: 3px; }
+@media (max-width: 800px) {
+  .cover-grid { grid-template-columns: minmax(0, 1fr); gap: 20px; padding-block: 24px; }
+  .cover-intro h1 { font-size: clamp(34px, 7vw, 44px); }
+  .cover-intro p { margin: 10px 0 16px; }
+  .recent-card { min-height: 0; padding: 15px 16px; border-radius: 18px; }
+  .library-body { padding-top: 16px; }
+}
 </style>

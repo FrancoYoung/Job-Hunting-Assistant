@@ -560,4 +560,23 @@ function oldSection(section: ResumeSection) { return draft.value?.snapshot.secti
 .candidate-item small { display: block; }
 .compare { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 12px; }
 .compare p { margin: 4px 0 10px; padding: 10px; border-radius: 8px; background: var(--studio-wash); white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; }
+@media (max-width: 960px) {
+  .workspace-toolbar { position: static; flex-direction: column; align-items: stretch; gap: 12px; padding: 14px; }
+  .document-meta strong { white-space: normal; overflow-wrap: anywhere; }
+  .toolbar-actions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .pdf-actions {
+    display: grid; grid-column: span 2; grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin: 0; padding: 0; border: 0;
+  }
+  .toolbar-actions button { min-height: 40px; }
+  .editor-grid { grid-template-columns: minmax(0, 1fr); }
+  .preview-wrap { position: static; }
+  .preview-toolbar, .basis-update { flex-wrap: wrap; }
+  .paper-scroll { max-height: none; }
+}
+@media (max-width: 520px) {
+  .toolbar-actions, .editor-controls :deep(.templates) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .editor-controls .card { padding: 16px; }
+  .two-fields, .compare { grid-template-columns: minmax(0, 1fr); }
+}
 </style>
